@@ -28,6 +28,7 @@ enum MembershipStatus {
   ACTIVE
   REJECTED
   REMOVED
+  LEFT
 }
 
 enum CommunityInvitationStatus {

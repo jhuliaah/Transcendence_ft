@@ -77,7 +77,7 @@ it('rejects a request for a nonexistent community', async () => {
   });
 });
 
-it('rejects a request for an open community', async () => {
+it('creates an active membership for an open community', async () => {
   const user = await createTestUser(testEmails[1]);
   const community = await createTestCommunity({
     name: testCommunityNames[1],
@@ -86,10 +86,11 @@ it('rejects a request for an open community', async () => {
 
   const result = await requestCommunityJoin(community.id, user.id);
 
-  expect(result).toEqual({
-    success: false,
-    reason: 'OPEN_COMMUNITY'
-  });
+  expect(result.success).toBe(true);
+
+  if (!result.success) return;
+
+  expect(result.request.status).toBe('ACTIVE');
 
   const membership = await prisma.communityMembership.findUnique({
     where: {
@@ -100,7 +101,9 @@ it('rejects a request for an open community', async () => {
     }
   });
 
-  expect(membership).toBeNull();
+  expect(membership).not.toBeNull();
+  expect(membership?.status).toBe('ACTIVE');
+  expect(membership?.role).toBe('MEMBER');
 });
 
 it('rejects duplicate pending requests', async () => {

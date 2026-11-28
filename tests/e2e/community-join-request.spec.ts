@@ -4,9 +4,9 @@ import { test, expect } from '@playwright/test';
 import { getPrisma } from '../../src/lib/server/db';
 import { createTestUser, registerUser, loginUser } from './helpers/auth';
 
-async function createTestCommunity(joinPolicy: 'OPEN' | 'APPROVAL') {
-  const prisma = getPrisma();
+const prisma = getPrisma();
 
+async function createTestCommunity(joinPolicy: 'OPEN' | 'APPROVAL') {
   const owner = await prisma.user.create({
     data: {
       email: `owner-${randomUUID()}@example.com`,
@@ -91,7 +91,7 @@ test.describe('Community Join Requests E2E', () => {
     expect(body.error).toBe('ALREADY_PENDING');
   });
 
-  test('rejects join requests for open communities', async ({ page }) => {
+  test('allows users to join open communities directly', async ({ page }) => {
     const user = createTestUser();
     const community = await createTestCommunity('OPEN');
 
@@ -103,10 +103,27 @@ test.describe('Community Join Requests E2E', () => {
       requestOptions
     );
 
-    expect(response.status()).toBe(409);
+    expect(response.status()).toBe(201);
 
     const body = await response.json();
-    expect(body.error).toBe('OPEN_COMMUNITY');
+    expect(body.request.status).toBe('ACTIVE');
+
+    const userRecord = await prisma.user.findUniqueOrThrow({
+      where: { email: user.email },
+      select: { id: true }
+    });
+
+    const membership = await prisma.communityMembership.findUnique({
+      where: {
+        userId_communityId: {
+          userId: userRecord.id,
+          communityId: community.id
+        }
+      }
+    });
+
+    expect(membership?.status).toBe('ACTIVE');
+    expect(membership?.role).toBe('MEMBER');
   });
 
   test('allows a user to cancel a pending join request', async ({ page }) => {

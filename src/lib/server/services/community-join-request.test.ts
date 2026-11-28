@@ -89,17 +89,37 @@ describe('requestCommunityJoin', () => {
     expect(membershipCreate).not.toHaveBeenCalled();
   });
 
-  it('rejects requests for open communities', async () => {
+  it('creates an active membership for an open community', async () => {
     communityFindUnique.mockResolvedValue({ joinPolicy: 'OPEN' });
+    membershipFindUnique.mockResolvedValue(null);
+
+    membershipCreate.mockResolvedValue({
+      id: 'membership-1',
+      status: 'ACTIVE'
+    });
 
     const result = await requestCommunityJoin('community-1', 'user-1');
 
     expect(result).toEqual({
-      success: false,
-      reason: 'OPEN_COMMUNITY'
+      success: true,
+      request: {
+        id: 'membership-1',
+        status: 'ACTIVE'
+      }
     });
 
-    expect(membershipCreate).not.toHaveBeenCalled();
+    expect(membershipCreate).toHaveBeenCalledWith({
+      data: {
+        userId: 'user-1',
+        communityId: 'community-1',
+        role: 'MEMBER',
+        status: 'ACTIVE'
+      },
+      select: {
+        id: true,
+        status: true
+      }
+    });
   });
 
   it('rejects duplicate pending requests', async () => {
@@ -166,7 +186,9 @@ describe('requestCommunityJoin', () => {
     expect(membershipUpdateMany).toHaveBeenCalledWith({
       where: {
         id: 'membership-1',
-        status: { in: ['REJECTED', 'REMOVED'] }
+        status: {
+          in: ['REJECTED', 'REMOVED', 'LEFT']
+        }
       },
       data: {
         status: 'PENDING',

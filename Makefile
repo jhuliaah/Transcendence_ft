@@ -6,7 +6,7 @@ COMPOSE ?= docker compose
 TEST_COMPOSE := compose.test.yml
 TEST_DATABASE_URL := postgresql://test:test@localhost:5434/transcendence_test?schema=public
 
-.PHONY: help install dev dev-db build preview lint check check-watch format-check test test-integration test-watch test-e2e test-all verify clean clean-deps compose-up compose-down compose-logs compose-ps db-migrate prisma-generate format
+.PHONY: help install dev dev-db build preview lint check check-watch format-check test test-integration test-watch test-e2e test-all verify clean clean-deps compose-up compose-down compose-logs compose-ps db-migrate prisma-generate format test-e2e-verify
 
 help: ## List available commands
 	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z0-9_-]+:.*##/ {printf "  make %-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -57,7 +57,7 @@ test-e2e: ## Run end-to-end tests
 
 test-all: test test-integration test-e2e ## Run all automated tests
 
-verify: format-check lint check test test-integration test-e2e build ## Run all quality checks, tests, and production build
+verify: format-check lint check test test-integration test-e2e-verify ## Run all quality checks, tests, and production build
 
 clean: ## Remove generated build and framework output
 	rm -rf .svelte-kit build .output .vercel .netlify .wrangler
@@ -82,6 +82,7 @@ db-migrate: ## Create and apply a development migration (usage: make db-migrate 
 	$(COMPOSE) --profile tools run \
 		--build \
 		--rm \
+		--user "$$(id -u):$$(id -g)" \
 		-v "$(CURDIR)/prisma:/app/prisma" \
 		-v "$(CURDIR)/src/lib/server/generated/prisma:/app/src/lib/server/generated/prisma" \
 		--entrypoint npx \
@@ -90,3 +91,6 @@ db-migrate: ## Create and apply a development migration (usage: make db-migrate 
 prisma-generate: ## Generate Prisma Client
 	npx svelte-kit sync
 	npx prisma generate
+
+test-e2e-verify: build ## Run E2E tests using the existing production build
+	SKIP_BUILD=1 $(NPM) run test:e2e

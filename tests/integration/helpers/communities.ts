@@ -13,7 +13,7 @@ type CreateTestMembershipInput = {
   userId: string;
   communityId: string;
   role?: 'OWNER' | 'ADMIN' | 'MEMBER';
-  status?: 'PENDING' | 'ACTIVE' | 'REJECTED' | 'REMOVED';
+  status?: 'PENDING' | 'ACTIVE' | 'REJECTED' | 'REMOVED' | 'LEFT';
 };
 
 export async function createTestCommunity(input: CreateTestCommunityInput) {
