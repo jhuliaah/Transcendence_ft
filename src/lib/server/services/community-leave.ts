@@ -87,7 +87,8 @@ export async function leaveCommunity(
         status: 'ACTIVE'
       },
       data: {
-        status: 'LEFT'
+        status: 'LEFT',
+        joinedAt: null
       }
     });
 
