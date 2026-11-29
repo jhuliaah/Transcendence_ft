@@ -437,6 +437,7 @@ it('accepts an invitation and creates an active membership', async () => {
 
   expect(membership?.role).toBe('MEMBER');
   expect(membership?.status).toBe('ACTIVE');
+  expect(membership?.joinedAt).toBeInstanceOf(Date);
 });
 
 it.each(['PENDING', 'REJECTED', 'REMOVED'] as const)(
@@ -444,7 +445,7 @@ it.each(['PENDING', 'REJECTED', 'REMOVED'] as const)(
   async (previousStatus) => {
     const fixture = await createFixture();
 
-    await prisma.communityMembership.create({
+    const membershipBefore = await prisma.communityMembership.create({
       data: {
         userId: fixture.invitee.id,
         communityId: fixture.community.id,
@@ -482,6 +483,8 @@ it.each(['PENDING', 'REJECTED', 'REMOVED'] as const)(
 
     expect(membership?.status).toBe('ACTIVE');
     expect(membership?.role).toBe('MEMBER');
+    expect(membership?.joinedAt).toBeInstanceOf(Date);
+    expect(membership?.createdAt).toEqual(membershipBefore.createdAt);
 
     const persistedInvitation = await prisma.communityInvitation.findUnique({
       where: { id: invitation.id }
