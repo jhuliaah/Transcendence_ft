@@ -7,8 +7,7 @@ export const load: PageServerLoad = async ({ locals }) => {
   if (!locals.user) {
     redirect(303, '/login');
   }
-
-  // Quem já tem nome não precisa passar por esta etapa.
+  
   if (locals.user.name) {
     redirect(303, '/dashboard');
   }
