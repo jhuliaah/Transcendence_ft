@@ -63,6 +63,7 @@ it('creates a pending join request for an approval community', async () => {
 
   expect(membership).not.toBeNull();
   expect(membership?.status).toBe('PENDING');
+  expect(membership?.joinedAt).toBeNull();
   expect(membership?.role).toBe('MEMBER');
 });
 
@@ -104,6 +105,7 @@ it('creates an active membership for an open community', async () => {
   expect(membership).not.toBeNull();
   expect(membership?.status).toBe('ACTIVE');
   expect(membership?.role).toBe('MEMBER');
+  expect(membership?.joinedAt).toBeInstanceOf(Date);
 });
 
 it('rejects duplicate pending requests', async () => {
@@ -201,6 +203,7 @@ it.each(['REJECTED', 'REMOVED'] as const)(
 
     expect(membership?.status).toBe('PENDING');
     expect(membership?.role).toBe('MEMBER');
+    expect(membership?.joinedAt).toBeNull();
   }
 );
 

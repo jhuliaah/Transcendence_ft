@@ -99,7 +99,8 @@ export async function requestCommunityJoin(
       where: { id: existing.id, status: { in: ['REJECTED', 'REMOVED', 'LEFT'] } },
       data: {
         status: targetStatus,
-        role: 'MEMBER'
+        role: 'MEMBER',
+        joinedAt: targetStatus === 'ACTIVE' ? new Date() : null
       }
     });
 
@@ -140,7 +141,8 @@ export async function requestCommunityJoin(
         userId,
         communityId,
         role: 'MEMBER',
-        status: targetStatus
+        status: targetStatus,
+        joinedAt: targetStatus === 'ACTIVE' ? new Date() : null
       },
       select: {
         id: true,
