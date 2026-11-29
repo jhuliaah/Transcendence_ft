@@ -59,7 +59,8 @@ describe('leaveCommunity', () => {
         status: 'ACTIVE'
       },
       data: {
-        status: 'LEFT'
+        status: 'LEFT',
+        joinedAt: null
       }
     });
 
@@ -154,7 +155,8 @@ describe('leaveCommunity', () => {
     membershipFindUnique.mockResolvedValue({
       id: 'membership-1',
       role: 'MEMBER',
-      status: 'LEFT'
+      status: 'LEFT',
+      joinedAt: null
     });
 
     const result = await leaveCommunity('community-1', 'user-1');
