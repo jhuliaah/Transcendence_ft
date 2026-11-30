@@ -58,3 +58,18 @@
 </header>
 
 {@render children()}
+
+<footer class="border-t border-line bg-white px-5 py-4 md:px-6">
+  <nav
+    aria-label="Rodapé"
+    class="mx-auto flex max-w-5xl flex-wrap items-center gap-x-5 gap-y-2 text-sm text-gray-600"
+  >
+    <span>© 2026 Arenium</span>
+    <a href={resolve('/(legal)/privacidade')} class="rounded hover:text-navy-900 {focusRing}">
+      Política de Privacidade
+    </a>
+    <a href={resolve('/(legal)/termos')} class="rounded hover:text-navy-900 {focusRing}">
+      Termos de Serviço
+    </a>
+  </nav>
+</footer>
