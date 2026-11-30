@@ -25,6 +25,12 @@
 
     {#if data.user}
       <div class="flex items-center gap-4">
+        <a
+          href={resolve('/communities')}
+          class="rounded-full text-sm font-bold text-blue-200 transition hover:text-white {focusRing}"
+        >
+          Comunidades
+        </a>
         <a href={resolve('/perfil')} class="text-sm text-blue-200 transition hover:text-white">
           {data.user.name || data.user.email}
         </a>
@@ -40,6 +46,12 @@
       </div>
     {:else}
       <div class="flex items-center gap-4">
+        <a
+          href={resolve('/communities')}
+          class="rounded-full text-sm font-bold text-blue-200 transition hover:text-white {focusRing}"
+        >
+          Comunidades
+        </a>
         <a
           href={resolve('/login')}
           class="rounded-full text-sm font-bold text-blue-200 transition hover:text-white {focusRing}"
