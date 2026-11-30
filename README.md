@@ -425,4 +425,6 @@ For this version, AI was used to reorganize and write this README according to t
 
 ## License
 
-To be defined.
+Arenium is licensed under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only).
+
+You may use, study, modify and redistribute this code, including commercially, as long as any distributed or network-hosted version (for example, a deployed instance of the site) makes its complete source code available to its users under the same license.
