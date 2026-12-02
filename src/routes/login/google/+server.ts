@@ -35,7 +35,6 @@ export const GET: RequestHandler = ({ url, cookies }) => {
   cookies.set(GOOGLE_STATE_COOKIE, state, cookieOptions);
   cookies.set(GOOGLE_VERIFIER_COOKIE, codeVerifier, cookieOptions);
 
-  // Só liberamos o redirecionamento externo para a origem do Google.
   redirect(302, createAuthorizationUrl(config, state, codeVerifier), {
     external: [GOOGLE_AUTHORIZATION_ORIGIN]
   });

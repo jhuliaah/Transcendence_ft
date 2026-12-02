@@ -27,15 +27,7 @@ const userSelect = {
   name: true
 } as const;
 
-/**
- * Encontra ou cria o usuário de uma conta Google:
- * 1. conta Google já ligada → entra com esse usuário;
- * 2. e-mail já cadastrado → liga a conta Google a esse usuário;
- * 3. caso contrário → cria um usuário novo (sem senha e sem nome).
- */
 export async function signInWithGoogle(profile: GoogleProfile): Promise<GoogleSignInResult> {
-  // Só confiamos no e-mail se o Google confirmou que ele pertence à pessoa;
-  // senão alguém poderia tomar a conta de outra pessoa com o mesmo e-mail.
   if (!profile.emailVerified) {
     return { success: false, reason: 'EMAIL_NOT_VERIFIED' };
   }
@@ -43,8 +35,6 @@ export async function signInWithGoogle(profile: GoogleProfile): Promise<GoogleSi
   try {
     return await findOrCreateGoogleUser(profile);
   } catch (error) {
-    // Dois logins simultâneos podem tentar criar a mesma conta.
-    // O segundo perde na restrição única e encontra o que o primeiro criou.
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
       return findOrCreateGoogleUser(profile);
     }

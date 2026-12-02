@@ -41,10 +41,6 @@ const userInfoSchema = z.object({
   name: z.string().optional()
 });
 
-/**
- * Lê as credenciais do ambiente. Sem GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET
- * o login com Google fica desativado (o botão não aparece).
- */
 export function getGoogleConfig(origin: string): GoogleConfig | null {
   const clientId = process.env.GOOGLE_CLIENT_ID;
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
@@ -56,7 +52,6 @@ export function getGoogleConfig(origin: string): GoogleConfig | null {
   return {
     clientId,
     clientSecret,
-    // Atrás do Nginx a origem vista pelo app não é a pública, por isso a URL pode ser fixada.
     redirectUri: process.env.GOOGLE_REDIRECT_URI || `${origin}${GOOGLE_CALLBACK_PATH}`
   };
 }
@@ -65,12 +60,10 @@ export function isGoogleLoginEnabled(): boolean {
   return Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
 }
 
-/** Valor aleatório que liga a ida ao Google com a volta (proteção contra CSRF). */
 export function generateState(): string {
   return randomBytes(32).toString('base64url');
 }
 
-/** Segredo do PKCE: só o nosso servidor conhece, o Google recebe apenas o hash. */
 export function generateCodeVerifier(): string {
   return randomBytes(32).toString('base64url');
 }
@@ -98,9 +91,6 @@ export function createAuthorizationUrl(
   return url;
 }
 
-/**
- * Troca o código recebido do Google por um access token e busca os dados da pessoa.
- */
 export async function fetchGoogleProfile(
   config: GoogleConfig,
   code: string,

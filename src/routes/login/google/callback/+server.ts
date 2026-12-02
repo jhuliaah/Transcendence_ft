@@ -17,16 +17,13 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
   const storedState = cookies.get(GOOGLE_STATE_COOKIE);
   const codeVerifier = cookies.get(GOOGLE_VERIFIER_COOKIE);
 
-  // Os cookies temporários servem para uma única tentativa.
   cookies.delete(GOOGLE_STATE_COOKIE, { path: OAUTH_COOKIE_PATH });
   cookies.delete(GOOGLE_VERIFIER_COOKIE, { path: OAUTH_COOKIE_PATH });
 
-  // A pessoa cancelou na tela do Google.
   if (url.searchParams.get('error')) {
     redirect(303, '/login?error=google_cancelled');
   }
 
-  // O state precisa ser o mesmo que guardamos antes de ir ao Google (proteção contra CSRF).
   if (!code || !state || !storedState || !codeVerifier || state !== storedState) {
     redirect(303, '/login?error=google_failed');
   }
@@ -57,7 +54,6 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
         maxAge: session.maxAge
       });
 
-      // Sugestão para pré-preencher a tela "Quase lá" com o nome do Google.
       if (!result.user.name && profile.name) {
         cookies.set(PROFILE_NAME_HINT_COOKIE, profile.name, {
           path: '/completar-perfil',

@@ -67,8 +67,6 @@
       <span class="h-px flex-1 bg-line"></span>
     </div>
 
-    <!-- Botão oficial do Google (configurador das Sign in with Google Branding Guidelines).
-         É um link comum, e não fetch: o navegador precisa sair do site e ir para o Google. -->
     <a href={resolve('/login/google')} data-sveltekit-reload class="gsi-material-button">
       <div class="gsi-material-button-state"></div>
       <div class="gsi-material-button-content-wrapper">
@@ -110,8 +108,6 @@
 </main>
 
 <style>
-  /* Estilo oficial do botão "Sign in with Google" (Google Branding Guidelines),
-     adaptado para um link de largura total. */
   .gsi-material-button {
     user-select: none;
     appearance: none;
@@ -195,7 +191,6 @@
     opacity: 8%;
   }
 
-  /* Acessibilidade: contorno visível ao navegar pelo teclado. */
   .gsi-material-button:focus-visible {
     outline: 2px solid #1a73e8;
     outline-offset: 2px;

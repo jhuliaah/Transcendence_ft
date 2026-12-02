@@ -15,7 +15,6 @@ export const load: PageServerLoad = async ({ locals, cookies }) => {
 
   return {
     user: locals.user,
-    // Nome vindo do Google, quando a pessoa entrou com ele.
     suggestedName: cookies.get(PROFILE_NAME_HINT_COOKIE) ?? ''
   };
 };
