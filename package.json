@@ -44,6 +44,7 @@
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/svelte": "^5.4.2",
     "@types/pg": "^8.23.1",
+    "@types/ws": "^8.18.2",
     "eslint": "^10.12.0",
     "eslint-plugin-svelte": "^3.23.1",
     "globals": "^17.13.0",
@@ -83,6 +84,7 @@
     "argon2": "^0.45.1",
     "dotenv": "^18.0.7",
     "pg": "^8.23.1",
+    "ws": "^8.23.1",
     "zod": "^4.6.7"
   }
 }
