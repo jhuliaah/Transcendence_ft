@@ -2,23 +2,26 @@ import { fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { completeProfileSchema } from '../../lib/schemas/profile';
 import { completeProfile } from '../../lib/server/services/profile';
+import { PROFILE_NAME_HINT_COOKIE } from '../../lib/server/oauth/cookies';
 
-export const load: PageServerLoad = async ({ locals }) => {
+export const load: PageServerLoad = async ({ locals, cookies }) => {
   if (!locals.user) {
     redirect(303, '/login');
   }
-  
+
   if (locals.user.name) {
     redirect(303, '/dashboard');
   }
 
   return {
-    user: locals.user
+    user: locals.user,
+    // Nome vindo do Google, quando a pessoa entrou com ele.
+    suggestedName: cookies.get(PROFILE_NAME_HINT_COOKIE) ?? ''
   };
 };
 
 export const actions: Actions = {
-  default: async ({ request, locals }) => {
+  default: async ({ request, locals, cookies }) => {
     if (!locals.user) {
       redirect(303, '/login');
     }
@@ -65,6 +68,8 @@ export const actions: Actions = {
         values
       });
     }
+
+    cookies.delete(PROFILE_NAME_HINT_COOKIE, { path: '/completar-perfil' });
 
     redirect(303, '/dashboard');
   }

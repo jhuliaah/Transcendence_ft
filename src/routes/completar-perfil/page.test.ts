@@ -8,12 +8,13 @@ type PageForm = Parameters<typeof render<typeof Page>>[1] extends infer P
     : never
   : never;
 
-function renderPage(form: PageForm = null) {
+function renderPage(form: PageForm = null, suggestedName = '') {
   render(Page, {
     params: {},
     form,
     data: {
-      user: { id: 'user-1', email: 'julia@example.com', name: null }
+      user: { id: 'user-1', email: 'julia@example.com', name: null },
+      suggestedName
     }
   });
 }
@@ -55,5 +56,11 @@ describe('complete profile page', () => {
 
     expect(screen.getByText('Informe como você quer ser chamado.')).toBeTruthy();
     expect(screen.getByLabelText('Nome').getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('pre-fills the name suggested by Google', () => {
+    renderPage(null, 'Júlia Almeida');
+
+    expect((screen.getByLabelText('Nome') as HTMLInputElement).value).toBe('Júlia Almeida');
   });
 });
