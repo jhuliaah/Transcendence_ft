@@ -12,8 +12,17 @@ import { actions, load } from './+page.server';
 
 const userWithoutName = { id: 'user-1', email: 'julia@example.com', name: null };
 
-function createLoadEvent(user: App.Locals['user']) {
-  return { locals: { user } } as Parameters<typeof load>[0];
+function createCookies(values: Record<string, string> = {}) {
+  return {
+    get: vi.fn((name: string) => values[name]),
+    delete: vi.fn()
+  };
+}
+
+function createLoadEvent(user: App.Locals['user'], cookieValues: Record<string, string> = {}) {
+  return { locals: { user }, cookies: createCookies(cookieValues) } as unknown as Parameters<
+    typeof load
+  >[0];
 }
 
 function createActionEvent(
@@ -28,7 +37,8 @@ function createActionEvent(
 
   return {
     request: new Request('http://localhost/completar-perfil', { method: 'POST', body: formData }),
-    locals: { user }
+    locals: { user },
+    cookies: createCookies()
   };
 }
 
@@ -52,7 +62,17 @@ describe('complete profile load', () => {
 
   it('returns the user when the name is missing', async () => {
     await expect(load(createLoadEvent(userWithoutName))).resolves.toEqual({
-      user: userWithoutName
+      user: userWithoutName,
+      suggestedName: ''
+    });
+  });
+
+  it('suggests the name received from Google', async () => {
+    await expect(
+      load(createLoadEvent(userWithoutName, { profile_name_hint: 'Júlia Almeida' }))
+    ).resolves.toEqual({
+      user: userWithoutName,
+      suggestedName: 'Júlia Almeida'
     });
   });
 });
@@ -86,11 +106,17 @@ describe('complete profile action', () => {
       user: { ...userWithoutName, name: 'Júlia' }
     });
 
-    await expect(
-      actions.default(createActionEvent({ name: 'Júlia', email: 'attacker@example.com' }) as never)
-    ).rejects.toMatchObject({ status: 303, location: '/dashboard' });
+    const event = createActionEvent({ name: 'Júlia', email: 'attacker@example.com' });
+
+    await expect(actions.default(event as never)).rejects.toMatchObject({
+      status: 303,
+      location: '/dashboard'
+    });
 
     expect(completeProfile).toHaveBeenCalledWith('user-1', { name: 'Júlia' });
+    expect(event.cookies.delete).toHaveBeenCalledWith('profile_name_hint', {
+      path: '/completar-perfil'
+    });
   });
 
   it('redirects to login when the user no longer exists', async () => {

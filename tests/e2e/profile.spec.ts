@@ -40,7 +40,6 @@ test.describe('Complete profile E2E', () => {
 
     await expect(page).toHaveURL(/\/dashboard$/);
 
-    // The name is saved, so the step does not appear again.
     await page.goto('/perfil');
     await expect(page.getByRole('heading', { name: 'Júlia Almeida' })).toBeVisible();
 
@@ -55,7 +54,6 @@ test.describe('Complete profile E2E', () => {
     await login(page, email);
     await expect(page).toHaveURL(/\/completar-perfil$/);
 
-    // Bypass the browser validation to exercise the server-side check.
     await page.locator('main form').evaluate((form) => {
       (form as HTMLFormElement).noValidate = true;
     });

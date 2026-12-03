@@ -4,7 +4,7 @@
   let { data, form }: PageProps = $props();
 
   // svelte-ignore state_referenced_locally
-  let name = $state(form?.values?.name ?? '');
+  let name = $state(form?.values?.name ?? data.suggestedName);
 
   const initial = $derived((name.trim() || data.user.email).charAt(0).toUpperCase());
   const nameError = $derived(form?.errors?.name?.[0]);
