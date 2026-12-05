@@ -1,7 +1,7 @@
 import { Prisma } from '../generated/prisma/client';
 import { getPrisma } from '../db';
 
-type MembershipStatus = 'PENDING' | 'ACTIVE' | 'REJECTED' | 'REMOVED';
+type MembershipStatus = 'PENDING' | 'ACTIVE' | 'REJECTED' | 'REMOVED' | 'LEFT';
 
 type JoinRequest = {
   id: string;
@@ -57,6 +57,9 @@ function getExistingRequestResult(status: MembershipStatus): RequestCommunityJoi
     case 'REJECTED':
     case 'REMOVED':
       return { success: false, reason: 'CONFLICT' };
+
+    case 'LEFT':
+      return { success: false, reason: 'CONFLICT' };
   }
 }
 
@@ -75,9 +78,7 @@ export async function requestCommunityJoin(
     return { success: false, reason: 'COMMUNITY_NOT_FOUND' };
   }
 
-  if (community.joinPolicy !== 'APPROVAL') {
-    return { success: false, reason: 'OPEN_COMMUNITY' };
-  }
+  const targetStatus = community.joinPolicy === 'OPEN' ? 'ACTIVE' : 'PENDING';
 
   const existing = await prisma.communityMembership.findUnique({
     where: {
@@ -95,9 +96,9 @@ export async function requestCommunityJoin(
     }
 
     const updated = await prisma.communityMembership.updateMany({
-      where: { id: existing.id, status: { in: ['REJECTED', 'REMOVED'] } },
+      where: { id: existing.id, status: { in: ['REJECTED', 'REMOVED', 'LEFT'] } },
       data: {
-        status: 'PENDING',
+        status: targetStatus,
         role: 'MEMBER'
       }
     });
@@ -139,7 +140,7 @@ export async function requestCommunityJoin(
         userId,
         communityId,
         role: 'MEMBER',
-        status: 'PENDING'
+        status: targetStatus
       },
       select: {
         id: true,

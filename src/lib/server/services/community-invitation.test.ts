@@ -478,7 +478,7 @@ describe('acceptCommunityInvitation', () => {
     expect(membershipUpdateMany).toHaveBeenCalledWith({
       where: {
         id: 'membership-1',
-        status: { in: ['PENDING', 'REJECTED', 'REMOVED'] }
+        status: { in: ['PENDING', 'REJECTED', 'REMOVED', 'LEFT'] }
       },
       data: {
         role: 'MEMBER',

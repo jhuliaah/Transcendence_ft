@@ -6,7 +6,7 @@ _This project has been created as part of the 42 curriculum by ailbezer, jhualve
 
 This project is a SvelteKit application with PostgreSQL persistence, user registration and login, server-side sessions, and community membership workflows. The broader product scope and future features are still to be defined by the team.
 
-**Implemented features:** Account registration, login and logout; protected dashboard and profile; persistent sessions; database health endpoint; community creation with visibility and membership policies; join requests for approval-based communities; and owner/admin community invitations with acceptance, rejection, and revocation.
+**Implemented features:** Account registration, login and logout; protected dashboard and profile; persistent sessions; database health endpoint; community creation with visibility and membership policies; join requests for approval-based communities; owner/admin community invitations with acceptance, rejection, and revocation; and community leave with owner protection.
 
 ## Subject Requirements Checklist
 
@@ -88,7 +88,7 @@ Status reflects the current repository and documentation. “Not verified” mea
 
 `make dev` requires Docker and uses the PostgreSQL test database on `localhost:5434`. The database remains running after stopping the development server. The app reads and writes user and session data in this database.
 
-Available pages are `/cadastro` (registration), `/login`, `/dashboard`, `/perfil`, and `/communities/new` (authenticated community creation). The dashboard, profile, and community creation pages redirect unauthenticated visitors to the login page. `POST /logout` revokes the current session, `/health` checks the database connection, and community join-request and invitation endpoints support the corresponding membership workflows.
+Available pages are `/cadastro` (registration), `/login`, `/dashboard`, `/perfil`, and `/communities/new` (authenticated community creation). The dashboard, profile, and community creation pages redirect unauthenticated visitors to the login page. `POST /logout` revokes the current session, `/health` checks the database connection, and community join-request, invitation, and leave endpoints support the corresponding membership workflows.
 
 ### Run with Docker Compose
 
@@ -179,6 +179,7 @@ flowchart LR
             community[Community creation and membership service]
             joinRequest[Community join-request service]
             invitation[Community invitation service]
+            leave[Community leave service]
             argon[Argon2id password hashing]
             prisma[Prisma client and PostgreSQL adapter]
         end
@@ -198,10 +199,12 @@ flowchart LR
     routes --> community
     routes --> joinRequest
     routes --> invitation
+    routes --> leave
     community --> schemas
     community --> prisma
     joinRequest --> prisma
     invitation --> prisma
+    leave --> prisma
     hooks -->|Read and validate session cookie| auth
     auth --> argon
     auth --> prisma
@@ -248,6 +251,8 @@ flowchart LR
 │   │   │   └── migration.sql                # Community and membership schema migration.
 │   │   ├── 20261121154937_community_invitations/
 │   │   │   └── migration.sql                # Community invitation schema migration.
+│   │   ├── 20261128190319_community_membership_left/
+│   │   │   └── migration.sql                # Adds LEFT to the membership status enum.
 │   │   └── migration_lock.toml              # Prisma migration provider metadata.
 │   ├── schema.prisma                        # Database models, enums, relations, and constraints.
 │   └── seed.ts                              # Database seed entry point.
@@ -286,7 +291,9 @@ flowchart LR
 │   │           ├── community-invitation.ts     # Create, inspect, accept, reject, and revoke invitations.
 │   │           ├── community-invitation.test.ts # Community invitation service tests.
 │   │           ├── community-join-request.ts   # Create, inspect, and cancel community join requests.
-│   │           └── community-join-request.test.ts # Join-request service tests.
+│   │           ├── community-join-request.test.ts # Join-request service tests.
+│   │           ├── community-leave.ts          # Leave a community while protecting the last owner.
+│   │           └── community-leave.test.ts     # Community leave service tests.
 │   └── routes/
 │       ├── +layout.server.ts                # Provides the current user to the shared layout.
 │       ├── +layout.svelte                   # Shared navigation and page layout.
@@ -304,8 +311,10 @@ flowchart LR
 │       │   ├── [id]/
 │       │   │   ├── invitations/
 │       │   │   │   └── +server.ts          # Invitation creation API for owners and admins.
-│       │   │   └── join-request/
-│       │   │       └── +server.ts          # Join-request API: POST, GET, and DELETE.
+│       │   │   ├── join-request/
+│       │   │   │   └── +server.ts          # Join-request API: POST, GET, and DELETE.
+│       │   │   └── leave/
+│       │   │       └── +server.ts          # Leave-community API: POST.
 │       │   ├── invitations/[invitationId]/
 │       │   │   ├── accept/+server.ts       # Invitation acceptance API.
 │       │   │   ├── reject/+server.ts       # Invitation rejection API.
@@ -330,13 +339,13 @@ flowchart LR
 │   │   ├── auth.spec.ts                     # Browser end-to-end authentication tests.
 │   │   ├── community-invitation.spec.ts    # Browser end-to-end community invitation tests.
 │   │   ├── community-join-request.spec.ts   # Browser end-to-end join-request tests.
+│   │   ├── community-leave.spec.ts          # Browser end-to-end leave-community tests.
 │   │   └── helpers/                         # Shared Playwright test helpers.
 │   └── integration/
 │       ├── auth.test.ts                     # Registration and login integration tests.
 │       ├── community.test.ts                # Community model and creation integration tests.
 │       ├── community-invitation.test.ts     # Community invitation database integration tests.
-│       ├── community-join-request.test.ts   # Join-request database integration tests.
-│       ├── health.test.ts                   # Health endpoint integration tests.
+│       ├── community-join-request.test.ts   # Join-request database integration tests.│   │   ├── community-leave.test.ts          # Community leave database integration tests.│       ├── health.test.ts                   # Health endpoint integration tests.
 │       ├── session.test.ts                  # Persistent session integration tests.
 │       └── user.test.ts                     # User data integration tests.
 ├── tsconfig.json                            # TypeScript configuration.
@@ -351,11 +360,12 @@ The Prisma schema defines the models used by authentication and the community da
 - **Session:** hashed token `id`, `userId`, and `expiresAt`; sessions last seven days and are deleted when their user is deleted.
 - **OAuthAccount:** `id`, `provider`, `providerUserId`, and `userId`; provider identity pairs are unique, and accounts belong to a user. OAuth sign-in is not implemented.
 - **Community:** `id`, `name`, optional `description`, `visibility` (`PUBLIC` or `PRIVATE`), and `joinPolicy` (`OPEN` or `APPROVAL`), with creation and update timestamps.
-- **CommunityMembership:** links a user to a community with a `role` (`OWNER`, `ADMIN`, or `MEMBER`) and a `status` (`PENDING`, `ACTIVE`, `REJECTED`, or `REMOVED`). A user can have only one membership record per community. Deleting a community deletes its memberships; a user with memberships cannot be deleted.
+- **CommunityMembership:** links a user to a community with a `role` (`OWNER`, `ADMIN`, or `MEMBER`) and a `status` (`PENDING`, `ACTIVE`, `REJECTED`, `REMOVED`, or `LEFT`). A user can have only one membership record per community. Deleting a community deletes its memberships; a user with memberships cannot be deleted.
 - **CommunityInvitation:** links an inviting owner or admin to a target user and community, with a `status` (`PENDING`, `ACCEPTED`, `REJECTED`, or `REVOKED`) and an expiration timestamp. Pending invitations expire after seven days.
 - **Community creation:** Authenticated users can create a community with a name (up to 100 characters), optional description (up to 2000 characters), visibility (`PUBLIC` or `PRIVATE`), and join policy (`OPEN` or `APPROVAL`). The creator is added as an `OWNER` with `ACTIVE` status as part of the same database operation. The form is available at `/communities/new`.
 - **Community join requests:** Authenticated users can request membership in an `APPROVAL` community through `POST /communities/<id>/join-request`. `GET` returns the user's own membership status, and `DELETE` cancels a pending request. Open communities, active members, pending requests, and rejected or removed memberships are handled according to the service rules.
 - **Community invitations:** Owners and admins create invitations through `POST /communities/<id>/invitations`. The invited user retrieves its invitation and can accept or reject it through `POST /communities/invitations/<invitationId>/accept` or `/reject`. Owners and admins can revoke pending invitations through `POST /communities/invitations/<invitationId>/revoke`. Accepting creates or restores an active `MEMBER` membership in a transaction.
+- **Leaving a community:** Active members and admins can leave through `POST /communities/<id>/leave`; the membership is preserved with status `LEFT`. An owner may leave only when another active owner remains, preventing a community from losing all ownership.
 - **Protected profile:** `/perfil` displays the authenticated user's name, email, and profile controls. Community membership content and notification persistence are not implemented yet.
 - **Other community flows:** Community discovery, detail pages, request approval/rejection, and member management are not implemented yet. After creation, the server redirects to `/communities/<id>`; a detail page for that route is still future work.
 - **Migrations:** Stored in `prisma/migrations` and applied with `npm run db:deploy`.
@@ -364,16 +374,17 @@ The Prisma schema defines the models used by authentication and the community da
 
 ## Features List
 
-| Feature                     | Description                                                                      | Team member(s) | Status      |
-| --------------------------- | -------------------------------------------------------------------------------- | -------------- | ----------- |
-| User registration           | Validates input and stores unique accounts with Argon2id password hashes.        | ailbezer       | Implemented |
-| Login, sessions, and logout | Authenticates users, persists seven-day sessions, and supports logout.           | ailbezer       | Implemented |
-| Protected dashboard         | Requires an authenticated session to access the dashboard.                       | ailbezer       | Implemented |
-| Protected profile           | Displays authenticated account information and profile controls.                 | ailbezer       | Implemented |
-| Community creation          | Authenticated users create communities; the creator becomes an active owner.     | ailbezer       | Implemented |
-| Community join requests     | Users can create, inspect, and cancel pending requests for approval communities. | ailbezer       | Implemented |
-| Community invitations       | Owners and admins invite users; recipients accept or reject and admins revoke.   | ailbezer       | Implemented |
-| Database health check       | Reports whether the application can reach PostgreSQL.                            | ailbezer       | Implemented |
+| Feature                     | Description                                                                       | Team member(s) | Status      |
+| --------------------------- | --------------------------------------------------------------------------------- | -------------- | ----------- |
+| User registration           | Validates input and stores unique accounts with Argon2id password hashes.         | ailbezer       | Implemented |
+| Login, sessions, and logout | Authenticates users, persists seven-day sessions, and supports logout.            | ailbezer       | Implemented |
+| Protected dashboard         | Requires an authenticated session to access the dashboard.                        | ailbezer       | Implemented |
+| Protected profile           | Displays authenticated account information and profile controls.                  | ailbezer       | Implemented |
+| Community creation          | Authenticated users create communities; the creator becomes an active owner.      | ailbezer       | Implemented |
+| Community join requests     | Users can create, inspect, and cancel pending requests for approval communities.  | ailbezer       | Implemented |
+| Community invitations       | Owners and admins invite users; recipients accept or reject and admins revoke.    | ailbezer       | Implemented |
+| Leaving a community         | Active members can leave; ownership changes are protected by the last-owner rule. | ailbezer       | Implemented |
+| Database health check       | Reports whether the application can reach PostgreSQL.                             | ailbezer       | Implemented |
 
 ## Modules
 

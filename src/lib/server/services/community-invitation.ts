@@ -325,7 +325,7 @@ export async function acceptCommunityInvitation(
         const updatedMembership = await tx.communityMembership.updateMany({
           where: {
             id: membership.id,
-            status: { in: ['PENDING', 'REJECTED', 'REMOVED'] }
+            status: { in: ['PENDING', 'REJECTED', 'REMOVED', 'LEFT'] }
           },
           data: {
             role: 'MEMBER',
