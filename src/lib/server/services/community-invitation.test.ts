@@ -129,7 +129,8 @@ describe('createCommunityInvitation', () => {
   it('rejects invitations from regular members', async () => {
     membershipFindUnique.mockReset().mockResolvedValue({
       role: 'MEMBER',
-      status: 'ACTIVE'
+      status: 'ACTIVE',
+      joinedAt: expect.any(Date)
     });
 
     const result = await createCommunityInvitation('community-1', 'user-2', 'user-1');
@@ -399,7 +400,8 @@ describe('acceptCommunityInvitation', () => {
         userId: 'user-2',
         communityId: 'community-1',
         role: 'MEMBER',
-        status: 'ACTIVE'
+        status: 'ACTIVE',
+        joinedAt: expect.any(Date)
       }
     });
   });
@@ -482,7 +484,8 @@ describe('acceptCommunityInvitation', () => {
       },
       data: {
         role: 'MEMBER',
-        status: 'ACTIVE'
+        status: 'ACTIVE',
+        joinedAt: expect.any(Date)
       }
     });
 
