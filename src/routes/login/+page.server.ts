@@ -1,7 +1,24 @@
 import { fail, redirect } from '@sveltejs/kit';
-import type { Actions } from './$types';
+import type { Actions, PageServerLoad } from './$types';
 import { loginSchema } from '../../lib/schemas/auth';
 import { authenticateUser, createSession } from '../../lib/server/services/auth';
+import { isGoogleLoginEnabled } from '../../lib/server/oauth/google';
+
+const googleErrorMessages: Record<string, string> = {
+  google_cancelled: 'Google sign-in was cancelled.',
+  google_failed: 'Google sign-in failed. Please try again.',
+  google_unavailable: 'Google sign-in is not available right now.',
+  google_email_not_verified: 'Your Google email address is not verified.'
+};
+
+export const load: PageServerLoad = async ({ url }) => {
+  const error = url.searchParams.get('error');
+
+  return {
+    googleEnabled: isGoogleLoginEnabled(),
+    oauthError: error ? (googleErrorMessages[error] ?? null) : null
+  };
+};
 
 export const actions: Actions = {
   default: async ({ request, cookies }) => {

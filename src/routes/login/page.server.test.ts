@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { authenticateUser, createSession } = vi.hoisted(() => ({
   authenticateUser: vi.fn(),
@@ -10,7 +10,7 @@ vi.mock('../../lib/server/services/auth', () => ({
   createSession
 }));
 
-import { actions } from './+page.server';
+import { actions, load } from './+page.server';
 
 function createRequest(data: Record<string, string>) {
   const formData = new FormData();
@@ -130,5 +130,49 @@ describe('login action', () => {
         maxAge: 604800
       })
     );
+  });
+});
+
+describe('login load', () => {
+  function createLoadEvent(query = '') {
+    return { url: new URL(`http://localhost/login${query}`) } as Parameters<typeof load>[0];
+  }
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('hides the Google button when Google sign-in is not configured', async () => {
+    vi.stubEnv('GOOGLE_CLIENT_ID', '');
+    vi.stubEnv('GOOGLE_CLIENT_SECRET', '');
+
+    await expect(load(createLoadEvent())).resolves.toEqual({
+      googleEnabled: false,
+      oauthError: null
+    });
+  });
+
+  it('shows the Google button when credentials are configured', async () => {
+    vi.stubEnv('GOOGLE_CLIENT_ID', 'client-id');
+    vi.stubEnv('GOOGLE_CLIENT_SECRET', 'client-secret');
+
+    await expect(load(createLoadEvent())).resolves.toMatchObject({ googleEnabled: true });
+  });
+
+  it.each([
+    ['google_cancelled', 'Google sign-in was cancelled.'],
+    ['google_failed', 'Google sign-in failed. Please try again.'],
+    ['google_unavailable', 'Google sign-in is not available right now.'],
+    ['google_email_not_verified', 'Your Google email address is not verified.']
+  ])('translates the %s error into a message', async (code, message) => {
+    await expect(load(createLoadEvent(`?error=${code}`))).resolves.toMatchObject({
+      oauthError: message
+    });
+  });
+
+  it('ignores unknown error codes', async () => {
+    await expect(load(createLoadEvent('?error=<script>'))).resolves.toMatchObject({
+      oauthError: null
+    });
   });
 });
