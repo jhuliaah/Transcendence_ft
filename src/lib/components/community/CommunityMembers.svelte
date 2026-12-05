@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
 
   type CommunityMember = {
@@ -44,10 +43,9 @@
       {#each members as member (member.id)}
         {@const displayName = member.name || 'Usuário'}
         <article class="member-card">
-          <button
-            type="button"
+          <a
             class="member-link"
-            onclick={() => goto(resolve('/perfil'))}
+            href={resolve('/perfil/[id]', { id: member.id })}
             aria-label="Ver perfil de {displayName}"
           >
             {#if member.avatarUrl}
@@ -68,7 +66,7 @@
             <span class="role-badge role-{member.role.toLowerCase()}">
               {roleLabels[member.role]}
             </span>
-          </button>
+          </a>
         </article>
       {/each}
     </div>
