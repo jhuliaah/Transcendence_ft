@@ -11,6 +11,7 @@ type PendingJoinRequests = Extract<
 export const load: PageServerLoad = async ({ params, locals }) => {
   const result = await getCommunityDetails(params.id, locals.user?.id ?? null);
 
+  // Inexistente e privada sem permissão dão o mesmo 404, de propósito.
   if (!result.success) {
     error(404, 'Comunidade não encontrada');
   }

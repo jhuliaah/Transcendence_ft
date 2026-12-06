@@ -37,6 +37,7 @@ describe('community details page', () => {
     expect(screen.getByText('Gente que planta na cidade.')).toBeTruthy();
     expect(screen.getByText('Maria')).toBeTruthy();
     expect(screen.getByText('5')).toBeTruthy();
+    // Um no rótulo do campo e outro no selo de participação.
     expect(screen.getAllByText('Proprietário')).toHaveLength(2);
   });
 

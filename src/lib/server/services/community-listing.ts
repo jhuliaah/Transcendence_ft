@@ -42,6 +42,8 @@ function toParticipation(
   return { status: 'NONE' };
 }
 
+// Sem membership (ou um status que ainda não tratamos) conta como sem vínculo.
+// Conta só quem está ATIVO; pedidos pendentes e removidos não são membros.
 const activeMemberCount = {
   _count: {
     select: {
@@ -61,6 +63,7 @@ export async function listPublicCommunities(viewerId: string | null): Promise<Co
       name: true,
       description: true,
       ...activeMemberCount,
+      // Sem login, o filtro por um id vazio não encontra nada: viewerId null → listas vazias.
       memberships: {
         where: { userId: viewerId ?? '' },
         select: { status: true, role: true }
@@ -127,6 +130,8 @@ export async function getCommunityDetails(
   );
   const participation = toParticipation(viewerMembership, community.invitations.length > 0);
 
+  // Comunidade privada: só membros ativos e convidados podem ver.
+  // Para os demais respondemos "não encontrada", sem revelar que ela existe.
   if (
     community.visibility === 'PRIVATE' &&
     participation.status !== 'MEMBER' &&
@@ -145,6 +150,7 @@ export async function getCommunityDetails(
       joinPolicy: community.joinPolicy,
       createdAt: community.createdAt,
       memberCount: community._count.memberships,
+      // Mostramos só o nome do dono, nunca o e-mail (veja a Política de Privacidade).
       ownerName: owner?.user.name ?? null,
       participation
     }
