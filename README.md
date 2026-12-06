@@ -6,7 +6,7 @@ _This project has been created as part of the 42 curriculum by ailbezer, jhualve
 
 This project is a SvelteKit application with PostgreSQL persistence, user registration and login, server-side sessions, and community membership workflows. The broader product scope and future features are still to be defined by the team.
 
-**Implemented features:** Account registration, login and logout; protected dashboard and profile; persistent sessions; database health endpoint; community creation with visibility and membership policies; join requests for approval-based communities; owner/admin community invitations with acceptance, rejection, and revocation; community leave with owner protection; active-member listing and profile pages for participants.
+**Implemented features:** Account registration, email/password and Google sign-in, and logout; protected dashboard and profile; persistent sessions; database health endpoint; community creation with visibility and membership policies; public community discovery and detail pages; join requests for approval-based communities, including owner/admin review and decisions; owner/admin community invitations with acceptance, rejection, and revocation; community leave with owner protection; active-member listing and profile pages for participants.
 
 ## Subject Requirements Checklist
 
@@ -19,12 +19,12 @@ Status reflects the current repository and documentation. “Not verified” mea
 | Web application with a frontend, backend, and database                                                   | Implemented           | SvelteKit provides the UI and server routes, with PostgreSQL persistence through Prisma.                                                                                                              |
 | Git usage, clear commits, contributions from all team members, and appropriate work distribution         | Partially implemented | The history contains meaningful feature commits and multiple author identities, but the identities do not clearly map to all four README logins; confirm each member’s contributions and attribution. |
 | Containerized deployment that runs with one command                                                      | Partially implemented | Docker Compose starts the app, Nginx, and PostgreSQL with `make compose-up`; database migrations must currently be applied separately before first use.                                               |
-| Compatibility with the latest stable Google Chrome                                                       | Not verified          | Playwright/Chromium tests exist, but compatibility with the latest stable Chrome has not been confirmed.                                                                                              |
-| No JavaScript warnings or errors in the browser console                                                  | Not verified          | No documented browser-console verification is available.                                                                                                                                              |
+| Compatibility with the latest stable Google Chrome                                                       | Not verified          | The Chromium E2E suite passed; this does not verify the latest stable Google Chrome.                                                                                                                  |
+| No JavaScript warnings or errors in the browser console                                                  | Not verified          | E2E passed, but browser console messages are not asserted in the Playwright suite.                                                                                                                    |
 | Accessible Privacy Policy and Terms of Service pages with relevant, non-placeholder content              | Not implemented       | Neither page is present in the application.                                                                                                                                                           |
-| Multiple users can use the application simultaneously without conflicts                                  | Partially implemented | User data and sessions are persisted independently, but concurrent multi-user behavior has not been demonstrated beyond authentication.                                                               |
-| Appropriate concurrent behavior, applicable real-time updates, and no data corruption or race conditions | Not implemented       | There are no multi-user interaction or real-time features, and concurrent-use behavior has not been validated.                                                                                        |
-| Assign the required team roles and have all members contribute to the mandatory part and modules         | Not implemented       | Team roles are not assigned in the README, and current feature/module attribution lists ailbezer; document and verify each member’s contribution.                                                     |
+| Multiple users can use the application simultaneously without conflicts                                  | Partially implemented | Integration tests cover concurrent membership, invitations, and owner departures; broader simultaneous-use/load testing is absent.                                                                    |
+| Appropriate concurrent behavior, applicable real-time updates, and no data corruption or race conditions | Partially implemented | Integration tests cover concurrent requests, invitations, and owner departures; there is no system-wide load test or live sync.                                                                       |
+| Assign the required team roles and have all members contribute to the mandatory part and modules         | Not implemented       | Roles remain undefined, and commit authors cannot confirm required contributions for each README login.                                                                                               |
 | Ensure every team member can explain the project and their work                                          | Not verified          | The README does not record whether this has been confirmed with the team.                                                                                                                             |
 
 ### Mandatory technical requirements
@@ -57,7 +57,7 @@ Status reflects the current repository and documentation. “Not verified” mea
 | Project organization, management tools, and communication channels          | Not implemented       | These details are still “To be defined.”                                                                                                                  |
 | Technical stack and rationale for major choices                             | Partially implemented | The technologies and uses are listed, but some choice justifications (including why PostgreSQL was selected) are not documented.                          |
 | Database structure, relationships, and key fields/types                     | Partially implemented | Models and relationships are described; field types or a visual schema are not fully documented in the README.                                            |
-| Complete implemented-features list, descriptions, and contributors          | Partially implemented | Community creation is documented and attributed to ailbezer; OAuth is not implemented.                                                                    |
+| Complete implemented-features list, descriptions, and contributors          | Partially implemented | Google OAuth sign-in, community discovery, and join-request administration are documented now; confirm feature attribution with all team members.         |
 | Selected modules, points, implementation, justification, and contributors   | Implemented           | The two selected modules, their rationale, point values, implementation, and contributor are listed; this does not meet the separate 14-point minimum.    |
 | Detailed individual contributions and challenges for every member           | Partially implemented | Feature and module tables attribute implemented work to ailbezer, but the individual-contributions table and challenge descriptions are still incomplete. |
 
@@ -88,7 +88,7 @@ Status reflects the current repository and documentation. “Not verified” mea
 
 `make dev` requires Docker and uses the PostgreSQL test database on `localhost:5434`. The database remains running after stopping the development server. The app reads and writes user and session data in this database.
 
-Available pages are `/cadastro` (registration), `/login`, `/dashboard`, `/perfil`, and `/communities/new` (authenticated community creation). The dashboard, profile, and community creation pages redirect unauthenticated visitors to the login page. `POST /logout` revokes the current session, `/health` checks the database connection, and community join-request, invitation, and leave endpoints support the corresponding membership workflows.
+Available pages are `/cadastro` (registration), `/login`, `/dashboard`, `/perfil`, `/communities` (public community discovery), `/communities/<id>` (community details), and `/communities/new` (authenticated community creation). The dashboard, profile, and community creation pages redirect unauthenticated visitors to the login page. Community details are available for public communities and for private communities to active members or users with a valid invitation. Active owners and admins can review pending join requests from the community details page. `POST /logout` revokes the current session, `/health` checks the database connection, and community join-request, invitation, and leave endpoints support the corresponding membership workflows.
 
 ### Run with Docker Compose
 
@@ -177,7 +177,8 @@ flowchart LR
             auth[Authentication and session service]
             profile[Protected profile page]
             community[Community creation and membership service]
-            joinRequest[Community join-request service]
+            communityListing[Community discovery and details service]
+            joinRequest[Community join-request and admin decision service]
             invitation[Community invitation service]
             leave[Community leave service]
             argon[Argon2id password hashing]
@@ -197,11 +198,13 @@ flowchart LR
     schemas --> auth
     routes --> profile
     routes --> community
+    routes --> communityListing
     routes --> joinRequest
     routes --> invitation
     routes --> leave
     community --> schemas
     community --> prisma
+    communityListing --> prisma
     joinRequest --> prisma
     invitation --> prisma
     leave --> prisma
@@ -266,11 +269,15 @@ flowchart LR
 │   ├── app.html                             # HTML document template.
 │   ├── hooks.server.ts                      # Validates session cookies for incoming requests.
 │   ├── hooks.server.test.ts                 # Tests for the server hook.
+│   ├── setupTests.ts                         # Registers jest-dom matchers for Vitest.
 │   ├── lib/
 │   │   ├── assets/
 │   │   │   └── favicon.svg                  # Application favicon.
 │   │   ├── components/
+│   │   │   ├── ParticipationBadge.svelte    # Displays the viewer's community participation state.
 │   │   │   └── community/
+│   │   │       ├── CommunityJoinRequests.svelte # Owner/admin controls for pending join requests.
+│   │   │       ├── CommunityJoinRequests.test.ts # Tests for displaying and deciding join requests.
 │   │   │       └── CommunityMembers.svelte # Active-member list and participant profile links.
 │   │   ├── index.ts                         # Shared library entry point.
 │   │   ├── schemas/
@@ -278,6 +285,8 @@ flowchart LR
 │   │   │   ├── auth.test.ts                 # Authentication schema tests.
 │   │   │   ├── community.ts                 # Zod schema for community creation.
 │   │   │   └── community.test.ts            # Community creation schema tests.
+│   │   ├── types/
+│   │   │   └── community.ts                 # Shared community and participation types.
 │   │   └── server/
 │   │       ├── auth/
 │   │       │   └── .gitkeep                 # Keeps the reserved server auth directory in Git.
@@ -291,8 +300,10 @@ flowchart LR
 │   │           ├── community.test.ts        # Community creation service tests.
 │   │           ├── community-invitation.ts     # Create, inspect, accept, reject, and revoke invitations.
 │   │           ├── community-invitation.test.ts # Community invitation service tests.
-│   │           ├── community-join-request.ts   # Create, inspect, and cancel community join requests.
+│   │           ├── community-join-request.ts   # Create, inspect, cancel, list, approve, and reject join requests.
 │   │           ├── community-join-request.test.ts # Join-request service tests.
+│   │           ├── community-listing.ts        # List public communities and load accessible details.
+│   │           ├── community-listing.test.ts   # Community listing and detail service tests.
 │   │           ├── community-leave.ts          # Leave a community while protecting the last owner.
 │   │           └── community-leave.test.ts     # Community leave service tests.
 │   └── routes/
@@ -310,12 +321,29 @@ flowchart LR
 │       │   └── page.server.test.ts          # Dashboard access tests.
 │       ├── communities/
 │       │   ├── [id]/
+│       │   │   ├── +page.server.ts         # Loads accessible details and admin-visible pending requests.
+│       │   │   ├── +page.svelte             # Community details and join-request management UI.
+│       │   │   ├── page.server.test.ts      # Community detail load and access tests.
+│       │   │   ├── page.test.ts             # Community detail page tests.
 │       │   │   ├── invitations/
 │       │   │   │   └── +server.ts          # Invitation creation API for owners and admins.
+│       │   │   ├── join-requests/
+│       │   │   │   ├── +server.ts          # Lists pending requests for active owners/admins.
+│       │   │   │   ├── server.test.ts       # Pending-request listing endpoint tests.
+│       │   │   │   └── [requestId]/
+│       │   │   │       ├── approve/
+│       │   │   │       │   ├── +server.ts   # Approves a pending request.
+│       │   │   │       │   └── server.test.ts # Approval endpoint tests.
+│       │   │   │       └── reject/
+│       │   │   │           ├── +server.ts   # Rejects a pending request.
+│       │   │   │           └── server.test.ts # Rejection endpoint tests.
 │       │   │   ├── join-request/
 │       │   │   │   └── +server.ts          # Join-request API: POST, GET, and DELETE.
 │       │   │   └── leave/
 │       │   │       └── +server.ts          # Leave-community API: POST.
+│       │   ├── +page.server.ts             # Loads public communities and viewer participation.
+│       │   ├── +page.svelte                 # Public community discovery page.
+│       │   ├── page.test.ts                  # Community discovery page tests.
 │       │   ├── invitations/[invitationId]/
 │       │   │   ├── accept/+server.ts       # Invitation acceptance API.
 │       │   │   ├── reject/+server.ts       # Invitation rejection API.
@@ -348,6 +376,7 @@ flowchart LR
 │   │   ├── auth.spec.ts                     # Browser end-to-end authentication tests.
 │   │   ├── community-invitation.spec.ts    # Browser end-to-end community invitation tests.
 │   │   ├── community-join-request.spec.ts   # Browser end-to-end join-request tests.
+│   │   ├── community-join-requests-admin.spec.ts # Browser tests for owner/admin request decisions.
 │   │   ├── community-leave.spec.ts          # Browser end-to-end leave-community tests.
 │   │   └── helpers/                         # Shared Playwright test helpers.
 │   └── integration/
@@ -355,6 +384,7 @@ flowchart LR
 │       ├── community.test.ts                # Community model and creation integration tests.
 │       ├── community-invitation.test.ts     # Community invitation database integration tests.
 │       ├── community-join-request.test.ts   # Join-request database integration tests.
+│       ├── community-join-requests-admin.test.ts # Admin request decision integration tests.
 │       ├── community-leave.test.ts          # Community leave database integration tests.
 │       ├── health.test.ts                   # Health endpoint integration tests.
 │       ├── session.test.ts                  # Persistent session integration tests.
@@ -369,37 +399,42 @@ The Prisma schema defines the models used by authentication and the community da
 
 - **User:** `id`, unique normalized `email`, Argon2id `passwordHash`, optional `name` and `avatarUrl`, and `createdAt`.
 - **Session:** hashed token `id`, `userId`, and `expiresAt`; sessions last seven days and are deleted when their user is deleted.
-- **OAuthAccount:** `id`, `provider`, `providerUserId`, and `userId`; provider identity pairs are unique, and accounts belong to a user. OAuth sign-in is not implemented.
+- **OAuthAccount:** `id`, `provider`, `providerUserId`, and `userId`; provider identity pairs are unique, and accounts belong to a user. Google sign-in uses the OAuth 2.0 authorization-code flow with PKCE and state verification.
 - **Community:** `id`, `name`, optional `description`, `visibility` (`PUBLIC` or `PRIVATE`), and `joinPolicy` (`OPEN` or `APPROVAL`), with creation and update timestamps.
 - **CommunityMembership:** links a user to a community with a `role` (`OWNER`, `ADMIN`, or `MEMBER`), a `status` (`PENDING`, `ACTIVE`, `REJECTED`, `REMOVED`, or `LEFT`), and an optional `joinedAt` timestamp. A user can have only one membership record per community. Deleting a community deletes its memberships; a user with memberships cannot be deleted.
 - **CommunityInvitation:** links an inviting owner or admin to a target user and community, with a `status` (`PENDING`, `ACCEPTED`, `REJECTED`, or `REVOKED`) and an expiration timestamp. Pending invitations expire after seven days.
 - **Community creation:** Authenticated users can create a community with a name (up to 100 characters), optional description (up to 2000 characters), visibility (`PUBLIC` or `PRIVATE`), and join policy (`OPEN` or `APPROVAL`). The creator is added as an `OWNER` with `ACTIVE` status as part of the same database operation. The form is available at `/communities/new`.
-- **Community join requests:** Authenticated users can request membership in an `APPROVAL` community through `POST /communities/<id>/join-request`. `GET` returns the user's own membership status, and `DELETE` cancels a pending request. Open communities, active members, pending requests, and rejected or removed memberships are handled according to the service rules.
+- **Community discovery and details:** `/communities` lists public communities with active-member counts and the viewer's participation state. `/communities/<id>` shows community details, owner, visibility, join policy, and member count. Private-community details are returned only to active members or users with a valid pending invitation.
+- **Community join requests:** Authenticated users can request membership in an `APPROVAL` community through `POST /communities/<id>/join-request`. `GET` returns the user's own membership status, and `DELETE` cancels a pending request. Active owners and admins can list pending requests with `GET /communities/<id>/join-requests`, then approve or reject one with `POST /communities/<id>/join-requests/<requestId>/approve` or `/reject`. Approval activates the membership and records `joinedAt`; rejection records `REJECTED`. Open communities, active members, pending requests, and rejected or removed memberships are handled according to the service rules.
 - **Community invitations:** Owners and admins create invitations through `POST /communities/<id>/invitations`. The invited user retrieves its invitation and can accept or reject it through `POST /communities/invitations/<invitationId>/accept` or `/reject`. Owners and admins can revoke pending invitations through `POST /communities/invitations/<invitationId>/revoke`. Accepting creates or restores an active `MEMBER` membership in a transaction.
 - **Leaving a community:** Active members and admins can leave through `POST /communities/<id>/leave`; the membership is preserved with status `LEFT`. An owner may leave only when another active owner remains, preventing a community from losing all ownership.
 - **Community members and joined date:** Active memberships include `joinedAt`. The community service lists active members for public communities and restricts private-community member lists to active members. The `CommunityMembers` component displays the role and join date and links to participant profiles.
 - **Participant profiles:** `/perfil/[id]` requires authentication and displays the selected user's public profile fields: name and avatar. It returns 404 when the user does not exist.
 - **Protected profile:** `/perfil` displays the authenticated user's name, email, and profile controls. Community membership content and notification persistence are not implemented yet.
-- **Other community flows:** Community discovery, detail pages, request approval/rejection, and member management are not implemented yet. After creation, the server redirects to `/communities/<id>`; the member list and detail page still need route integration.
+- **Community creation navigation:** After creation, the server redirects to `/communities/<id>`, where the detail page displays the new community and its membership information.
 - **Migrations:** Stored in `prisma/migrations` and applied with `npm run db:deploy`.
 - **Development migrations:** Use `make db-migrate name=migration_name` to create and apply a migration against the development database.
 - **Health check:** `GET /health` returns HTTP 200 when PostgreSQL is reachable and HTTP 503 otherwise.
 
 ## Features List
 
-| Feature                     | Description                                                                                     | Team member(s) | Status      |
-| --------------------------- | ----------------------------------------------------------------------------------------------- | -------------- | ----------- |
-| User registration           | Validates input and stores unique accounts with Argon2id password hashes.                       | ailbezer       | Implemented |
-| Login, sessions, and logout | Authenticates users, persists seven-day sessions, and supports logout.                          | ailbezer       | Implemented |
-| Protected dashboard         | Requires an authenticated session to access the dashboard.                                      | ailbezer       | Implemented |
-| Protected profile           | Displays authenticated account information and profile controls.                                | ailbezer       | Implemented |
-| Community creation          | Authenticated users create communities; the creator becomes an active owner.                    | ailbezer       | Implemented |
-| Community join requests     | Users can create, inspect, and cancel pending requests for approval communities.                | ailbezer       | Implemented |
-| Community invitations       | Owners and admins invite users; recipients accept or reject and admins revoke.                  | ailbezer       | Implemented |
-| Leaving a community         | Active members can leave; ownership changes are protected by the last-owner rule.               | ailbezer       | Implemented |
-| Community member listing    | Lists active members, exposes join dates and roles, and applies private-community access rules. | ailbezer       | Implemented |
-| Participant profile         | Provides an authenticated profile page at `/perfil/[id]` for a member by user ID.               | ailbezer       | Implemented |
-| Database health check       | Reports whether the application can reach PostgreSQL.                                           | ailbezer       | Implemented |
+| Feature                     | Description                                                                                      | Team member(s) | Status      |
+| --------------------------- | ------------------------------------------------------------------------------------------------ | -------------- | ----------- |
+| User registration           | Validates input and stores unique accounts with Argon2id password hashes.                        | ailbezer       | Implemented |
+| Login, sessions, and logout | Authenticates users, persists seven-day sessions, and supports logout.                           | ailbezer       | Implemented |
+| Google sign-in              | Authenticates users through Google OAuth 2.0 with authorization code, PKCE, and state.           | ratanaka       | Implemented |
+| Protected dashboard         | Requires an authenticated session to access the dashboard.                                       | ailbezer       | Implemented |
+| Protected profile           | Displays authenticated account information and profile controls.                                 | ratanaka       | Implemented |
+| Community creation          | Authenticated users create communities; the creator becomes an active owner.                     | ailbezer       | Implemented |
+| Community discovery         | Lists public communities with member counts and viewer participation badges.                     | jhualves       | Implemented |
+| Community details           | Shows accessible community metadata and participation state; private details are access-checked. | ailbezer       | Implemented |
+| Community join requests     | Users can create, inspect, and cancel pending requests for approval communities.                 | ailbezer       | Implemented |
+| Join-request administration | Active owners/admins can list, approve, and reject pending requests.                             | ailbezer       | Implemented |
+| Community invitations       | Owners and admins invite users; recipients accept or reject and admins revoke.                   | ailbezer       | Implemented |
+| Leaving a community         | Active members can leave; ownership changes are protected by the last-owner rule.                | ailbezer       | Implemented |
+| Community member listing    | Lists active members, exposes join dates and roles, and applies private-community access rules.  | ailbezer       | Implemented |
+| Participant profile         | Provides an authenticated profile page at `/perfil/[id]` for a member by user ID.                | ailbezer       | Implemented |
+| Database health check       | Reports whether the application can reach PostgreSQL.                                            | ailbezer       | Implemented |
 
 ## Modules
 
