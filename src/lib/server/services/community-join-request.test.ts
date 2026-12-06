@@ -6,14 +6,16 @@ const {
   membershipFindUniqueOrThrow,
   membershipCreate,
   membershipUpdateMany,
-  membershipDeleteMany
+  membershipDeleteMany,
+  membershipFindMany
 } = vi.hoisted(() => ({
   communityFindUnique: vi.fn(),
   membershipFindUnique: vi.fn(),
   membershipFindUniqueOrThrow: vi.fn(),
   membershipCreate: vi.fn(),
   membershipUpdateMany: vi.fn(),
-  membershipDeleteMany: vi.fn()
+  membershipDeleteMany: vi.fn(),
+  membershipFindMany: vi.fn()
 }));
 
 vi.mock('../db', () => ({
@@ -26,7 +28,8 @@ vi.mock('../db', () => ({
       findUniqueOrThrow: membershipFindUniqueOrThrow,
       create: membershipCreate,
       updateMany: membershipUpdateMany,
-      deleteMany: membershipDeleteMany
+      deleteMany: membershipDeleteMany,
+      findMany: membershipFindMany
     }
   })
 }));
@@ -34,7 +37,10 @@ vi.mock('../db', () => ({
 import {
   requestCommunityJoin,
   getCommunityJoinRequest,
-  cancelCommunityJoinRequest
+  cancelCommunityJoinRequest,
+  getPendingCommunityJoinRequests,
+  approveCommunityJoinRequest,
+  rejectCommunityJoinRequest
 } from './community-join-request';
 
 beforeEach(() => {
@@ -301,6 +307,234 @@ describe('cancelCommunityJoinRequest', () => {
     expect(result).toEqual({
       success: false,
       reason: 'REQUEST_NOT_FOUND'
+    });
+  });
+});
+
+describe('administrative community join requests', () => {
+  const pendingRequest = {
+    id: 'request-1',
+    createdAt: new Date(),
+    user: {
+      id: 'user-2',
+      name: 'Test User',
+      avatarUrl: null
+    }
+  };
+
+  function authorizeAs(role: 'OWNER' | 'ADMIN' | 'MEMBER') {
+    communityFindUnique.mockResolvedValue({ id: 'community-1' });
+
+    membershipFindUnique.mockResolvedValue({
+      role,
+      status: 'ACTIVE'
+    });
+  }
+
+  describe('getPendingCommunityJoinRequests', () => {
+    it.each(['OWNER', 'ADMIN'] as const)('allows %s to list pending requests', async (role) => {
+      authorizeAs(role);
+      membershipFindMany.mockResolvedValue([pendingRequest]);
+
+      const result = await getPendingCommunityJoinRequests('community-1', 'user-1');
+
+      expect(result).toEqual({
+        success: true,
+        requests: [pendingRequest]
+      });
+
+      expect(membershipFindMany).toHaveBeenCalledWith({
+        where: {
+          communityId: 'community-1',
+          status: 'PENDING'
+        },
+        orderBy: {
+          createdAt: 'asc'
+        },
+        select: {
+          id: true,
+          createdAt: true,
+          user: {
+            select: {
+              id: true,
+              name: true,
+              avatarUrl: true
+            }
+          }
+        }
+      });
+    });
+
+    it('denies access to regular members', async () => {
+      authorizeAs('MEMBER');
+
+      const result = await getPendingCommunityJoinRequests('community-1', 'user-1');
+
+      expect(result).toEqual({
+        success: false,
+        reason: 'FORBIDDEN'
+      });
+
+      expect(membershipFindMany).not.toHaveBeenCalled();
+    });
+
+    it('denies access to inactive administrators', async () => {
+      communityFindUnique.mockResolvedValue({ id: 'community-1' });
+
+      membershipFindUnique.mockResolvedValue({
+        role: 'ADMIN',
+        status: 'LEFT'
+      });
+
+      const result = await getPendingCommunityJoinRequests('community-1', 'user-1');
+
+      expect(result).toEqual({
+        success: false,
+        reason: 'FORBIDDEN'
+      });
+
+      expect(membershipFindMany).not.toHaveBeenCalled();
+    });
+
+    it('returns not found for nonexistent communities', async () => {
+      communityFindUnique.mockResolvedValue(null);
+
+      const result = await getPendingCommunityJoinRequests('community-1', 'user-1');
+
+      expect(result).toEqual({
+        success: false,
+        reason: 'COMMUNITY_NOT_FOUND'
+      });
+
+      expect(membershipFindUnique).not.toHaveBeenCalled();
+    });
+
+    it('denies access to users without membership', async () => {
+      communityFindUnique.mockResolvedValue({ id: 'community-1' });
+      membershipFindUnique.mockResolvedValue(null);
+
+      const result = await getPendingCommunityJoinRequests('community-1', 'user-1');
+
+      expect(result).toEqual({
+        success: false,
+        reason: 'FORBIDDEN'
+      });
+    });
+  });
+
+  describe('approveCommunityJoinRequest', () => {
+    it.each(['OWNER', 'ADMIN'] as const)('allows %s to approve a pending request', async (role) => {
+      authorizeAs(role);
+      membershipUpdateMany.mockResolvedValue({ count: 1 });
+
+      const result = await approveCommunityJoinRequest('community-1', 'request-1', 'user-1');
+
+      expect(result).toEqual({ success: true });
+
+      expect(membershipUpdateMany).toHaveBeenCalledWith({
+        where: {
+          id: 'request-1',
+          communityId: 'community-1',
+          status: 'PENDING'
+        },
+        data: {
+          status: 'ACTIVE',
+          joinedAt: expect.any(Date)
+        }
+      });
+    });
+
+    it('denies approval by regular members', async () => {
+      authorizeAs('MEMBER');
+
+      const result = await approveCommunityJoinRequest('community-1', 'request-1', 'user-1');
+
+      expect(result).toEqual({
+        success: false,
+        reason: 'FORBIDDEN'
+      });
+
+      expect(membershipUpdateMany).not.toHaveBeenCalled();
+    });
+
+    it('does not process an already processed request', async () => {
+      authorizeAs('ADMIN');
+      membershipUpdateMany.mockResolvedValue({ count: 0 });
+      membershipFindUnique
+        .mockResolvedValueOnce({ role: 'ADMIN', status: 'ACTIVE' })
+        .mockResolvedValueOnce({ status: 'REJECTED' });
+
+      const result = await approveCommunityJoinRequest('community-1', 'request-1', 'user-1');
+
+      expect(result).toEqual({
+        success: false,
+        reason: 'REQUEST_NOT_PENDING'
+      });
+    });
+
+    it('returns not found for nonexistent requests', async () => {
+      authorizeAs('ADMIN');
+      membershipUpdateMany.mockResolvedValue({ count: 0 });
+      membershipFindUnique
+        .mockResolvedValueOnce({ role: 'ADMIN', status: 'ACTIVE' })
+        .mockResolvedValueOnce(null);
+
+      const result = await approveCommunityJoinRequest('community-1', 'request-1', 'user-1');
+
+      expect(result).toEqual({
+        success: false,
+        reason: 'REQUEST_NOT_FOUND'
+      });
+    });
+  });
+
+  describe('rejectCommunityJoinRequest', () => {
+    it.each(['OWNER', 'ADMIN'] as const)('allows %s to reject a pending request', async (role) => {
+      authorizeAs(role);
+      membershipUpdateMany.mockResolvedValue({ count: 1 });
+
+      const result = await rejectCommunityJoinRequest('community-1', 'request-1', 'user-1');
+
+      expect(result).toEqual({ success: true });
+
+      expect(membershipUpdateMany).toHaveBeenCalledWith({
+        where: {
+          id: 'request-1',
+          communityId: 'community-1',
+          status: 'PENDING'
+        },
+        data: {
+          status: 'REJECTED'
+        }
+      });
+    });
+
+    it('denies rejection by regular members', async () => {
+      authorizeAs('MEMBER');
+
+      const result = await rejectCommunityJoinRequest('community-1', 'request-1', 'user-1');
+
+      expect(result).toEqual({
+        success: false,
+        reason: 'FORBIDDEN'
+      });
+
+      expect(membershipUpdateMany).not.toHaveBeenCalled();
+    });
+
+    it('does not process an already processed request', async () => {
+      authorizeAs('OWNER');
+      membershipUpdateMany.mockResolvedValue({ count: 0 });
+      membershipFindUnique
+        .mockResolvedValueOnce({ role: 'ADMIN', status: 'ACTIVE' })
+        .mockResolvedValueOnce({ status: 'REJECTED' });
+
+      const result = await rejectCommunityJoinRequest('community-1', 'request-1', 'user-1');
+
+      expect(result).toEqual({
+        success: false,
+        reason: 'REQUEST_NOT_PENDING'
+      });
     });
   });
 });

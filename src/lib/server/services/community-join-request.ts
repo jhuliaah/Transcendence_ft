@@ -46,6 +46,72 @@ export type CancelCommunityJoinRequestResult =
       reason: 'COMMUNITY_NOT_FOUND' | 'REQUEST_NOT_FOUND' | 'REQUEST_NOT_PENDING';
     };
 
+export type GetPendingCommunityJoinRequestsResult =
+  | {
+      success: true;
+      requests: {
+        id: string;
+        createdAt: Date;
+        user: {
+          id: string;
+          name: string | null;
+          avatarUrl: string | null;
+        };
+      }[];
+    }
+  | {
+      success: false;
+      reason: 'COMMUNITY_NOT_FOUND' | 'FORBIDDEN';
+    };
+
+export type ManageCommunityJoinRequestResult =
+  | {
+      success: true;
+    }
+  | {
+      success: false;
+      reason: 'COMMUNITY_NOT_FOUND' | 'FORBIDDEN' | 'REQUEST_NOT_FOUND' | 'REQUEST_NOT_PENDING';
+    };
+
+async function canManageCommunityJoinRequests(
+  communityId: string,
+  userId: string
+): Promise<'COMMUNITY_NOT_FOUND' | 'FORBIDDEN' | null> {
+  const prisma = getPrisma();
+
+  const community = await prisma.community.findUnique({
+    where: { id: communityId },
+    select: { id: true }
+  });
+
+  if (!community) {
+    return 'COMMUNITY_NOT_FOUND';
+  }
+
+  const membership = await prisma.communityMembership.findUnique({
+    where: {
+      userId_communityId: {
+        userId,
+        communityId
+      }
+    },
+    select: {
+      role: true,
+      status: true
+    }
+  });
+
+  if (
+    !membership ||
+    membership.status !== 'ACTIVE' ||
+    !['OWNER', 'ADMIN'].includes(membership.role)
+  ) {
+    return 'FORBIDDEN';
+  }
+
+  return null;
+}
+
 function getExistingRequestResult(status: MembershipStatus): RequestCommunityJoinResult {
   switch (status) {
     case 'PENDING':
@@ -242,6 +308,147 @@ export async function cancelCommunityJoinRequest(
 
   if (!existing) {
     return { success: false, reason: 'REQUEST_NOT_FOUND' };
+  }
+
+  return {
+    success: false,
+    reason: 'REQUEST_NOT_PENDING'
+  };
+}
+
+export async function getPendingCommunityJoinRequests(
+  communityId: string,
+  userId: string
+): Promise<GetPendingCommunityJoinRequestsResult> {
+  const prisma = getPrisma();
+
+  const authorizationError = await canManageCommunityJoinRequests(communityId, userId);
+
+  if (authorizationError) {
+    return {
+      success: false,
+      reason: authorizationError
+    };
+  }
+
+  const requests = await prisma.communityMembership.findMany({
+    where: {
+      communityId,
+      status: 'PENDING'
+    },
+    orderBy: {
+      createdAt: 'asc'
+    },
+    select: {
+      id: true,
+      createdAt: true,
+      user: {
+        select: {
+          id: true,
+          name: true,
+          avatarUrl: true
+        }
+      }
+    }
+  });
+
+  return {
+    success: true,
+    requests
+  };
+}
+
+export async function approveCommunityJoinRequest(
+  communityId: string,
+  requestId: string,
+  userId: string
+): Promise<ManageCommunityJoinRequestResult> {
+  const prisma = getPrisma();
+
+  const authorizationError = await canManageCommunityJoinRequests(communityId, userId);
+
+  if (authorizationError) {
+    return {
+      success: false,
+      reason: authorizationError
+    };
+  }
+
+  const updated = await prisma.communityMembership.updateMany({
+    where: {
+      id: requestId,
+      communityId,
+      status: 'PENDING'
+    },
+    data: {
+      status: 'ACTIVE',
+      joinedAt: new Date()
+    }
+  });
+
+  if (updated.count === 1) {
+    return { success: true };
+  }
+
+  const existing = await prisma.communityMembership.findUnique({
+    where: { id: requestId },
+    select: { status: true }
+  });
+
+  if (!existing) {
+    return {
+      success: false,
+      reason: 'REQUEST_NOT_FOUND'
+    };
+  }
+
+  return {
+    success: false,
+    reason: 'REQUEST_NOT_PENDING'
+  };
+}
+
+export async function rejectCommunityJoinRequest(
+  communityId: string,
+  requestId: string,
+  userId: string
+): Promise<ManageCommunityJoinRequestResult> {
+  const prisma = getPrisma();
+
+  const authorizationError = await canManageCommunityJoinRequests(communityId, userId);
+
+  if (authorizationError) {
+    return {
+      success: false,
+      reason: authorizationError
+    };
+  }
+
+  const updated = await prisma.communityMembership.updateMany({
+    where: {
+      id: requestId,
+      communityId,
+      status: 'PENDING'
+    },
+    data: {
+      status: 'REJECTED'
+    }
+  });
+
+  if (updated.count === 1) {
+    return { success: true };
+  }
+
+  const existing = await prisma.communityMembership.findUnique({
+    where: { id: requestId },
+    select: { status: true }
+  });
+
+  if (!existing) {
+    return {
+      success: false,
+      reason: 'REQUEST_NOT_FOUND'
+    };
   }
 
   return {
