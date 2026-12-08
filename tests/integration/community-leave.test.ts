@@ -106,6 +106,7 @@ it('allows an active member to leave and preserves membership history', async ()
   expect(membershipAfter?.id).toBe(membershipBefore.id);
   expect(membershipAfter?.createdAt).toEqual(membershipBefore.createdAt);
   expect(membershipAfter?.status).toBe('LEFT');
+  expect(membershipAfter?.joinedAt).toBeNull();
   expect(membershipAfter?.role).toBe('MEMBER');
 });
 
