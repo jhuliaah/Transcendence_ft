@@ -66,7 +66,8 @@ describe('requestCommunityJoin', () => {
         userId: 'user-1',
         communityId: 'community-1',
         role: 'MEMBER',
-        status: 'PENDING'
+        status: 'PENDING',
+        joinedAt: null
       },
       select: {
         id: true,
@@ -113,7 +114,8 @@ describe('requestCommunityJoin', () => {
         userId: 'user-1',
         communityId: 'community-1',
         role: 'MEMBER',
-        status: 'ACTIVE'
+        status: 'ACTIVE',
+        joinedAt: expect.any(Date)
       },
       select: {
         id: true,
@@ -192,7 +194,8 @@ describe('requestCommunityJoin', () => {
       },
       data: {
         status: 'PENDING',
-        role: 'MEMBER'
+        role: 'MEMBER',
+        joinedAt: null
       }
     });
   });

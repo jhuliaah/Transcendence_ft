@@ -329,7 +329,8 @@ export async function acceptCommunityInvitation(
           },
           data: {
             role: 'MEMBER',
-            status: 'ACTIVE'
+            status: 'ACTIVE',
+            joinedAt: new Date()
           }
         });
 
@@ -342,7 +343,8 @@ export async function acceptCommunityInvitation(
             userId,
             communityId: invitation.communityId,
             role: 'MEMBER',
-            status: 'ACTIVE'
+            status: 'ACTIVE',
+            joinedAt: new Date()
           }
         });
       }
