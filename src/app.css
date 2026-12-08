@@ -42,7 +42,6 @@
   --color-page: #edeae3;
   --color-cream: #f9edd7;
 
-  /* Tipografia */
   --font-sans: 'Nunito Sans Variable', ui-sans-serif, system-ui, sans-serif;
 
   --text-display: 29px;
@@ -62,13 +61,11 @@
   --text-micro: 11px;
   --text-micro--line-height: 1.2;
 
-  /* Raios */
   --radius-card: 20px;
   --radius-input: 16px;
   --radius-sub: 14px;
   --radius-item: 10px;
 
-  /* Sombras */
   --shadow-fab: 0 8px 20px rgb(143 98 7 / 0.35);
   --shadow-sheet: 0 -8px 24px rgb(0 26 50 / 0.12);
 }
