@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 
-@theme {
+@theme static {
   /* Marca / navy */
   --color-navy-900: #001a32;
   --color-navy-800: #092e4c;
@@ -40,5 +40,36 @@
   --color-surface-1: #f4f7fb;
   --color-surface: #f6f6f6;
   --color-page: #edeae3;
+  --color-cream: #f9edd7;
+
   --font-sans: 'Nunito Sans Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --text-display: 29px;
+  --text-display--line-height: 1.15;
+  --text-title: 25px;
+  --text-title--line-height: 1.15;
+  --text-heading: 21px;
+  --text-heading--line-height: 1.2;
+  --text-subheading: 15px;
+  --text-subheading--line-height: 1.3;
+  --text-body: 15px;
+  --text-body--line-height: 1.4;
+  --text-label: 13px;
+  --text-label--line-height: 1.3;
+  --text-meta: 12px;
+  --text-meta--line-height: 1.35;
+  --text-micro: 11px;
+  --text-micro--line-height: 1.2;
+
+  --radius-card: 20px;
+  --radius-input: 16px;
+  --radius-sub: 14px;
+  --radius-item: 10px;
+
+  --shadow-fab: 0 8px 20px rgb(143 98 7 / 0.35);
+  --shadow-sheet: 0 -8px 24px rgb(0 26 50 / 0.12);
+}
+
+@utility border-thin {
+  border-width: 1.5px;
 }
