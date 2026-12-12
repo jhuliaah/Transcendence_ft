@@ -66,7 +66,7 @@ clean-deps: ## Remove installed npm dependencies
 	rm -rf node_modules
 
 compose-up: ## Build and start app, Nginx, and PostgreSQL
-	$(COMPOSE) up --build -d
+	$(COMPOSE) up --build -d --wait
 
 compose-down: ## Stop Compose services without deleting database data
 	$(COMPOSE) down
