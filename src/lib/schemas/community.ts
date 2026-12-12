@@ -9,6 +9,10 @@ export const createCommunitySchema = z.object({
 
 export type CreateCommunityInput = z.infer<typeof createCommunitySchema>;
 
+// Editing settings accepts exactly the same fields and limits as creation.
+export const updateCommunitySettingsSchema = createCommunitySchema;
+
+export type UpdateCommunitySettingsInput = z.infer<typeof updateCommunitySettingsSchema>;
 export const createCommunityInvitationSchema = z.object({
   invitedUserId: z.string().trim().min(1, 'Invited user ID is required')
 });
