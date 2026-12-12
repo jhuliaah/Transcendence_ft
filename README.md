@@ -18,7 +18,7 @@ Status reflects the current repository and documentation. “Not verified” mea
 | -------------------------------------------------------------------------------------------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Web application with a frontend, backend, and database                                                   | Implemented           | SvelteKit provides the UI and server routes, with PostgreSQL persistence through Prisma.                                                                                                              |
 | Git usage, clear commits, contributions from all team members, and appropriate work distribution         | Partially implemented | The history contains meaningful feature commits and multiple author identities, but the identities do not clearly map to all four README logins; confirm each member’s contributions and attribution. |
-| Containerized deployment that runs with one command                                                      | Partially implemented | Docker Compose starts the app, Nginx, and PostgreSQL with `make compose-up`; database migrations must currently be applied separately before first use.                                               |
+| Containerized deployment that runs with one command                                                      | Implemented           | After creating `.env` from `.env.example`, `make compose-up` builds and starts PostgreSQL, applies migrations automatically, waits for the app health check, and starts Nginx.                        |
 | Compatibility with the latest stable Google Chrome                                                       | Not verified          | The Chromium E2E suite passed; this does not verify the latest stable Google Chrome.                                                                                                                  |
 | No JavaScript warnings or errors in the browser console                                                  | Not verified          | E2E passed, but browser console messages are not asserted in the Playwright suite.                                                                                                                    |
 | Accessible Privacy Policy and Terms of Service pages with relevant, non-placeholder content              | Not implemented       | Neither page is present in the application.                                                                                                                                                           |
@@ -92,7 +92,7 @@ Available pages are `/cadastro` (registration), `/login`, `/dashboard`, `/perfil
 
 ### Run with Docker Compose
 
-Compose starts the application, Nginx, and PostgreSQL. Create a local `.env` file from the provided template:
+Create a local `.env` file from the provided template, then start the complete stack with one command. `make compose-up` builds the images, starts PostgreSQL, applies pending Prisma migrations automatically, and waits for the application health check before bringing up Nginx:
 
 ```sh
 cp .env.example .env
@@ -106,12 +106,6 @@ The application will be available at `https://localhost`. Nginx generates a self
 
 ```sh
 make compose-down
-```
-
-Apply the Prisma migrations to the Compose database before using the application:
-
-```sh
-docker compose --profile tools run --rm db-tools
 ```
 
 ### Useful commands
@@ -180,7 +174,7 @@ Import components with the `#lib` alias:
 | Backend             | SvelteKit with Node.js 24 LTS (`node:24-alpine` in Docker)    | Server-side routes and authentication services, with the SvelteKit Node adapter.                           |
 | Authentication      | Zod and Argon2                                                | Validate registration and login input; store passwords as Argon2id hashes and manage server-side sessions. |
 | Database            | PostgreSQL 17 (`postgres:17-alpine` image) and Prisma 7       | Prisma schema, migrations, and a PostgreSQL adapter persist user and session data.                         |
-| Infrastructure      | Docker Compose and Nginx                                      | Local service orchestration and HTTPS reverse proxy for the application.                                   |
+| Infrastructure      | Docker Compose and Nginx                                      | Compose applies pending migrations, waits for app health, and serves traffic over HTTPS.                   |
 | Testing and quality | Vitest, Testing Library, Playwright, ESLint, and svelte-check | Unit, integration, and browser end-to-end tests, linting, and static and type checks.                      |
 | Design system       | Tailwind CSS 4 theme tokens and Svelte 5 components           | Shared palette, typography, radii, icons and 19 accessible UI components keep screens consistent.          |
 
@@ -206,7 +200,7 @@ flowchart LR
             argon[Argon2id password hashing]
             prisma[Prisma client and PostgreSQL adapter]
         end
-        dbtools[Prisma migration job]
+        dbmigrate[Automatic Prisma migration job]
         postgres[(PostgreSQL 17)]
     end
 
@@ -235,7 +229,7 @@ flowchart LR
     auth --> prisma
     routes -->|Health check| prisma
     prisma --> postgres
-    dbtools -->|Apply Prisma migrations| postgres
+    dbmigrate -->|Apply Prisma migrations before app startup| postgres
     auth -->|Set or clear session cookie| browser
 ```
 
@@ -257,7 +251,7 @@ flowchart LR
 ├── Dockerfile                               # Multi-stage Docker build for the SvelteKit application.
 ├── Makefile                                 # Development, Compose, database, and verification commands.
 ├── commitlint.config.js                     # Conventional commit message rules.
-├── compose.yml                              # Production-like app, Nginx, PostgreSQL, and migration services.
+├── compose.yml                              # App, Nginx, PostgreSQL, automatic migrations, and health-gated startup.
 ├── compose.test.yml                         # PostgreSQL service configuration for tests.
 ├── eslint.config.js                         # ESLint configuration.
 ├── nginx/
@@ -434,7 +428,7 @@ The Prisma schema defines the models used by authentication and the community da
 - **Participant profiles:** `/perfil/[id]` requires authentication and displays the selected user's public profile fields: name and avatar. It returns 404 when the user does not exist.
 - **Protected profile:** `/perfil` displays the authenticated user's name, email, and profile controls. Community membership content and notification persistence are not implemented yet.
 - **Community creation navigation:** After creation, the server redirects to `/communities/<id>`, where the detail page displays the new community and its membership information.
-- **Migrations:** Stored in `prisma/migrations` and applied with `npm run db:deploy`.
+- **Migrations:** Stored in `prisma/migrations` and applied with `npm run db:deploy`; the Compose startup runs this migration job before starting the application.
 - **Development migrations:** Use `make db-migrate name=migration_name` to create and apply a migration against the development database.
 - **Health check:** `GET /health` returns HTTP 200 when PostgreSQL is reachable and HTTP 503 otherwise.
 
