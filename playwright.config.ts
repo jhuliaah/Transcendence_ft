@@ -5,6 +5,8 @@ export default defineConfig({
 
   fullyParallel: false,
 
+  workers: 2,
+
   retries: 0,
 
   reporter: 'list',
@@ -28,6 +30,11 @@ export default defineConfig({
     command: 'NODE_ENV=test PROTOCOL_HEADER=x-forwarded-proto HOST=127.0.0.1 PORT=4173 node build',
     url: 'http://127.0.0.1:4173',
     reuseExistingServer: false,
+    env: {
+      GOOGLE_CLIENT_ID: 'e2e-google-client-id',
+      GOOGLE_CLIENT_SECRET: 'e2e-google-client-secret',
+      GOOGLE_REDIRECT_URI: 'http://127.0.0.1:4173/login/google/callback'
+    },
     timeout: 30_000,
     stdout: 'pipe'
   }

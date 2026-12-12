@@ -4,9 +4,9 @@ _This project has been created as part of the 42 curriculum by ailbezer, jhualve
 
 ## Description
 
-This project is a SvelteKit application with PostgreSQL persistence, user registration and login, server-side sessions, and authenticated community creation. The broader product scope and future features are still to be defined by the team.
+This project is a SvelteKit application with PostgreSQL persistence, user registration and login, server-side sessions, and community membership workflows. The broader product scope and future features are still to be defined by the team.
 
-**Implemented features:** Account registration, login and logout; protected dashboard; persistent sessions; database health endpoint; and community creation with visibility and membership policies.
+**Implemented features:** Account registration, login and logout; protected dashboard and profile; persistent sessions; database health endpoint; community creation with visibility and membership policies; join requests for approval-based communities; owner/admin community invitations with acceptance, rejection, and revocation; community leave with owner protection; active-member listing and profile pages for participants.
 
 ## Subject Requirements Checklist
 
@@ -34,16 +34,16 @@ Status reflects the current repository and documentation. “Not verified” mea
 | Clear, responsive, accessible frontend across devices               | Partially implemented | Tailwind styling and labeled forms are present; full-device responsiveness and accessibility have not been verified.                                         |
 | Use a CSS framework or styling solution                             | Implemented           | The application uses Tailwind CSS.                                                                                                                           |
 | Keep credentials in a Git-ignored `.env` and provide `.env.example` | Implemented           | `.env` is ignored, `.env.example` is tracked, and Compose reads credentials from environment variables.                                                      |
-| Clear database schema with well-defined relations                   | Implemented           | The Prisma schema defines users, sessions, OAuth accounts, communities, and memberships with relations and constraints.                                      |
+| Clear database schema with well-defined relations                   | Implemented           | The Prisma schema defines users, sessions, OAuth accounts, communities, memberships, and community invitations with relations and constraints.               |
 | Secure basic sign-up and login with salted, hashed passwords        | Implemented           | Email/password authentication uses Argon2id password hashes and server-side sessions.                                                                        |
 | Validate all forms and user input in both frontend and backend      | Partially implemented | Forms use native HTML constraints and server actions validate with Zod; complete coverage and matching client/server validation have not been verified.      |
 | Use HTTPS for connections to the backend                            | Partially implemented | The Compose deployment routes browser traffic through HTTPS in Nginx; local development uses HTTP, so HTTPS is not enforced in every documented environment. |
 
 ### Minimum module points
 
-| Requirement                               | Status          | Assessment                                                                                                                                      |
-| ----------------------------------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Complete modules worth at least 14 points | Not implemented | The README currently documents SvelteKit (2 points) and Prisma (1 point), for 3 points total; 11 more points are needed, subject to evaluation. |
+| Requirement                               | Status          | Assessment                                                                                                                                                                                                                  |
+| ----------------------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Complete modules worth at least 14 points | Not implemented | The README currently documents SvelteKit (2 points), Prisma (1 point), OAuth 2.0 remote authentication (1 point) and a custom design system (1 point), for 5 points total; 9 more points are needed, subject to evaluation. |
 
 ### README requirements
 
@@ -88,7 +88,7 @@ Status reflects the current repository and documentation. “Not verified” mea
 
 `make dev` requires Docker and uses the PostgreSQL test database on `localhost:5434`. The database remains running after stopping the development server. The app reads and writes user and session data in this database.
 
-Available pages are `/cadastro` (registration), `/login`, `/dashboard`, and `/communities/new` (authenticated community creation). The dashboard and community creation page redirect unauthenticated visitors to the login page. `POST /logout` revokes the current session, and `/health` checks the database connection.
+Available pages are `/cadastro` (registration), `/login`, `/dashboard`, `/perfil`, and `/communities/new` (authenticated community creation). The dashboard, profile, and community creation pages redirect unauthenticated visitors to the login page. `POST /logout` revokes the current session, `/health` checks the database connection, and community join-request, invitation, and leave endpoints support the corresponding membership workflows.
 
 ### Run with Docker Compose
 
@@ -121,8 +121,9 @@ docker compose --profile tools run --rm db-tools
 | `make lint`                   | Run ESLint.                                                                                          |
 | `make check`                  | Run Svelte and TypeScript checks.                                                                    |
 | `make format-check`           | Check formatting with Prettier.                                                                      |
-| `make test`                   | Run unit and component tests.                                                                        |
-| `make test-integration`       | Run integration tests against a temporary PostgreSQL database (requires Docker).                     |
+| `make test`                   | Run unit and component tests with `vitest.unit.config.ts`.                                           |
+| `make test-watch`             | Run unit and component tests in Vitest watch mode.                                                   |
+| `make test-integration`       | Run integration tests with `vitest.integration.config.ts` against a temporary PostgreSQL database.   |
 | `make test-e2e`               | Run browser end-to-end tests against a temporary PostgreSQL database (requires Docker and Chromium). |
 | `make test-all`               | Run unit, integration, and end-to-end tests.                                                         |
 | `make build`                  | Create the production build.                                                                         |
@@ -134,6 +135,27 @@ Install the Playwright browser once before running end-to-end tests:
 ```sh
 npx playwright install chromium
 ```
+
+### Design system
+
+The reusable UI library lives in `src/lib/components/ui/`, with design tokens in `src/app.css` and icons in `src/lib/design/icons.ts`. Open `/design` (for example `http://localhost:5173/design`) to see the color palette, typography scale, radii, icons and every component in all variants and states.
+
+Import components with the `#lib` alias:
+
+```svelte
+<script lang="ts">
+  import Button from '#lib/components/ui/Button.svelte';
+  import TextField from '#lib/components/ui/TextField.svelte';
+</script>
+
+<TextField label="Nome" name="name" required error={form?.errors?.name?.[0]} />
+<Button type="submit" variant="accent" block>Avançar</Button>
+```
+
+- **Tokens:** typography by role (`text-display`, `text-title`, `text-heading`, `text-subheading`, `text-body`, `text-label`, `text-meta`, `text-micro`), radii (`rounded-card`, `rounded-input`, `rounded-sub`, `rounded-item`), shadows (`shadow-fab`, `shadow-sheet`) and `border-thin` (1.5px), on top of the existing color palette.
+- **Components (19):** `Button`, `IconButton`, `TextField`, `TextArea`, `Select`, `SearchInput`, `Card`, `Badge`, `Avatar`, `SegmentedControl`, `FilterChip`, `Toggle`, `ProgressBar`, `Alert`, `Divider`, `EmptyState`, `NavRow`, `Modal` and `Icon`.
+- **Conventions:** props are typed and extend the native element attributes, every component accepts an extra `class`, variants are declared with `Record<Variant, string>`, and interactive components have a visible keyboard focus ring. Links in `Button` and `NavRow` are typed as `ResolvedPathname`, so callers must use `resolve()`.
+- **Icons (24):** drawn for the project on a 24×24 grid with a 2px stroke. They are decorative by default; pass `label` to expose them as an image to assistive technologies.
 
 ## Team Information
 
@@ -160,6 +182,7 @@ npx playwright install chromium
 | Database            | PostgreSQL 17 (`postgres:17-alpine` image) and Prisma 7       | Prisma schema, migrations, and a PostgreSQL adapter persist user and session data.                         |
 | Infrastructure      | Docker Compose and Nginx                                      | Local service orchestration and HTTPS reverse proxy for the application.                                   |
 | Testing and quality | Vitest, Testing Library, Playwright, ESLint, and svelte-check | Unit, integration, and browser end-to-end tests, linting, and static and type checks.                      |
+| Design system       | Tailwind CSS 4 theme tokens and Svelte 5 components           | Shared palette, typography, radii, icons and 19 accessible UI components keep screens consistent.          |
 
 ## Application Architecture
 
@@ -174,7 +197,11 @@ flowchart LR
             hooks[Session hook]
             schemas[Zod validation schemas]
             auth[Authentication and session service]
-            community[Community creation service]
+            profile[Protected profile page]
+            community[Community creation and membership service]
+            joinRequest[Community join-request service]
+            invitation[Community invitation service]
+            leave[Community leave service]
             argon[Argon2id password hashing]
             prisma[Prisma client and PostgreSQL adapter]
         end
@@ -190,9 +217,16 @@ flowchart LR
     vite -.-> routes
     routes --> schemas
     schemas --> auth
+    routes --> profile
     routes --> community
+    routes --> joinRequest
+    routes --> invitation
+    routes --> leave
     community --> schemas
     community --> prisma
+    joinRequest --> prisma
+    invitation --> prisma
+    leave --> prisma
     hooks -->|Read and validate session cookie| auth
     auth --> argon
     auth --> prisma
@@ -229,12 +263,18 @@ flowchart LR
 ├── package.json                             # Dependencies and npm scripts.
 ├── package-lock.json                        # Locked npm dependency versions.
 ├── playwright.config.ts                     # Browser end-to-end test configuration.
+├── vitest.unit.config.ts                    # Unit and component test configuration.
+├── vitest.integration.config.ts             # PostgreSQL integration test configuration.
 ├── prisma/
 │   ├── migrations/
 │   │   ├── 20261012132057_init/
 │   │   │   └── migration.sql                # Initial user, session, and OAuth schema migration.
 │   │   ├── 20261107194703_community_data_model/
 │   │   │   └── migration.sql                # Community and membership schema migration.
+│   │   ├── 20261121154937_community_invitations/
+│   │   │   └── migration.sql                # Community invitation schema migration.
+│   │   ├── 20261128190319_community_membership_left/
+│   │   │   └── migration.sql                # Adds LEFT to the membership status enum.
 │   │   └── migration_lock.toml              # Prisma migration provider metadata.
 │   ├── schema.prisma                        # Database models, enums, relations, and constraints.
 │   └── seed.ts                              # Database seed entry point.
@@ -252,7 +292,8 @@ flowchart LR
 │   │   ├── assets/
 │   │   │   └── favicon.svg                  # Application favicon.
 │   │   ├── components/
-│   │   │   └── .gitkeep                     # Keeps the reserved components directory in Git.
+│   │   │   └── community/
+│   │   │       └── CommunityMembers.svelte # Active-member list and participant profile links.
 │   │   ├── index.ts                         # Shared library entry point.
 │   │   ├── schemas/
 │   │   │   ├── auth.ts                      # Zod schemas for registration and login.
@@ -269,7 +310,13 @@ flowchart LR
 │   │           ├── auth.ts                  # Registration, authentication, and session operations.
 │   │           ├── auth.test.ts             # Authentication and session service tests.
 │   │           ├── community.ts             # Community creation and creator membership.
-│   │           └── community.test.ts        # Community creation service tests.
+│   │           ├── community.test.ts        # Community creation service tests.
+│   │           ├── community-invitation.ts     # Create, inspect, accept, reject, and revoke invitations.
+│   │           ├── community-invitation.test.ts # Community invitation service tests.
+│   │           ├── community-join-request.ts   # Create, inspect, and cancel community join requests.
+│   │           ├── community-join-request.test.ts # Join-request service tests.
+│   │           ├── community-leave.ts          # Leave a community while protecting the last owner.
+│   │           └── community-leave.test.ts     # Community leave service tests.
 │   └── routes/
 │       ├── +layout.server.ts                # Provides the current user to the shared layout.
 │       ├── +layout.svelte                   # Shared navigation and page layout.
@@ -284,6 +331,17 @@ flowchart LR
 │       │   ├── +page.svelte                 # Authenticated dashboard page.
 │       │   └── page.server.test.ts          # Dashboard access tests.
 │       ├── communities/
+│       │   ├── [id]/
+│       │   │   ├── invitations/
+│       │   │   │   └── +server.ts          # Invitation creation API for owners and admins.
+│       │   │   ├── join-request/
+│       │   │   │   └── +server.ts          # Join-request API: POST, GET, and DELETE.
+│       │   │   └── leave/
+│       │   │       └── +server.ts          # Leave-community API: POST.
+│       │   ├── invitations/[invitationId]/
+│       │   │   ├── accept/+server.ts       # Invitation acceptance API.
+│       │   │   ├── reject/+server.ts       # Invitation rejection API.
+│       │   │   └── revoke/+server.ts       # Invitation revocation API.
 │       │   └── new/
 │       │       ├── +page.server.ts          # Authenticated community creation action.
 │       │       ├── +page.svelte             # Community creation form.
@@ -294,6 +352,14 @@ flowchart LR
 │       │   ├── +page.server.ts              # Login action and session-cookie creation.
 │       │   ├── +page.svelte                 # Login page.
 │       │   └── page.server.test.ts          # Login action tests.
+│       ├── perfil/
+│       │   ├── [id]/
+│       │   │   ├── +page.server.ts          # Authenticated participant-profile data.
+│       │   │   ├── +page.svelte             # Participant-profile page.
+│       │   │   └── page.server.test.ts      # Participant-profile route tests.
+│       │   ├── +page.server.ts              # Protected profile route data.
+│       │   ├── +page.svelte                 # Protected profile page.
+│       │   └── page.server.test.ts          # Protected profile route tests.
 │       └── logout/
 │           ├── +server.ts                   # Revokes the session and clears its cookie.
 │           └── server.test.ts               # Logout endpoint tests.
@@ -301,10 +367,17 @@ flowchart LR
 │   └── robots.txt                           # Search engine crawler instructions.
 ├── tests/
 │   ├── e2e/
-│   │   └── auth.spec.ts                     # Browser end-to-end authentication tests.
+│   │   ├── auth.spec.ts                     # Browser end-to-end authentication tests.
+│   │   ├── community-invitation.spec.ts    # Browser end-to-end community invitation tests.
+│   │   ├── community-join-request.spec.ts   # Browser end-to-end join-request tests.
+│   │   ├── community-leave.spec.ts          # Browser end-to-end leave-community tests.
+│   │   └── helpers/                         # Shared Playwright test helpers.
 │   └── integration/
 │       ├── auth.test.ts                     # Registration and login integration tests.
 │       ├── community.test.ts                # Community model and creation integration tests.
+│       ├── community-invitation.test.ts     # Community invitation database integration tests.
+│       ├── community-join-request.test.ts   # Join-request database integration tests.
+│       ├── community-leave.test.ts          # Community leave database integration tests.
 │       ├── health.test.ts                   # Health endpoint integration tests.
 │       ├── session.test.ts                  # Persistent session integration tests.
 │       └── user.test.ts                     # User data integration tests.
@@ -320,42 +393,57 @@ The Prisma schema defines the models used by authentication and the community da
 - **Session:** hashed token `id`, `userId`, and `expiresAt`; sessions last seven days and are deleted when their user is deleted.
 - **OAuthAccount:** `id`, `provider`, `providerUserId`, and `userId`; provider identity pairs are unique, and accounts belong to a user. OAuth sign-in is not implemented.
 - **Community:** `id`, `name`, optional `description`, `visibility` (`PUBLIC` or `PRIVATE`), and `joinPolicy` (`OPEN` or `APPROVAL`), with creation and update timestamps.
-- **CommunityMembership:** links a user to a community with a `role` (`OWNER`, `ADMIN`, or `MEMBER`) and a `status` (`PENDING`, `ACTIVE`, `REJECTED`, or `REMOVED`). A user can have only one membership record per community. Deleting a community deletes its memberships; a user with memberships cannot be deleted.
+- **CommunityMembership:** links a user to a community with a `role` (`OWNER`, `ADMIN`, or `MEMBER`), a `status` (`PENDING`, `ACTIVE`, `REJECTED`, `REMOVED`, or `LEFT`), and an optional `joinedAt` timestamp. A user can have only one membership record per community. Deleting a community deletes its memberships; a user with memberships cannot be deleted.
+- **CommunityInvitation:** links an inviting owner or admin to a target user and community, with a `status` (`PENDING`, `ACCEPTED`, `REJECTED`, or `REVOKED`) and an expiration timestamp. Pending invitations expire after seven days.
 - **Community creation:** Authenticated users can create a community with a name (up to 100 characters), optional description (up to 2000 characters), visibility (`PUBLIC` or `PRIVATE`), and join policy (`OPEN` or `APPROVAL`). The creator is added as an `OWNER` with `ACTIVE` status as part of the same database operation. The form is available at `/communities/new`.
-- **Other community flows:** Community discovery, detail pages, joining, and member management are not implemented yet. After creation, the server redirects to `/communities/<id>`; a detail page for that route is still future work.
+- **Community join requests:** Authenticated users can request membership in an `APPROVAL` community through `POST /communities/<id>/join-request`. `GET` returns the user's own membership status, and `DELETE` cancels a pending request. Open communities, active members, pending requests, and rejected or removed memberships are handled according to the service rules.
+- **Community invitations:** Owners and admins create invitations through `POST /communities/<id>/invitations`. The invited user retrieves its invitation and can accept or reject it through `POST /communities/invitations/<invitationId>/accept` or `/reject`. Owners and admins can revoke pending invitations through `POST /communities/invitations/<invitationId>/revoke`. Accepting creates or restores an active `MEMBER` membership in a transaction.
+- **Leaving a community:** Active members and admins can leave through `POST /communities/<id>/leave`; the membership is preserved with status `LEFT`. An owner may leave only when another active owner remains, preventing a community from losing all ownership.
+- **Community members and joined date:** Active memberships include `joinedAt`. The community service lists active members for public communities and restricts private-community member lists to active members. The `CommunityMembers` component displays the role and join date and links to participant profiles.
+- **Participant profiles:** `/perfil/[id]` requires authentication and displays the selected user's public profile fields: name and avatar. It returns 404 when the user does not exist.
+- **Protected profile:** `/perfil` displays the authenticated user's name, email, and profile controls. Community membership content and notification persistence are not implemented yet.
+- **Other community flows:** Community discovery, detail pages, request approval/rejection, and member management are not implemented yet. After creation, the server redirects to `/communities/<id>`; the member list and detail page still need route integration.
 - **Migrations:** Stored in `prisma/migrations` and applied with `npm run db:deploy`.
 - **Development migrations:** Use `make db-migrate name=migration_name` to create and apply a migration against the development database.
 - **Health check:** `GET /health` returns HTTP 200 when PostgreSQL is reachable and HTTP 503 otherwise.
 
 ## Features List
 
-| Feature                     | Description                                                                  | Team member(s) | Status      |
-| --------------------------- | ---------------------------------------------------------------------------- | -------------- | ----------- |
-| User registration           | Validates input and stores unique accounts with Argon2id password hashes.    | ailbezer       | Implemented |
-| Login, sessions, and logout | Authenticates users, persists seven-day sessions, and supports logout.       | ailbezer       | Implemented |
-| Protected dashboard         | Requires an authenticated session to access the dashboard.                   | ailbezer       | Implemented |
-| Community creation          | Authenticated users create communities; the creator becomes an active owner. | ailbezer       | Implemented |
-| Database health check       | Reports whether the application can reach PostgreSQL.                        | ailbezer       | Implemented |
+| Feature                     | Description                                                                                     | Team member(s) | Status      |
+| --------------------------- | ----------------------------------------------------------------------------------------------- | -------------- | ----------- |
+| User registration           | Validates input and stores unique accounts with Argon2id password hashes.                       | ailbezer       | Implemented |
+| Login, sessions, and logout | Authenticates users, persists seven-day sessions, and supports logout.                          | ailbezer       | Implemented |
+| Protected dashboard         | Requires an authenticated session to access the dashboard.                                      | ailbezer       | Implemented |
+| Protected profile           | Displays authenticated account information and profile controls.                                | ailbezer       | Implemented |
+| Community creation          | Authenticated users create communities; the creator becomes an active owner.                    | ailbezer       | Implemented |
+| Community join requests     | Users can create, inspect, and cancel pending requests for approval communities.                | ailbezer       | Implemented |
+| Community invitations       | Owners and admins invite users; recipients accept or reject and admins revoke.                  | ailbezer       | Implemented |
+| Leaving a community         | Active members can leave; ownership changes are protected by the last-owner rule.               | ailbezer       | Implemented |
+| Community member listing    | Lists active members, exposes join dates and roles, and applies private-community access rules. | ailbezer       | Implemented |
+| Participant profile         | Provides an authenticated profile page at `/perfil/[id]` for a member by user ID.               | ailbezer       | Implemented |
+| Database health check       | Reports whether the application can reach PostgreSQL.                                           | ailbezer       | Implemented |
 
 ## Modules
 
-| Module                            | Category | Points    | Rationale and implementation                                                                                    | Team member(s) |
-| --------------------------------- | -------- | --------- | --------------------------------------------------------------------------------------------------------------- | -------------- |
-| Full-stack framework (SvelteKit)  | Web      | 2 (Major) | SvelteKit powers the frontend and backend, including Svelte pages, server-side routes, and the Node.js adapter. | ailbezer       |
-| Object-relational mapper (Prisma) | Web      | 1 (Minor) | Prisma defines the PostgreSQL data model and provides database access and migrations for users and sessions.    | ailbezer       |
+| Module                            | Category        | Points    | Rationale and implementation                                                                                                                                                                                                 | Team member(s) |
+| --------------------------------- | --------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| Full-stack framework (SvelteKit)  | Web             | 2 (Major) | SvelteKit powers the frontend and backend, including Svelte pages, server-side routes, and the Node.js adapter.                                                                                                              | ailbezer       |
+| Object-relational mapper (Prisma) | Web             | 1 (Minor) | Prisma defines the PostgreSQL data model and provides database access and migrations for users and sessions.                                                                                                                 | ailbezer       |
+| Remote authentication (OAuth 2.0) | User Management | 1 (Minor) | Google sign-in with the authorization-code flow, PKCE and state verification; accounts are linked by Google's `sub` and only verified emails are accepted. New users complete their profile with the Google name pre-filled. | ratanaka       |
+| Custom-made design system         | Web             | 1 (Minor) | Color palette, role-based typography scale, radii and shadows as Tailwind tokens, 24 custom icons and 19 typed, accessible, reusable components, documented on the `/design` page.                                           | ratanaka       |
 
-**Implemented module points:** 3 (subject to project evaluation). These modules are documented as implemented features, not as bonus points; the subject considers bonus modules only after the required 14 points have been completed.
+**Implemented module points:** 5 (subject to project evaluation). These modules are documented as implemented features, not as bonus points; the subject considers bonus modules only after the required 14 points have been completed.
 
 ## Individual Contributions
 
 Describe each person's work, linking contributions to features, modules, or components and noting challenges and solutions.
 
-| Member (login) | Specific contributions | Challenges and solutions |
-| -------------- | ---------------------- | ------------------------ |
-| _ailbezer_     | To be defined.         | To be defined.           |
-| _jhualves_     | To be defined.         | To be defined.           |
-| _ratanaka_     | To be defined.         | To be defined.           |
-| _yvieira-_     | To be defined.         | To be defined.           |
+| Member (login) | Specific contributions                                                                                                                                                                                                                                           | Challenges and solutions                                                                                                                                                                                                                                                                                                                                                                   |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| _ailbezer_     | To be defined.                                                                                                                                                                                                                                                   | To be defined.                                                                                                                                                                                                                                                                                                                                                                             |
+| _jhualves_     | To be defined.                                                                                                                                                                                                                                                   | To be defined.                                                                                                                                                                                                                                                                                                                                                                             |
+| _ratanaka_     | Profile page; complete-profile step after login (`/completar-perfil`); Google sign-in with OAuth 2.0 (state, PKCE, account linking); custom design system (tokens, icons, 19 components and the `/design` showcase); dependency audit fix; pull request reviews. | OAuth security: protected the flow with `state` and PKCE, kept the client secret server-side and allowed the external redirect only to Google. Keeping the e2e suite independent of real credentials: the Playwright server uses fake Google credentials and the tests stop at the redirect. Making generic components pass the `resolve()` lint rule: typed `href` as `ResolvedPathname`. |
+| _yvieira-_     | To be defined.                                                                                                                                                                                                                                                   | To be defined.                                                                                                                                                                                                                                                                                                                                                                             |
 
 ## Resources
 
@@ -380,11 +468,24 @@ Describe each person's work, linking contributions to features, modules, or comp
 - [Playwright documentation](https://playwright.dev/docs/intro)
 - [ESLint documentation](https://eslint.org/docs/latest/)
 - [Prettier documentation](https://prettier.io/docs/)
+- [Google Identity: OAuth 2.0 for web server applications](https://developers.google.com/identity/protocols/oauth2/web-server)
+- [Sign in with Google branding guidelines](https://developers.google.com/identity/branding-guidelines)
+- [RFC 6749: The OAuth 2.0 Authorization Framework](https://www.rfc-editor.org/rfc/rfc6749)
+- [RFC 7636: Proof Key for Code Exchange (PKCE)](https://www.rfc-editor.org/rfc/rfc7636)
+- [Tailwind CSS theme variables](https://tailwindcss.com/docs/theme)
+- [WAI-ARIA Authoring Practices Guide](https://www.w3.org/WAI/ARIA/apg/)
+- [MDN: the dialog element](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/dialog)
 
 ### AI Usage
 
-For this version, AI was used to reorganize and write this README according to the activity requirements, based on the repository's existing configuration files. No application features were implemented with AI in this change. Document any future AI assistance here, including the tasks and project parts involved.
+AI was used to reorganize and write this README according to the activity requirements, based on the repository's existing configuration files.
+
+ratanaka used Claude (Anthropic) as a pair-programming assistant for the complete-profile step, Google sign-in (OAuth 2.0) and the design system: setting up the WSL development environment, drafting code and tests, explaining the code, and reviewing pull requests. Every change was reviewed, run and tested locally (unit, integration and end-to-end suites) before being submitted, and the team member can explain each part.
+
+Document any future AI assistance here, including the tasks and project parts involved.
 
 ## License
 
-To be defined.
+Arenium is licensed under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only).
+
+You may use, study, modify and redistribute this code, including commercially, as long as any distributed or network-hosted version (for example, a deployed instance of the site) makes its complete source code available to its users under the same license.

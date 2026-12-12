@@ -2,50 +2,52 @@
 
 import { afterAll, beforeEach, expect, it } from 'vitest';
 import { getPrisma } from '../../src/lib/server/db';
-import { createCommunity } from '../../src/lib/server/services/community';
+import { createCommunity, getCommunityMembers } from '../../src/lib/server/services/community';
+import { cleanupTestData } from './helpers/cleanup';
+import { createTestUser } from './helpers/users';
+import { createTestCommunity, createTestMembership } from './helpers/communities';
 
 const prisma = getPrisma();
 
-const testEmails = ['community-owner@example.com', 'community-member@example.com'];
+const testEmails = [
+  'community-owner@example.com',
+  'community-member@example.com',
+  'community-outsider@example.com',
+  'community-pending@example.com',
+  'community-admin@example.com',
+  'community-left@example.com'
+];
 
 const testCommunityNames = [
   'Integration Community',
   'Default Community',
   'Cascade Community',
   'Service Created Community',
-  'Atomicity Community'
+  'Atomicity Community',
+  'Public Members Community',
+  'Private Members Community',
+  'Private Members Access Community',
+  'Membership Status Community'
 ];
 
-async function cleanup() {
-  await prisma.community.deleteMany({
-    where: {
-      name: { in: testCommunityNames }
-    }
-  });
-
-  await prisma.user.deleteMany({
-    where: {
-      email: { in: testEmails }
-    }
-  });
-}
-
 beforeEach(async () => {
-  await cleanup();
+  await cleanupTestData({
+    userEmails: testEmails,
+    communityNames: testCommunityNames
+  });
 });
 
 afterAll(async () => {
-  await cleanup();
+  await cleanupTestData({
+    userEmails: testEmails,
+    communityNames: testCommunityNames
+  });
+
   await prisma.$disconnect();
 });
 
 it('creates a community with an active owner', async () => {
-  const user = await prisma.user.create({
-    data: {
-      email: testEmails[0],
-      name: 'Community Owner'
-    }
-  });
+  const user = await createTestUser(testEmails[0], 'Community Owner');
 
   const community = await prisma.community.create({
     data: {
@@ -83,11 +85,7 @@ it('creates a community with an active owner', async () => {
 });
 
 it('uses the default values for community and membership', async () => {
-  const user = await prisma.user.create({
-    data: {
-      email: testEmails[0]
-    }
-  });
+  const user = await createTestUser(testEmails[0]);
 
   const community = await prisma.community.create({
     data: {
@@ -113,16 +111,10 @@ it('uses the default values for community and membership', async () => {
 });
 
 it('rejects duplicate memberships for the same user and community', async () => {
-  const user = await prisma.user.create({
-    data: {
-      email: testEmails[0]
-    }
-  });
+  const user = await createTestUser(testEmails[0]);
 
-  const community = await prisma.community.create({
-    data: {
-      name: 'Integration Community'
-    }
+  const community = await createTestCommunity({
+    name: 'Integration Community'
   });
 
   const membership = {
@@ -144,10 +136,8 @@ it('rejects duplicate memberships for the same user and community', async () => 
 });
 
 it('rejects memberships referencing a nonexistent user', async () => {
-  const community = await prisma.community.create({
-    data: {
-      name: 'Integration Community'
-    }
+  const community = await createTestCommunity({
+    name: 'Integration Community'
   });
 
   await expect(
@@ -163,23 +153,15 @@ it('rejects memberships referencing a nonexistent user', async () => {
 });
 
 it('cascades membership deletion when a community is deleted', async () => {
-  const user = await prisma.user.create({
-    data: {
-      email: testEmails[0]
-    }
+  const user = await createTestUser(testEmails[0]);
+
+  const community = await createTestCommunity({
+    name: 'Cascade Community'
   });
 
-  const community = await prisma.community.create({
-    data: {
-      name: 'Cascade Community',
-      memberships: {
-        create: {
-          user: {
-            connect: { id: user.id }
-          }
-        }
-      }
-    }
+  await createTestMembership({
+    userId: user.id,
+    communityId: community.id
   });
 
   await prisma.community.delete({
@@ -194,23 +176,15 @@ it('cascades membership deletion when a community is deleted', async () => {
 });
 
 it('prevents deleting a user who still has a membership', async () => {
-  const user = await prisma.user.create({
-    data: {
-      email: testEmails[0]
-    }
+  const user = await createTestUser(testEmails[0]);
+
+  const community = await createTestCommunity({
+    name: 'Integration Community'
   });
 
-  const community = await prisma.community.create({
-    data: {
-      name: 'Integration Community',
-      memberships: {
-        create: {
-          user: {
-            connect: { id: user.id }
-          }
-        }
-      }
-    }
+  await createTestMembership({
+    userId: user.id,
+    communityId: community.id
   });
 
   await expect(
@@ -229,12 +203,7 @@ it('prevents deleting a user who still has a membership', async () => {
 });
 
 it('creates a community through the service with an active owner', async () => {
-  const user = await prisma.user.create({
-    data: {
-      email: testEmails[0],
-      name: 'Community Owner'
-    }
-  });
+  const user = await createTestUser(testEmails[0], 'Community Owner');
 
   const result = await createCommunity(
     {
@@ -273,11 +242,7 @@ it('creates a community through the service with an active owner', async () => {
 });
 
 it('stores an empty description as null', async () => {
-  const user = await prisma.user.create({
-    data: {
-      email: testEmails[0]
-    }
-  });
+  const user = await createTestUser(testEmails[0]);
 
   const result = await createCommunity(
     {
@@ -326,4 +291,218 @@ it('does not persist the community when owner creation fails', async () => {
   });
 
   expect(community).toBeNull();
+});
+
+it('returns active members of a public community to a non-member', async () => {
+  const owner = await createTestUser(testEmails[0], 'Community Owner');
+  const outsider = await createTestUser(testEmails[2], 'Community Outsider');
+
+  const community = await createTestCommunity({
+    name: 'Public Members Community',
+    visibility: 'PUBLIC'
+  });
+
+  const joinedAt = new Date('2026-11-01T10:00:00.000Z');
+
+  await createTestMembership({
+    userId: owner.id,
+    communityId: community.id,
+    role: 'OWNER',
+    status: 'ACTIVE'
+  });
+
+  await prisma.communityMembership.update({
+    where: {
+      userId_communityId: {
+        userId: owner.id,
+        communityId: community.id
+      }
+    },
+    data: { joinedAt }
+  });
+
+  await prisma.user.update({
+    where: { id: owner.id },
+    data: { avatarUrl: 'https://example.com/owner.png' }
+  });
+
+  const result = await getCommunityMembers(community.id, outsider.id);
+
+  expect(result).toEqual({
+    success: true,
+    members: [
+      {
+        id: owner.id,
+        name: 'Community Owner',
+        avatarUrl: 'https://example.com/owner.png',
+        role: 'OWNER',
+        joinedAt
+      }
+    ]
+  });
+});
+
+it('returns active members of a private community to an active member', async () => {
+  const owner = await createTestUser(testEmails[0], 'Community Owner');
+  const member = await createTestUser(testEmails[1], 'Community Member');
+
+  const ownerJoinedAt = new Date('2026-01-10T12:00:00.000Z');
+  const memberJoinedAt = new Date('2026-02-15T12:00:00.000Z');
+
+  const community = await createTestCommunity({
+    name: 'Private Members Community',
+    visibility: 'PRIVATE'
+  });
+
+  await createTestMembership({
+    userId: owner.id,
+    communityId: community.id,
+    role: 'OWNER',
+    status: 'ACTIVE'
+  });
+
+  await createTestMembership({
+    userId: member.id,
+    communityId: community.id,
+    role: 'MEMBER',
+    status: 'ACTIVE'
+  });
+
+  await prisma.communityMembership.update({
+    where: {
+      userId_communityId: {
+        userId: owner.id,
+        communityId: community.id
+      }
+    },
+    data: { joinedAt: ownerJoinedAt }
+  });
+
+  await prisma.communityMembership.update({
+    where: {
+      userId_communityId: {
+        userId: member.id,
+        communityId: community.id
+      }
+    },
+    data: { joinedAt: memberJoinedAt }
+  });
+
+  const result = await getCommunityMembers(community.id, member.id);
+
+  expect(result).toMatchObject({
+    success: true,
+    members: expect.arrayContaining([
+      {
+        id: owner.id,
+        name: 'Community Owner',
+        avatarUrl: null,
+        role: 'OWNER',
+        joinedAt: ownerJoinedAt
+      },
+      {
+        id: member.id,
+        name: 'Community Member',
+        avatarUrl: null,
+        role: 'MEMBER',
+        joinedAt: memberJoinedAt
+      }
+    ])
+  });
+
+  if (result.success) {
+    expect(result.members).toHaveLength(2);
+    expect(result.members.every((item) => item.joinedAt instanceof Date)).toBe(true);
+  }
+});
+
+it('denies access to a private community when the user is not an active member', async () => {
+  const owner = await createTestUser(testEmails[0], 'Community Owner');
+  const pendingUser = await createTestUser(testEmails[3], 'Pending User');
+
+  const community = await createTestCommunity({
+    name: 'Private Members Access Community',
+    visibility: 'PRIVATE'
+  });
+
+  await createTestMembership({
+    userId: owner.id,
+    communityId: community.id,
+    role: 'OWNER',
+    status: 'ACTIVE'
+  });
+
+  await createTestMembership({
+    userId: pendingUser.id,
+    communityId: community.id,
+    status: 'PENDING'
+  });
+
+  const result = await getCommunityMembers(community.id, pendingUser.id);
+
+  expect(result).toEqual({
+    success: false,
+    reason: 'NOT_FOUND'
+  });
+});
+
+it('returns only active memberships regardless of their other statuses', async () => {
+  const owner = await createTestUser(testEmails[0], 'Community Owner');
+  const member = await createTestUser(testEmails[1], 'Active Member');
+  const pending = await createTestUser(testEmails[3], 'Pending Member');
+  const admin = await createTestUser(testEmails[4], 'Rejected Member');
+  const left = await createTestUser(testEmails[5], 'Former Member');
+
+  const community = await createTestCommunity({
+    name: 'Membership Status Community',
+    visibility: 'PUBLIC'
+  });
+
+  await createTestMembership({
+    userId: owner.id,
+    communityId: community.id,
+    role: 'OWNER',
+    status: 'ACTIVE'
+  });
+
+  await createTestMembership({
+    userId: member.id,
+    communityId: community.id,
+    role: 'MEMBER',
+    status: 'ACTIVE'
+  });
+
+  await createTestMembership({
+    userId: pending.id,
+    communityId: community.id,
+    status: 'PENDING'
+  });
+
+  await createTestMembership({
+    userId: admin.id,
+    communityId: community.id,
+    status: 'REJECTED'
+  });
+
+  await createTestMembership({
+    userId: left.id,
+    communityId: community.id,
+    status: 'LEFT'
+  });
+
+  const result = await getCommunityMembers(community.id, owner.id);
+
+  expect(result).toMatchObject({
+    success: true,
+    members: expect.arrayContaining([
+      expect.objectContaining({ id: owner.id }),
+      expect.objectContaining({ id: member.id })
+    ])
+  });
+
+  if (result.success) {
+    expect(result.members).toHaveLength(2);
+
+    expect(result.members.map((item) => item.id).sort()).toEqual([owner.id, member.id].sort());
+  }
 });

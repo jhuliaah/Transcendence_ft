@@ -33,9 +33,12 @@ echo "==> Applying Prisma migrations"
 
 npx prisma migrate deploy
 
-echo "==> Building application"
-
-npm run build
+if [[ "${SKIP_BUILD:-0}" != "1" ]]; then
+    echo "==> Building application"
+    npm run build
+else
+    echo "==> Reusing existing application build"
+fi
 
 echo "==> Running Playwright E2E tests"
 

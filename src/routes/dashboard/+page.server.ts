@@ -6,6 +6,10 @@ export const load: PageServerLoad = async ({ locals }) => {
     redirect(303, '/login');
   }
 
+  if (!locals.user.name) {
+    redirect(303, '/completar-perfil');
+  }
+
   return {
     user: locals.user
   };
