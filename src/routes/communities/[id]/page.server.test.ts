@@ -1,51 +1,140 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { getCommunityDetails } = vi.hoisted(() => ({
-  getCommunityDetails: vi.fn()
+const { getCommunityDetails, getPendingCommunityJoinRequests } = vi.hoisted(() => ({
+  getCommunityDetails: vi.fn(),
+  getPendingCommunityJoinRequests: vi.fn()
 }));
 
 vi.mock('../../../lib/server/services/community-listing', () => ({
   getCommunityDetails
 }));
 
+vi.mock('../../../lib/server/services/community-join-request', () => ({
+  getPendingCommunityJoinRequests
+}));
+
 import { load } from './+page.server';
 
-const user = { id: 'user-1', email: 'user@example.com', name: 'Test User' };
+const owner = { id: 'owner-1', email: 'owner@example.com', name: 'Owner' };
+const admin = { id: 'admin-1', email: 'admin@example.com', name: 'Admin' };
+const member = { id: 'member-1', email: 'member@example.com', name: 'Member' };
 
-function createEvent(currentUser: typeof user | null) {
+const requests = [
+  {
+    id: 'request-1',
+    createdAt: new Date('2026-12-01T10:00:00Z'),
+    user: {
+      id: 'applicant-1',
+      name: 'Applicant',
+      avatarUrl: null
+    }
+  }
+];
+
+function createEvent(currentUser: typeof owner | null) {
   return {
     params: { id: 'community-1' },
     locals: { user: currentUser }
   } as unknown as Parameters<typeof load>[0];
 }
 
+function createCommunity(role: 'OWNER' | 'ADMIN' | 'MEMBER') {
+  return {
+    id: 'community-1',
+    name: 'Community',
+    participation: { status: 'MEMBER', role }
+  };
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
+
+  getPendingCommunityJoinRequests.mockResolvedValue({
+    success: true,
+    requests
+  });
 });
 
 describe('community details load', () => {
-  it('passes the viewer id to the service and returns the community', async () => {
-    const community = { id: 'community-1', name: 'Community' };
+  it.each([
+    [owner, 'OWNER'],
+    [admin, 'ADMIN']
+  ] as const)('loads pending requests for an active %s', async (currentUser, role) => {
+    const community = createCommunity(role);
+
     getCommunityDetails.mockResolvedValue({ success: true, community });
 
-    const result = await load(createEvent(user));
+    const result = await load(createEvent(currentUser));
 
-    expect(getCommunityDetails).toHaveBeenCalledWith('community-1', 'user-1');
-    expect(result).toEqual({ community, isAuthenticated: true });
+    expect(getPendingCommunityJoinRequests).toHaveBeenCalledWith('community-1', currentUser.id);
+
+    expect(result).toEqual({
+      community,
+      isAuthenticated: true,
+      canManageJoinRequests: true,
+      requests
+    });
+  });
+
+  it('does not load pending requests for a regular member', async () => {
+    const community = createCommunity('MEMBER');
+
+    getCommunityDetails.mockResolvedValue({ success: true, community });
+
+    const result = await load(createEvent(member));
+
+    expect(getPendingCommunityJoinRequests).not.toHaveBeenCalled();
+
+    expect(result).toEqual({
+      community,
+      isAuthenticated: true,
+      canManageJoinRequests: false,
+      requests: []
+    });
   });
 
   it('uses a null viewer for anonymous visitors', async () => {
-    getCommunityDetails.mockResolvedValue({ success: true, community: {} });
+    const community = {
+      id: 'community-1',
+      name: 'Community',
+      participation: { status: 'NONE' }
+    };
+
+    getCommunityDetails.mockResolvedValue({ success: true, community });
 
     const result = await load(createEvent(null));
 
     expect(getCommunityDetails).toHaveBeenCalledWith('community-1', null);
-    expect(result).toMatchObject({ isAuthenticated: false });
+    expect(getPendingCommunityJoinRequests).not.toHaveBeenCalled();
+
+    expect(result).toEqual({
+      community,
+      isAuthenticated: false,
+      canManageJoinRequests: false,
+      requests: []
+    });
   });
 
   it('throws a 404 when the community is not found or not visible', async () => {
-    getCommunityDetails.mockResolvedValue({ success: false, reason: 'COMMUNITY_NOT_FOUND' });
+    getCommunityDetails.mockResolvedValue({
+      success: false,
+      reason: 'COMMUNITY_NOT_FOUND'
+    });
 
-    await expect(load(createEvent(user))).rejects.toMatchObject({ status: 404 });
+    await expect(load(createEvent(owner))).rejects.toMatchObject({ status: 404 });
+
+    expect(getPendingCommunityJoinRequests).not.toHaveBeenCalled();
+  });
+
+  it('propagates an authorization failure from the requests service', async () => {
+    const community = createCommunity('OWNER');
+
+    getCommunityDetails.mockResolvedValue({ success: true, community });
+    getPendingCommunityJoinRequests.mockResolvedValue({
+      success: false,
+      reason: 'FORBIDDEN'
+    });
+
+    await expect(load(createEvent(owner))).rejects.toMatchObject({ status: 403 });
   });
 });

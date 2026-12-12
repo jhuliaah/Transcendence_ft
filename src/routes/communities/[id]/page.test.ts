@@ -19,7 +19,13 @@ function renderDetails(participation: Participation, isAuthenticated = true) {
   render(Page, {
     params: { id: 'c-1' },
     form: undefined,
-    data: { user: null, community, isAuthenticated }
+    data: {
+      user: null,
+      community,
+      isAuthenticated,
+      canManageJoinRequests: false,
+      requests: []
+    }
   });
 }
 

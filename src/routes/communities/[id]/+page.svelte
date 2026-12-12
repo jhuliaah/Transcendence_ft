@@ -2,6 +2,7 @@
   import { resolve } from '$app/paths';
   import ParticipationBadge from '#lib/components/ParticipationBadge.svelte';
   import type { PageProps } from './$types';
+  import CommunityJoinRequests from '#lib/components/community/CommunityJoinRequests.svelte';
 
   let { data }: PageProps = $props();
 
@@ -75,5 +76,10 @@
         </p>
       {/if}
     </article>
+    {#if data.canManageJoinRequests}
+      <section class="mt-6">
+        <CommunityJoinRequests communityId={community.id} initialRequests={data.requests} />
+      </section>
+    {/if}
   </div>
 </main>

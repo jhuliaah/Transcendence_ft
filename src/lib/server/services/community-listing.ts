@@ -39,10 +39,10 @@ function toParticipation(
     return { status: 'REMOVED' };
   }
 
-  // Sem membership (ou um status que ainda não tratamos) conta como sem vínculo.
   return { status: 'NONE' };
 }
 
+// Sem membership (ou um status que ainda não tratamos) conta como sem vínculo.
 // Conta só quem está ATIVO; pedidos pendentes e removidos não são membros.
 const activeMemberCount = {
   _count: {
