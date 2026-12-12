@@ -41,9 +41,9 @@ Status reflects the current repository and documentation. “Not verified” mea
 
 ### Minimum module points
 
-| Requirement                               | Status          | Assessment                                                                                                                                      |
-| ----------------------------------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Complete modules worth at least 14 points | Not implemented | The README currently documents SvelteKit (2 points) and Prisma (1 point), for 3 points total; 11 more points are needed, subject to evaluation. |
+| Requirement                               | Status          | Assessment                                                                                                                                                                                                                  |
+| ----------------------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Complete modules worth at least 14 points | Not implemented | The README currently documents SvelteKit (2 points), Prisma (1 point), OAuth 2.0 remote authentication (1 point) and a custom design system (1 point), for 5 points total; 9 more points are needed, subject to evaluation. |
 
 ### README requirements
 
@@ -136,6 +136,27 @@ Install the Playwright browser once before running end-to-end tests:
 npx playwright install chromium
 ```
 
+### Design system
+
+The reusable UI library lives in `src/lib/components/ui/`, with design tokens in `src/app.css` and icons in `src/lib/design/icons.ts`. Open `/design` (for example `http://localhost:5173/design`) to see the color palette, typography scale, radii, icons and every component in all variants and states.
+
+Import components with the `#lib` alias:
+
+```svelte
+<script lang="ts">
+  import Button from '#lib/components/ui/Button.svelte';
+  import TextField from '#lib/components/ui/TextField.svelte';
+</script>
+
+<TextField label="Nome" name="name" required error={form?.errors?.name?.[0]} />
+<Button type="submit" variant="accent" block>Avançar</Button>
+```
+
+- **Tokens:** typography by role (`text-display`, `text-title`, `text-heading`, `text-subheading`, `text-body`, `text-label`, `text-meta`, `text-micro`), radii (`rounded-card`, `rounded-input`, `rounded-sub`, `rounded-item`), shadows (`shadow-fab`, `shadow-sheet`) and `border-thin` (1.5px), on top of the existing color palette.
+- **Components (19):** `Button`, `IconButton`, `TextField`, `TextArea`, `Select`, `SearchInput`, `Card`, `Badge`, `Avatar`, `SegmentedControl`, `FilterChip`, `Toggle`, `ProgressBar`, `Alert`, `Divider`, `EmptyState`, `NavRow`, `Modal` and `Icon`.
+- **Conventions:** props are typed and extend the native element attributes, every component accepts an extra `class`, variants are declared with `Record<Variant, string>`, and interactive components have a visible keyboard focus ring. Links in `Button` and `NavRow` are typed as `ResolvedPathname`, so callers must use `resolve()`.
+- **Icons (24):** drawn for the project on a 24×24 grid with a 2px stroke. They are decorative by default; pass `label` to expose them as an image to assistive technologies.
+
 ## Team Information
 
 | Member (login) | Role(s)       | Responsibilities |
@@ -161,6 +182,7 @@ npx playwright install chromium
 | Database            | PostgreSQL 17 (`postgres:17-alpine` image) and Prisma 7       | Prisma schema, migrations, and a PostgreSQL adapter persist user and session data.                         |
 | Infrastructure      | Docker Compose and Nginx                                      | Local service orchestration and HTTPS reverse proxy for the application.                                   |
 | Testing and quality | Vitest, Testing Library, Playwright, ESLint, and svelte-check | Unit, integration, and browser end-to-end tests, linting, and static and type checks.                      |
+| Design system       | Tailwind CSS 4 theme tokens and Svelte 5 components           | Shared palette, typography, radii, icons and 19 accessible UI components keep screens consistent.          |
 
 ## Application Architecture
 
@@ -438,23 +460,25 @@ The Prisma schema defines the models used by authentication and the community da
 
 ## Modules
 
-| Module                            | Category | Points    | Rationale and implementation                                                                                    | Team member(s) |
-| --------------------------------- | -------- | --------- | --------------------------------------------------------------------------------------------------------------- | -------------- |
-| Full-stack framework (SvelteKit)  | Web      | 2 (Major) | SvelteKit powers the frontend and backend, including Svelte pages, server-side routes, and the Node.js adapter. | ailbezer       |
-| Object-relational mapper (Prisma) | Web      | 1 (Minor) | Prisma defines the PostgreSQL data model and provides database access and migrations for users and sessions.    | ailbezer       |
+| Module                            | Category        | Points    | Rationale and implementation                                                                                                                                                                                                 | Team member(s) |
+| --------------------------------- | --------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| Full-stack framework (SvelteKit)  | Web             | 2 (Major) | SvelteKit powers the frontend and backend, including Svelte pages, server-side routes, and the Node.js adapter.                                                                                                              | ailbezer       |
+| Object-relational mapper (Prisma) | Web             | 1 (Minor) | Prisma defines the PostgreSQL data model and provides database access and migrations for users and sessions.                                                                                                                 | ailbezer       |
+| Remote authentication (OAuth 2.0) | User Management | 1 (Minor) | Google sign-in with the authorization-code flow, PKCE and state verification; accounts are linked by Google's `sub` and only verified emails are accepted. New users complete their profile with the Google name pre-filled. | ratanaka       |
+| Custom-made design system         | Web             | 1 (Minor) | Color palette, role-based typography scale, radii and shadows as Tailwind tokens, 24 custom icons and 19 typed, accessible, reusable components, documented on the `/design` page.                                           | ratanaka       |
 
-**Implemented module points:** 3 (subject to project evaluation). These modules are documented as implemented features, not as bonus points; the subject considers bonus modules only after the required 14 points have been completed.
+**Implemented module points:** 5 (subject to project evaluation). These modules are documented as implemented features, not as bonus points; the subject considers bonus modules only after the required 14 points have been completed.
 
 ## Individual Contributions
 
 Describe each person's work, linking contributions to features, modules, or components and noting challenges and solutions.
 
-| Member (login) | Specific contributions | Challenges and solutions |
-| -------------- | ---------------------- | ------------------------ |
-| _ailbezer_     | To be defined.         | To be defined.           |
-| _jhualves_     | To be defined.         | To be defined.           |
-| _ratanaka_     | To be defined.         | To be defined.           |
-| _yvieira-_     | To be defined.         | To be defined.           |
+| Member (login) | Specific contributions                                                                                                                                                                                                                                           | Challenges and solutions                                                                                                                                                                                                                                                                                                                                                                   |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| _ailbezer_     | To be defined.                                                                                                                                                                                                                                                   | To be defined.                                                                                                                                                                                                                                                                                                                                                                             |
+| _jhualves_     | To be defined.                                                                                                                                                                                                                                                   | To be defined.                                                                                                                                                                                                                                                                                                                                                                             |
+| _ratanaka_     | Profile page; complete-profile step after login (`/completar-perfil`); Google sign-in with OAuth 2.0 (state, PKCE, account linking); custom design system (tokens, icons, 19 components and the `/design` showcase); dependency audit fix; pull request reviews. | OAuth security: protected the flow with `state` and PKCE, kept the client secret server-side and allowed the external redirect only to Google. Keeping the e2e suite independent of real credentials: the Playwright server uses fake Google credentials and the tests stop at the redirect. Making generic components pass the `resolve()` lint rule: typed `href` as `ResolvedPathname`. |
+| _yvieira-_     | To be defined.                                                                                                                                                                                                                                                   | To be defined.                                                                                                                                                                                                                                                                                                                                                                             |
 
 ## Resources
 
@@ -479,11 +503,24 @@ Describe each person's work, linking contributions to features, modules, or comp
 - [Playwright documentation](https://playwright.dev/docs/intro)
 - [ESLint documentation](https://eslint.org/docs/latest/)
 - [Prettier documentation](https://prettier.io/docs/)
+- [Google Identity: OAuth 2.0 for web server applications](https://developers.google.com/identity/protocols/oauth2/web-server)
+- [Sign in with Google branding guidelines](https://developers.google.com/identity/branding-guidelines)
+- [RFC 6749: The OAuth 2.0 Authorization Framework](https://www.rfc-editor.org/rfc/rfc6749)
+- [RFC 7636: Proof Key for Code Exchange (PKCE)](https://www.rfc-editor.org/rfc/rfc7636)
+- [Tailwind CSS theme variables](https://tailwindcss.com/docs/theme)
+- [WAI-ARIA Authoring Practices Guide](https://www.w3.org/WAI/ARIA/apg/)
+- [MDN: the dialog element](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/dialog)
 
 ### AI Usage
 
-For this version, AI was used to reorganize and write this README according to the activity requirements, based on the repository's existing configuration files. No application features were implemented with AI in this change. Document any future AI assistance here, including the tasks and project parts involved.
+AI was used to reorganize and write this README according to the activity requirements, based on the repository's existing configuration files.
+
+ratanaka used Claude (Anthropic) as a pair-programming assistant for the complete-profile step, Google sign-in (OAuth 2.0) and the design system: setting up the WSL development environment, drafting code and tests, explaining the code, and reviewing pull requests. Every change was reviewed, run and tested locally (unit, integration and end-to-end suites) before being submitted, and the team member can explain each part.
+
+Document any future AI assistance here, including the tasks and project parts involved.
 
 ## License
 
-To be defined.
+Arenium is licensed under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only).
+
+You may use, study, modify and redistribute this code, including commercially, as long as any distributed or network-hosted version (for example, a deployed instance of the site) makes its complete source code available to its users under the same license.
