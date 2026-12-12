@@ -40,7 +40,7 @@ async function seed() {
         create: [
           { userId: owner.id, role: 'OWNER', status: 'ACTIVE' },
           { userId: admin.id, role: 'ADMIN', status: 'ACTIVE' },
-          { userId: member.id, role: 'MEMBER', status: 'ACTIVE' },
+          { userId: member.id, role: 'MEMBER', status: 'ACTIVE', joinedAt: new Date() },
           { userId: other.id, role: 'MEMBER', status: 'ACTIVE' }
         ]
       }
@@ -58,6 +58,14 @@ async function statusOf(userId: string, communityId: string) {
   return membership?.status;
 }
 
+async function joinedAtOf(userId: string, communityId: string) {
+  const membership = await prisma.communityMembership.findUnique({
+    where: { userId_communityId: { userId, communityId } }
+  });
+
+  return membership?.joinedAt;
+}
+
 it('lets an admin remove a member and keeps the membership as REMOVED', async () => {
   const { admin, member, communityId } = await seed();
 
@@ -68,6 +76,7 @@ it('lets an admin remove a member and keeps the membership as REMOVED', async ()
   });
 
   expect(await statusOf(member.id, communityId)).toBe('REMOVED');
+  expect(await joinedAtOf(member.id, communityId)).toBeNull();
 
   // A removed member has no access any more.
   expect(

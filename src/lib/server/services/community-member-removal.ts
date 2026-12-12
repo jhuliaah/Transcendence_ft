@@ -33,8 +33,9 @@ export async function removeCommunityMember({
   }
 
   // The membership row is kept with status REMOVED instead of being deleted, so there is a
-  // record of the removal. Only an ACTIVE, non-owner membership can be updated, which also
-  // guards against the target changing between the permission check and this update.
+  // record of the removal. The join date is cleared, as when a member leaves.
+  // Only an ACTIVE, non-owner membership can be updated, which also guards against the
+  // target changing between the permission check and this update.
   const updated = await getPrisma().communityMembership.updateMany({
     where: {
       userId: targetUserId,
@@ -42,7 +43,7 @@ export async function removeCommunityMember({
       status: 'ACTIVE',
       role: { not: 'OWNER' }
     },
-    data: { status: 'REMOVED' }
+    data: { status: 'REMOVED', joinedAt: null }
   });
 
   if (updated.count === 0) {

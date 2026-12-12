@@ -43,7 +43,7 @@ describe('removeCommunityMember', () => {
     }
   );
 
-  it('marks only an active, non-owner membership as REMOVED', async () => {
+  it('marks only an active, non-owner membership as REMOVED and clears the join date', async () => {
     authorizeCommunityAction.mockResolvedValueOnce({ allowed: true, role: 'ADMIN' });
     updateMany.mockResolvedValueOnce({ count: 1 });
 
@@ -55,7 +55,7 @@ describe('removeCommunityMember', () => {
         status: 'ACTIVE',
         role: { not: 'OWNER' }
       },
-      data: { status: 'REMOVED' }
+      data: { status: 'REMOVED', joinedAt: null }
     });
   });
 
