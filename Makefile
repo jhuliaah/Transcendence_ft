@@ -6,7 +6,17 @@ COMPOSE ?= docker compose
 TEST_COMPOSE := compose.test.yml
 TEST_DATABASE_URL := postgresql://test:test@localhost:5434/transcendence_test?schema=public
 
-.PHONY: help install dev dev-db build preview lint check check-watch format-check test test-integration test-watch test-e2e test-all verify clean clean-deps compose-up compose-down compose-logs compose-ps db-migrate prisma-generate format test-e2e-verify
+# Setup and application targets
+.PHONY: help install dev dev-db build preview clean clean-deps
+
+# Code quality targets
+.PHONY: lint check check-watch format-check format
+
+# Test and verification targets
+.PHONY: test test-integration test-watch test-e2e test-all verify test-e2e-verify
+
+# Compose and database targets
+.PHONY: compose-up compose-down compose-logs db-migrate prisma-generate
 
 help: ## List available commands
 	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z0-9_-]+:.*##/ {printf "  make %-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
