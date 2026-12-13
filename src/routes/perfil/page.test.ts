@@ -12,7 +12,8 @@ function renderProfile(name: string | null = 'Test User') {
         email: 'test@example.com',
         name
       },
-      communities: []
+      communities: [],
+      unreadNotificationCount: 0
     }
   });
 }

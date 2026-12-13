@@ -1,4 +1,6 @@
+import type { Prisma } from '../generated/prisma/client';
 import { getPrisma } from '../db';
+import { createNotifications } from './notification';
 
 export type LeaveCommunityResult =
   | {
@@ -45,7 +47,8 @@ export async function leaveCommunity(
       select: {
         id: true,
         role: true,
-        status: true
+        status: true,
+        updatedAt: true
       }
     });
 
@@ -98,6 +101,28 @@ export async function leaveCommunity(
         reason: 'CONFLICT'
       };
     }
+
+    const administrators = await tx.communityMembership.findMany({
+      where: {
+        communityId,
+        userId: { not: userId },
+        status: 'ACTIVE',
+        role: { in: ['OWNER', 'ADMIN'] }
+      },
+      select: {
+        userId: true
+      }
+    });
+
+    await createNotifications(tx as Prisma.TransactionClient, {
+      userIds: administrators.map((membership) => membership.userId),
+      type: 'COMMUNITY_MEMBER_LEFT',
+      title: 'Membro saiu da comunidade',
+      message: 'Um membro saiu da comunidade.',
+      eventKey: `community-member-left:${membership.id}:${membership.updatedAt.getTime()}`,
+      resourceType: 'COMMUNITY',
+      resourceId: communityId
+    });
 
     return {
       success: true

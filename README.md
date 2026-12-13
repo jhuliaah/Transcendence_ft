@@ -6,7 +6,7 @@ _This project has been created as part of the 42 curriculum by ailbezer, jhualve
 
 This project is a SvelteKit application with PostgreSQL persistence, user registration and login, server-side sessions, and community membership workflows. The broader product scope and future features are still to be defined by the team.
 
-**Implemented features:** Account registration, email/password and Google sign-in, and logout; protected dashboard and profile; persistent sessions; database health endpoint; community creation with visibility and membership policies; public community discovery and detail pages; join requests for approval-based communities, including owner/admin review and decisions; owner/admin community invitations with acceptance, rejection, and revocation; community leave with owner protection; active-member listing and profile pages for participants.
+**Implemented features:** Account registration, email/password and Google sign-in, and logout; protected dashboard and profile; persistent sessions; database health endpoint; community creation with visibility and membership policies; public community discovery and detail pages; join requests for approval-based communities, including owner/admin review and decisions; owner/admin community invitations with acceptance, rejection, and revocation; community leave with owner protection; active-member listing and profile pages for participants; and a persistent notification system with an inbox, unread counts, and read/unread actions for community invitations, join requests, member departures, and community settings changes.
 
 ## Subject Requirements Checklist
 
@@ -41,9 +41,9 @@ Status reflects the current repository and documentation. “Not verified” mea
 
 ### Minimum module points
 
-| Requirement                               | Status          | Assessment                                                                                                                                                                                                                  |
-| ----------------------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Complete modules worth at least 14 points | Not implemented | The README currently documents SvelteKit (2 points), Prisma (1 point), OAuth 2.0 remote authentication (1 point) and a custom design system (1 point), for 5 points total; 9 more points are needed, subject to evaluation. |
+| Requirement                               | Status          | Assessment                                                                                        |
+| ----------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------- |
+| Complete modules worth at least 14 points | Not implemented | Six points are documented; 8 more are needed to meet the 14-point minimum, subject to evaluation. |
 
 ### README requirements
 
@@ -57,8 +57,8 @@ Status reflects the current repository and documentation. “Not verified” mea
 | Project organization, management tools, and communication channels          | Not implemented       | These details are still “To be defined.”                                                                                                                  |
 | Technical stack and rationale for major choices                             | Partially implemented | The technologies and uses are listed, but some choice justifications (including why PostgreSQL was selected) are not documented.                          |
 | Database structure, relationships, and key fields/types                     | Partially implemented | Models and relationships are described; field types or a visual schema are not fully documented in the README.                                            |
-| Complete implemented-features list, descriptions, and contributors          | Partially implemented | Google OAuth sign-in, community discovery, and join-request administration are documented now; confirm feature attribution with all team members.         |
-| Selected modules, points, implementation, justification, and contributors   | Implemented           | The two selected modules, their rationale, point values, implementation, and contributor are listed; this does not meet the separate 14-point minimum.    |
+| Complete implemented-features list, descriptions, and contributors          | Partially implemented | Google OAuth, community discovery, join-request administration, and notifications are documented; confirm attribution with the team.                      |
+| Selected modules, points, implementation, justification, and contributors   | Implemented           | Selected modules, rationale, points, and contributors are listed; 6 points do not meet the 14-point minimum, subject to evaluation.                       |
 | Detailed individual contributions and challenges for every member           | Partially implemented | Feature and module tables attribute implemented work to ailbezer, but the individual-contributions table and challenge descriptions are still incomplete. |
 
 ## Instructions
@@ -88,7 +88,7 @@ Status reflects the current repository and documentation. “Not verified” mea
 
 `make dev` requires Docker and uses the PostgreSQL test database on `localhost:5434`. The database remains running after stopping the development server. The app reads and writes user and session data in this database.
 
-Available pages are `/cadastro` (registration), `/login`, `/dashboard`, `/perfil`, `/communities` (public community discovery), `/communities/<id>` (community details), and `/communities/new` (authenticated community creation). The dashboard, profile, and community creation pages redirect unauthenticated visitors to the login page. Community details are available for public communities and for private communities to active members or users with a valid invitation. Active owners and admins can review pending join requests from the community details page. `POST /logout` revokes the current session, `/health` checks the database connection, and community join-request, invitation, and leave endpoints support the corresponding membership workflows.
+Available pages are `/cadastro` (registration), `/login`, `/dashboard`, `/perfil`, `/communities` (public community discovery), `/communities/<id>` (community details), `/communities/new` (authenticated community creation), and `/notificacoes` (the signed-in user's notification inbox). The dashboard, profile, community creation, and notifications pages require authentication. Community details are available for public communities and for private communities to active members or users with a valid invitation. Active owners and admins can review pending join requests from the community details page. `POST /logout` revokes the current session, `/health` checks the database connection, and community join-request, invitation, leave, and settings workflows generate relevant notifications. Users can mark an individual notification or all notifications as read from the inbox.
 
 ### Run with Docker Compose
 
@@ -173,7 +173,7 @@ Import components with the `#lib` alias:
 | Frontend            | Svelte 5, SvelteKit 3, TypeScript 6, and Vite 8               | Web application and user interface.                                                                        |
 | Backend             | SvelteKit with Node.js 24 LTS (`node:24-alpine` in Docker)    | Server-side routes and authentication services, with the SvelteKit Node adapter.                           |
 | Authentication      | Zod and Argon2                                                | Validate registration and login input; store passwords as Argon2id hashes and manage server-side sessions. |
-| Database            | PostgreSQL 17 (`postgres:17-alpine` image) and Prisma 7       | Prisma schema, migrations, and a PostgreSQL adapter persist user and session data.                         |
+| Database            | PostgreSQL 17 (`postgres:17-alpine` image) and Prisma 7       | Persists users, communities, memberships, invitations, and notifications.                                  |
 | Infrastructure      | Docker Compose and Nginx                                      | Compose applies pending migrations, waits for app health, and serves traffic over HTTPS.                   |
 | Testing and quality | Vitest, Testing Library, Playwright, ESLint, and svelte-check | Unit, integration, and browser end-to-end tests, linting, and static and type checks.                      |
 | Design system       | Tailwind CSS 4 theme tokens and Svelte 5 components           | Shared palette, typography, radii, icons and 19 accessible UI components keep screens consistent.          |
@@ -197,6 +197,8 @@ flowchart LR
             joinRequest[Community join-request and admin decision service]
             invitation[Community invitation service]
             leave[Community leave service]
+            communitySettings[Community settings service]
+            notification[Notification service and inbox]
             argon[Argon2id password hashing]
             prisma[Prisma client and PostgreSQL adapter]
         end
@@ -204,12 +206,8 @@ flowchart LR
         postgres[(PostgreSQL 17)]
     end
 
-    vite[Vite development server]
-
     browser -->|HTTPS in Compose| nginx
     nginx -->|HTTP on internal network| routes
-    browser -.->|HTTP during local development| vite
-    vite -.-> routes
     routes --> schemas
     schemas --> auth
     routes --> profile
@@ -218,12 +216,20 @@ flowchart LR
     routes --> joinRequest
     routes --> invitation
     routes --> leave
+    routes --> communitySettings
+    routes --> notification
     community --> schemas
     community --> prisma
     communityListing --> prisma
     joinRequest --> prisma
     invitation --> prisma
     leave --> prisma
+    communitySettings --> prisma
+    joinRequest --> notification
+    invitation --> notification
+    leave --> notification
+    communitySettings --> notification
+    notification --> prisma
     hooks -->|Read and validate session cookie| auth
     auth --> argon
     auth --> prisma
@@ -272,6 +278,8 @@ flowchart LR
 │   │   │   └── migration.sql                # Community invitation schema migration.
 │   │   ├── 20261128190319_community_membership_left/
 │   │   │   └── migration.sql                # Adds LEFT to the membership status enum.
+│   │   ├── 20261212162741_add_notifications/
+│   │   │   └── migration.sql                # Adds persistent per-user notifications and indexes.
 │   │   └── migration_lock.toml              # Prisma migration provider metadata.
 │   ├── schema.prisma                        # Database models, enums, relations, and constraints.
 │   └── seed.ts                              # Database seed entry point.
@@ -291,6 +299,9 @@ flowchart LR
 │   │   │   └── favicon.svg                  # Application favicon.
 │   │   ├── components/
 │   │   │   ├── ParticipationBadge.svelte    # Displays the viewer's community participation state.
+│   │   │   ├── notifications/
+│   │   │   │   ├── NotificationBell.svelte   # Shared navigation link with the unread notification count.
+│   │   │   │   └── NotificationBell.test.ts  # Notification-bell component tests.
 │   │   │   └── community/
 │   │   │       ├── CommunityJoinRequests.svelte # Owner/admin controls for pending join requests.
 │   │   │       ├── CommunityJoinRequests.test.ts # Tests for displaying and deciding join requests.
@@ -312,6 +323,8 @@ flowchart LR
 │   │       └── services/
 │   │           ├── auth.ts                  # Registration, authentication, and session operations.
 │   │           ├── auth.test.ts             # Authentication and session service tests.
+│   │           ├── notification.ts           # Create, list, count, and mark notifications as read.
+│   │           ├── notification.test.ts      # Notification persistence service tests.
 │   │           ├── community.ts             # Community creation and creator membership.
 │   │           ├── community.test.ts        # Community creation service tests.
 │   │           ├── community-invitation.ts     # Create, inspect, accept, reject, and revoke invitations.
@@ -382,6 +395,11 @@ flowchart LR
 │       │   ├── +page.server.ts              # Protected profile route data.
 │       │   ├── +page.svelte                 # Protected profile page.
 │       │   └── page.server.test.ts          # Protected profile route tests.
+│       ├── notificacoes/
+│       │   ├── +page.server.ts              # Loads the current user's notifications and destinations.
+│       │   ├── +page.svelte                 # Notification inbox and read/unread actions.
+│       │   ├── [id]/read/+server.ts         # Marks one owned notification as read.
+│       │   └── read-all/+server.ts          # Marks all of the current user's notifications as read.
 │       └── logout/
 │           ├── +server.ts                   # Revokes the session and clears its cookie.
 │           └── server.test.ts               # Logout endpoint tests.
@@ -390,6 +408,7 @@ flowchart LR
 ├── tests/
 │   ├── e2e/
 │   │   ├── auth.spec.ts                     # Browser end-to-end authentication tests.
+│   │   ├── notifications.spec.ts            # Browser tests for the notification inbox and read actions.
 │   │   ├── community-invitation.spec.ts    # Browser end-to-end community invitation tests.
 │   │   ├── community-join-request.spec.ts   # Browser end-to-end join-request tests.
 │   │   ├── community-join-requests-admin.spec.ts # Browser tests for owner/admin request decisions.
@@ -397,6 +416,7 @@ flowchart LR
 │   │   └── helpers/                         # Shared Playwright test helpers.
 │   └── integration/
 │       ├── auth.test.ts                     # Registration and login integration tests.
+│       ├── notification.test.ts              # Notification persistence integration tests.
 │       ├── community.test.ts                # Community model and creation integration tests.
 │       ├── community-invitation.test.ts     # Community invitation database integration tests.
 │       ├── community-join-request.test.ts   # Join-request database integration tests.
@@ -411,7 +431,7 @@ flowchart LR
 
 ## Database Schema
 
-The Prisma schema defines the models used by authentication and the community data model.
+The Prisma schema defines the models used by authentication, communities, and notifications.
 
 - **User:** `id`, unique normalized `email`, Argon2id `passwordHash`, optional `name` and `avatarUrl`, and `createdAt`.
 - **Session:** hashed token `id`, `userId`, and `expiresAt`; sessions last seven days and are deleted when their user is deleted.
@@ -419,6 +439,7 @@ The Prisma schema defines the models used by authentication and the community da
 - **Community:** `id`, `name`, optional `description`, `visibility` (`PUBLIC` or `PRIVATE`), and `joinPolicy` (`OPEN` or `APPROVAL`), with creation and update timestamps.
 - **CommunityMembership:** links a user to a community with a `role` (`OWNER`, `ADMIN`, or `MEMBER`), a `status` (`PENDING`, `ACTIVE`, `REJECTED`, `REMOVED`, or `LEFT`), and an optional `joinedAt` timestamp. A user can have only one membership record per community. Deleting a community deletes its memberships; a user with memberships cannot be deleted.
 - **CommunityInvitation:** links an inviting owner or admin to a target user and community, with a `status` (`PENDING`, `ACCEPTED`, `REJECTED`, or `REVOKED`) and an expiration timestamp. Pending invitations expire after seven days.
+- **Notification:** stores a user's notification `type`, `title`, `message`, optional resource reference, `eventKey`, creation time, and optional `readAt`. A unique `(userId, eventKey)` constraint makes event delivery idempotent; indexes support chronological inbox reads and unread counts. Notifications are deleted with their user.
 - **Community creation:** Authenticated users can create a community with a name (up to 100 characters), optional description (up to 2000 characters), visibility (`PUBLIC` or `PRIVATE`), and join policy (`OPEN` or `APPROVAL`). The creator is added as an `OWNER` with `ACTIVE` status as part of the same database operation. The form is available at `/communities/new`.
 - **Community discovery and details:** `/communities` lists public communities with active-member counts and the viewer's participation state. `/communities/<id>` shows community details, owner, visibility, join policy, and member count. Private-community details are returned only to active members or users with a valid pending invitation.
 - **Community join requests:** Authenticated users can request membership in an `APPROVAL` community through `POST /communities/<id>/join-request`. `GET` returns the user's own membership status, and `DELETE` cancels a pending request. Active owners and admins can list pending requests with `GET /communities/<id>/join-requests`, then approve or reject one with `POST /communities/<id>/join-requests/<requestId>/approve` or `/reject`. Approval activates the membership and records `joinedAt`; rejection records `REJECTED`. Open communities, active members, pending requests, and rejected or removed memberships are handled according to the service rules.
@@ -426,7 +447,8 @@ The Prisma schema defines the models used by authentication and the community da
 - **Leaving a community:** Active members and admins can leave through `POST /communities/<id>/leave`; the membership is preserved with status `LEFT`. An owner may leave only when another active owner remains, preventing a community from losing all ownership.
 - **Community members and joined date:** Active memberships include `joinedAt`. The community service lists active members for public communities and restricts private-community member lists to active members. The `CommunityMembers` component displays the role and join date and links to participant profiles.
 - **Participant profiles:** `/perfil/[id]` requires authentication and displays the selected user's public profile fields: name and avatar. It returns 404 when the user does not exist.
-- **Protected profile:** `/perfil` displays the authenticated user's name, email, and profile controls. Community membership content and notification persistence are not implemented yet.
+- **Notifications:** `/notificacoes` lists the authenticated user's latest notifications, shows unread state, and supports marking one or all as read. The shared navigation shows the unread count. Notifications are created in the same database transaction as relevant community events: invitations sent, accepted, rejected, or revoked; join requests received, approved, or rejected; member departures; and community settings changes. Event keys prevent duplicates, and resource references link notifications to accessible communities or invitations.
+- **Protected profile:** `/perfil` displays the authenticated user's name, email, and profile controls.
 - **Community creation navigation:** After creation, the server redirects to `/communities/<id>`, where the detail page displays the new community and its membership information.
 - **Migrations:** Stored in `prisma/migrations` and applied with `npm run db:deploy`; the Compose startup runs this migration job before starting the application.
 - **Development migrations:** Use `make db-migrate name=migration_name` to create and apply a migration against the development database.
@@ -450,6 +472,7 @@ The Prisma schema defines the models used by authentication and the community da
 | Leaving a community         | Active members can leave; ownership changes are protected by the last-owner rule.                | ailbezer       | Implemented |
 | Community member listing    | Lists active members, exposes join dates and roles, and applies private-community access rules.  | ailbezer       | Implemented |
 | Participant profile         | Provides an authenticated profile page at `/perfil/[id]` for a member by user ID.                | ailbezer       | Implemented |
+| Community notifications     | Stores community event alerts; provides an inbox, unread count, and read controls.               | ailbezer       | Implemented |
 | Database health check       | Reports whether the application can reach PostgreSQL.                                            | ailbezer       | Implemented |
 
 ## Modules
@@ -460,8 +483,9 @@ The Prisma schema defines the models used by authentication and the community da
 | Object-relational mapper (Prisma) | Web             | 1 (Minor) | Prisma defines the PostgreSQL data model and provides database access and migrations for users and sessions.                                                                                                                 | ailbezer       |
 | Remote authentication (OAuth 2.0) | User Management | 1 (Minor) | Google sign-in with the authorization-code flow, PKCE and state verification; accounts are linked by Google's `sub` and only verified emails are accepted. New users complete their profile with the Google name pre-filled. | ratanaka       |
 | Custom-made design system         | Web             | 1 (Minor) | Color palette, role-based typography scale, radii and shadows as Tailwind tokens, 24 custom icons and 19 typed, accessible, reusable components, documented on the `/design` page.                                           | ratanaka       |
+| Complete notification system      | Web             | 1 (Minor) | “A complete notification system for all creation, update, and deletion actions.” Covers invitations, join requests, departures, and settings changes with persistent alerts and read controls.                               | ailbezer       |
 
-**Implemented module points:** 5 (subject to project evaluation). These modules are documented as implemented features, not as bonus points; the subject considers bonus modules only after the required 14 points have been completed.
+**Implemented module points:** 6 (subject to project evaluation). These modules are documented as implemented features, not as bonus points; the subject considers bonus modules only after the required 14 points have been completed.
 
 ## Individual Contributions
 

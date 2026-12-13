@@ -1,5 +1,6 @@
 import { Prisma } from '../generated/prisma/client';
 import { getPrisma } from '../db';
+import { createNotifications } from './notification';
 
 const INVITATION_VALIDITY_DAYS = 7;
 
@@ -66,22 +67,48 @@ export type AcceptCommunityInvitationResult =
     };
 
 export type RejectCommunityInvitationResult =
-  | {
-      success: true;
-    }
+  | { success: true }
   | {
       success: false;
       reason: 'INVITATION_NOT_FOUND' | 'INVITATION_NOT_PENDING' | 'CONFLICT';
     };
 
 export type RevokeCommunityInvitationResult =
-  | {
-      success: true;
-    }
+  | { success: true }
   | {
       success: false;
       reason: 'INVITATION_NOT_FOUND' | 'FORBIDDEN' | 'INVITATION_NOT_PENDING' | 'CONFLICT';
     };
+
+async function notifyInvitationEvent(
+  tx: Prisma.TransactionClient,
+  input: {
+    recipientId: string;
+    actorId: string;
+    invitationId: string;
+    type: string;
+    title: string;
+    message: string;
+  }
+): Promise<void> {
+  if (input.recipientId === input.actorId) return;
+
+  await createNotifications(tx, {
+    userIds: [input.recipientId],
+    type: input.type,
+    title: input.title,
+    message: input.message,
+    eventKey: `community-invitation:${input.invitationId}:${input.type.toLowerCase()}`,
+    resourceType: 'COMMUNITY_INVITATION',
+    resourceId: input.invitationId
+  });
+}
+
+function isAuthorizedManager(membership: { role: string; status: string } | null): boolean {
+  return (
+    !!membership && membership.status === 'ACTIVE' && ['OWNER', 'ADMIN'].includes(membership.role)
+  );
+}
 
 export async function createCommunityInvitation(
   communityId: string,
@@ -90,108 +117,109 @@ export async function createCommunityInvitation(
 ): Promise<CreateCommunityInvitationResult> {
   const prisma = getPrisma();
 
-  const community = await prisma.community.findUnique({
-    where: { id: communityId },
-    select: { id: true }
-  });
-
-  if (!community) {
-    return { success: false, reason: 'COMMUNITY_NOT_FOUND' };
-  }
-
-  const actorMembership = await prisma.communityMembership.findUnique({
-    where: {
-      userId_communityId: { userId: actorId, communityId }
-    },
-    select: {
-      role: true,
-      status: true
-    }
-  });
-
-  if (
-    !actorMembership ||
-    actorMembership.status !== 'ACTIVE' ||
-    !['OWNER', 'ADMIN'].includes(actorMembership.role)
-  ) {
-    return { success: false, reason: 'FORBIDDEN' };
-  }
-
-  const invitedUser = await prisma.user.findUnique({
-    where: { id: invitedUserId },
-    select: { id: true }
-  });
-
-  if (!invitedUser) {
-    return { success: false, reason: 'USER_NOT_FOUND' };
-  }
-
-  const membership = await prisma.communityMembership.findUnique({
-    where: {
-      userId_communityId: {
-        userId: invitedUserId,
-        communityId
-      }
-    },
-    select: { status: true }
-  });
-
-  if (membership?.status === 'ACTIVE') {
-    return { success: false, reason: 'ALREADY_MEMBER' };
-  }
-
-  const existingInvitation = await prisma.communityInvitation.findFirst({
-    where: {
-      communityId,
-      invitedUserId,
-      status: 'PENDING'
-    },
-    select: {
-      id: true,
-      expiresAt: true
-    }
-  });
-
-  const now = new Date();
-
-  if (existingInvitation) {
-    if (existingInvitation.expiresAt > now) {
-      return { success: false, reason: 'ALREADY_PENDING' };
-    }
-
-    await prisma.communityInvitation.updateMany({
-      where: {
-        id: existingInvitation.id,
-        status: 'PENDING',
-        expiresAt: { lte: now }
-      },
-      data: { status: 'REVOKED' }
-    });
-  }
-
-  const expiresAt = new Date(now);
-  expiresAt.setDate(expiresAt.getDate() + INVITATION_VALIDITY_DAYS);
-
   try {
-    const invitation = await prisma.communityInvitation.create({
-      data: {
-        communityId,
-        invitedById: actorId,
-        invitedUserId,
-        expiresAt
-      },
-      select: {
-        id: true,
-        status: true,
-        createdAt: true,
-        expiresAt: true
-      }
-    });
+    return await prisma.$transaction(async (tx) => {
+      const community = await tx.community.findUnique({
+        where: { id: communityId },
+        select: { id: true, name: true }
+      });
 
-    return {
-      success: true,
-      invitation
-    };
+      if (!community) {
+        return { success: false, reason: 'COMMUNITY_NOT_FOUND' };
+      }
+
+      const actorMembership = await tx.communityMembership.findUnique({
+        where: {
+          userId_communityId: { userId: actorId, communityId }
+        },
+        select: { role: true, status: true }
+      });
+
+      if (!isAuthorizedManager(actorMembership)) {
+        return { success: false, reason: 'FORBIDDEN' };
+      }
+
+      const invitedUser = await tx.user.findUnique({
+        where: { id: invitedUserId },
+        select: { id: true }
+      });
+
+      if (!invitedUser) {
+        return { success: false, reason: 'USER_NOT_FOUND' };
+      }
+
+      const membership = await tx.communityMembership.findUnique({
+        where: {
+          userId_communityId: {
+            userId: invitedUserId,
+            communityId
+          }
+        },
+        select: { status: true }
+      });
+
+      if (membership?.status === 'ACTIVE') {
+        return { success: false, reason: 'ALREADY_MEMBER' };
+      }
+
+      const now = new Date();
+
+      const existingInvitation = await tx.communityInvitation.findFirst({
+        where: {
+          communityId,
+          invitedUserId,
+          status: 'PENDING'
+        },
+        select: {
+          id: true,
+          expiresAt: true
+        }
+      });
+
+      if (existingInvitation) {
+        if (existingInvitation.expiresAt > now) {
+          return { success: false, reason: 'ALREADY_PENDING' };
+        }
+
+        await tx.communityInvitation.updateMany({
+          where: {
+            id: existingInvitation.id,
+            status: 'PENDING',
+            expiresAt: { lte: now }
+          },
+          data: { status: 'REVOKED' }
+        });
+      }
+
+      const expiresAt = new Date(now);
+      expiresAt.setDate(expiresAt.getDate() + INVITATION_VALIDITY_DAYS);
+
+      const invitation = await tx.communityInvitation.create({
+        data: {
+          communityId,
+          invitedById: actorId,
+          invitedUserId,
+          expiresAt
+        },
+        select: {
+          id: true,
+          status: true,
+          createdAt: true,
+          expiresAt: true
+        }
+      });
+
+      await notifyInvitationEvent(tx, {
+        recipientId: invitedUserId,
+        actorId,
+        invitationId: invitation.id,
+        type: 'COMMUNITY_INVITATION_RECEIVED',
+        title: 'Novo convite para comunidade',
+        message: `Você recebeu um convite para participar da comunidade ${community.name}.`
+      });
+
+      return { success: true, invitation };
+    });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
       return { success: false, reason: 'ALREADY_PENDING' };
@@ -227,16 +255,10 @@ export async function getCommunityInvitation(
   });
 
   if (!invitation) {
-    return {
-      success: false,
-      reason: 'INVITATION_NOT_FOUND'
-    };
+    return { success: false, reason: 'INVITATION_NOT_FOUND' };
   }
 
-  return {
-    success: true,
-    invitation
-  };
+  return { success: true, invitation };
 }
 
 export async function acceptCommunityInvitation(
@@ -256,30 +278,25 @@ export async function acceptCommunityInvitation(
         select: {
           id: true,
           communityId: true,
+          invitedById: true,
           status: true,
-          expiresAt: true
+          expiresAt: true,
+          community: {
+            select: { name: true }
+          }
         }
       });
 
       if (!invitation) {
-        return {
-          success: false,
-          reason: 'INVITATION_NOT_FOUND'
-        };
+        return { success: false, reason: 'INVITATION_NOT_FOUND' };
       }
 
       if (invitation.status !== 'PENDING') {
-        return {
-          success: false,
-          reason: 'INVITATION_NOT_PENDING'
-        };
+        return { success: false, reason: 'INVITATION_NOT_PENDING' };
       }
 
       if (invitation.expiresAt <= now) {
-        return {
-          success: false,
-          reason: 'INVITATION_EXPIRED'
-        };
+        return { success: false, reason: 'INVITATION_EXPIRED' };
       }
 
       const membership = await tx.communityMembership.findUnique({
@@ -296,10 +313,7 @@ export async function acceptCommunityInvitation(
       });
 
       if (membership?.status === 'ACTIVE') {
-        return {
-          success: false,
-          reason: 'ALREADY_MEMBER'
-        };
+        return { success: false, reason: 'ALREADY_MEMBER' };
       }
 
       const claimedInvitation = await tx.communityInvitation.updateMany({
@@ -309,16 +323,11 @@ export async function acceptCommunityInvitation(
           status: 'PENDING',
           expiresAt: { gt: now }
         },
-        data: {
-          status: 'ACCEPTED'
-        }
+        data: { status: 'ACCEPTED' }
       });
 
       if (claimedInvitation.count !== 1) {
-        return {
-          success: false,
-          reason: 'CONFLICT'
-        };
+        return { success: false, reason: 'CONFLICT' };
       }
 
       if (membership) {
@@ -349,6 +358,15 @@ export async function acceptCommunityInvitation(
         });
       }
 
+      await notifyInvitationEvent(tx, {
+        recipientId: invitation.invitedById,
+        actorId: userId,
+        invitationId,
+        type: 'COMMUNITY_INVITATION_ACCEPTED',
+        title: 'Convite aceito',
+        message: `Seu convite para participar da comunidade ${invitation.community.name} foi aceito.`
+      });
+
       return {
         success: true,
         membership: {
@@ -361,17 +379,11 @@ export async function acceptCommunityInvitation(
     });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-      return {
-        success: false,
-        reason: 'CONFLICT'
-      };
+      return { success: false, reason: 'CONFLICT' };
     }
 
     if (error instanceof Error && error.message === 'MEMBERSHIP_UPDATE_CONFLICT') {
-      return {
-        success: false,
-        reason: 'CONFLICT'
-      };
+      return { success: false, reason: 'CONFLICT' };
     }
 
     throw error;
@@ -384,50 +396,54 @@ export async function rejectCommunityInvitation(
 ): Promise<RejectCommunityInvitationResult> {
   const prisma = getPrisma();
 
-  const invitation = await prisma.communityInvitation.findFirst({
-    where: {
-      id: invitationId,
-      invitedUserId: userId
-    },
-    select: {
-      id: true,
-      status: true
+  return prisma.$transaction(async (tx) => {
+    const invitation = await tx.communityInvitation.findFirst({
+      where: {
+        id: invitationId,
+        invitedUserId: userId
+      },
+      select: {
+        id: true,
+        invitedById: true,
+        status: true,
+        community: {
+          select: { name: true }
+        }
+      }
+    });
+
+    if (!invitation) {
+      return { success: false, reason: 'INVITATION_NOT_FOUND' };
     }
-  });
 
-  if (!invitation) {
-    return {
-      success: false,
-      reason: 'INVITATION_NOT_FOUND'
-    };
-  }
-
-  if (invitation.status !== 'PENDING') {
-    return {
-      success: false,
-      reason: 'INVITATION_NOT_PENDING'
-    };
-  }
-
-  const result = await prisma.communityInvitation.updateMany({
-    where: {
-      id: invitationId,
-      invitedUserId: userId,
-      status: 'PENDING'
-    },
-    data: {
-      status: 'REJECTED'
+    if (invitation.status !== 'PENDING') {
+      return { success: false, reason: 'INVITATION_NOT_PENDING' };
     }
+
+    const result = await tx.communityInvitation.updateMany({
+      where: {
+        id: invitationId,
+        invitedUserId: userId,
+        status: 'PENDING'
+      },
+      data: { status: 'REJECTED' }
+    });
+
+    if (result.count !== 1) {
+      return { success: false, reason: 'CONFLICT' };
+    }
+
+    await notifyInvitationEvent(tx, {
+      recipientId: invitation.invitedById,
+      actorId: userId,
+      invitationId,
+      type: 'COMMUNITY_INVITATION_REJECTED',
+      title: 'Convite recusado',
+      message: `Seu convite para participar da comunidade ${invitation.community.name} foi recusado.`
+    });
+
+    return { success: true };
   });
-
-  if (result.count !== 1) {
-    return {
-      success: false,
-      reason: 'CONFLICT'
-    };
-  }
-
-  return { success: true };
 }
 
 export async function revokeCommunityInvitation(
@@ -436,69 +452,63 @@ export async function revokeCommunityInvitation(
 ): Promise<RevokeCommunityInvitationResult> {
   const prisma = getPrisma();
 
-  const invitation = await prisma.communityInvitation.findUnique({
-    where: { id: invitationId },
-    select: {
-      id: true,
-      communityId: true,
-      status: true
-    }
-  });
-
-  if (!invitation) {
-    return {
-      success: false,
-      reason: 'INVITATION_NOT_FOUND'
-    };
-  }
-
-  const actorMembership = await prisma.communityMembership.findUnique({
-    where: {
-      userId_communityId: {
-        userId: actorId,
-        communityId: invitation.communityId
+  return prisma.$transaction(async (tx) => {
+    const invitation = await tx.communityInvitation.findUnique({
+      where: { id: invitationId },
+      select: {
+        id: true,
+        communityId: true,
+        invitedUserId: true,
+        status: true,
+        community: {
+          select: { name: true }
+        }
       }
-    },
-    select: {
-      role: true,
-      status: true
+    });
+
+    if (!invitation) {
+      return { success: false, reason: 'INVITATION_NOT_FOUND' };
     }
-  });
 
-  if (
-    !actorMembership ||
-    actorMembership.status !== 'ACTIVE' ||
-    !['OWNER', 'ADMIN'].includes(actorMembership.role)
-  ) {
-    return {
-      success: false,
-      reason: 'FORBIDDEN'
-    };
-  }
+    const actorMembership = await tx.communityMembership.findUnique({
+      where: {
+        userId_communityId: {
+          userId: actorId,
+          communityId: invitation.communityId
+        }
+      },
+      select: { role: true, status: true }
+    });
 
-  if (invitation.status !== 'PENDING') {
-    return {
-      success: false,
-      reason: 'INVITATION_NOT_PENDING'
-    };
-  }
-
-  const result = await prisma.communityInvitation.updateMany({
-    where: {
-      id: invitationId,
-      status: 'PENDING'
-    },
-    data: {
-      status: 'REVOKED'
+    if (!isAuthorizedManager(actorMembership)) {
+      return { success: false, reason: 'FORBIDDEN' };
     }
+
+    if (invitation.status !== 'PENDING') {
+      return { success: false, reason: 'INVITATION_NOT_PENDING' };
+    }
+
+    const result = await tx.communityInvitation.updateMany({
+      where: {
+        id: invitationId,
+        status: 'PENDING'
+      },
+      data: { status: 'REVOKED' }
+    });
+
+    if (result.count !== 1) {
+      return { success: false, reason: 'CONFLICT' };
+    }
+
+    await notifyInvitationEvent(tx, {
+      recipientId: invitation.invitedUserId,
+      actorId,
+      invitationId,
+      type: 'COMMUNITY_INVITATION_REVOKED',
+      title: 'Convite revogado',
+      message: `Seu convite para participar da comunidade ${invitation.community.name} foi revogado.`
+    });
+
+    return { success: true };
   });
-
-  if (result.count !== 1) {
-    return {
-      success: false,
-      reason: 'CONFLICT'
-    };
-  }
-
-  return { success: true };
 }

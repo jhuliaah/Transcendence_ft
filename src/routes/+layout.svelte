@@ -5,6 +5,7 @@
   import '@fontsource-variable/nunito-sans';
   import '../app.css';
   import type { LayoutProps } from './$types';
+  import NotificationBell from '../lib/components/notifications/NotificationBell.svelte';
 
   let { children, data }: LayoutProps = $props();
 
@@ -31,6 +32,9 @@
         >
           Comunidades
         </a>
+
+        <NotificationBell unreadCount={data.unreadNotificationCount} />
+
         <a href={resolve('/perfil')} class="text-sm text-blue-200 transition hover:text-white">
           {data.user.name || data.user.email}
         </a>

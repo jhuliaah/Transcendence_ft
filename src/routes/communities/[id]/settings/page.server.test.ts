@@ -121,7 +121,7 @@ describe('settings action', () => {
 
     const result = await actions.default(actionEvent(validData));
 
-    expect(updateCommunitySettings).toHaveBeenCalledWith('c1', validData);
+    expect(updateCommunitySettings).toHaveBeenCalledWith('c1', 'user-1', validData);
     expect(result).toEqual({ success: true, values: community });
   });
 

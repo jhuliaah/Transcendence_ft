@@ -7,7 +7,12 @@ function renderList(communities: CommunityListItem[], isAuthenticated = true) {
   render(Page, {
     params: {},
     form: undefined,
-    data: { user: null, communities, isAuthenticated }
+    data: {
+      user: null,
+      communities,
+      unreadNotificationCount: 0,
+      isAuthenticated
+    }
   });
 }
 

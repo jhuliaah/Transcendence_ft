@@ -14,7 +14,8 @@ function renderPage(form: PageForm = null, suggestedName = '') {
     form,
     data: {
       user: { id: 'user-1', email: 'julia@example.com', name: null },
-      suggestedName
+      suggestedName,
+      unreadNotificationCount: 0
     }
   });
 }

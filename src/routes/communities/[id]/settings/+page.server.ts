@@ -67,7 +67,7 @@ export const actions: Actions = {
     let result;
 
     try {
-      result = await updateCommunitySettings(params.id, parsed.data);
+      result = await updateCommunitySettings(params.id, locals.user.id, parsed.data);
     } catch (err) {
       console.error('Community settings update failed:', err);
 

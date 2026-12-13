@@ -24,7 +24,8 @@ function renderDetails(participation: Participation, isAuthenticated = true) {
       community,
       isAuthenticated,
       canManageJoinRequests: false,
-      requests: []
+      requests: [],
+      unreadNotificationCount: 0
     }
   });
 }

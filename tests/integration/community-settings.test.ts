@@ -58,7 +58,7 @@ it('lets only the owner edit settings and persists the change', async () => {
     await authorizeCommunityAction({ userId: owner.id, communityId: community.id, action })
   ).toEqual({ allowed: true, role: 'OWNER' });
 
-  const result = await updateCommunitySettings(community.id, {
+  const result = await updateCommunitySettings(community.id, owner.id, {
     name: 'Settings Community Renamed',
     description: 'Now with a description',
     visibility: 'PRIVATE',
@@ -77,7 +77,7 @@ it('lets only the owner edit settings and persists the change', async () => {
 });
 
 it('does not change pending requests when the join policy changes', async () => {
-  const { community } = await seed();
+  const { owner, community } = await seed();
   const pending = await prisma.user.create({ data: { email: 'settings-pending@example.com' } });
 
   await prisma.communityMembership.create({
@@ -85,7 +85,7 @@ it('does not change pending requests when the join policy changes', async () => 
   });
 
   for (const joinPolicy of ['APPROVAL', 'OPEN'] as const) {
-    await updateCommunitySettings(community.id, {
+    await updateCommunitySettings(community.id, owner.id, {
       name: 'Settings Community',
       visibility: 'PUBLIC',
       joinPolicy
@@ -101,7 +101,7 @@ it('does not change pending requests when the join policy changes', async () => 
 
 it('reports a missing community', async () => {
   expect(
-    await updateCommunitySettings('does-not-exist', {
+    await updateCommunitySettings('does-not-exist', 'nonexistent-user', {
       name: 'X',
       visibility: 'PUBLIC',
       joinPolicy: 'OPEN'

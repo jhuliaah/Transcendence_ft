@@ -51,6 +51,7 @@ model User {
   communityMemberships CommunityMembership[]
   sentInvitations      CommunityInvitation[] @relation("InvitationSender")
   receivedInvitations  CommunityInvitation[] @relation("InvitationRecipient")
+  notifications        Notification[]
 }
 
 model Session {
@@ -120,4 +121,23 @@ model CommunityInvitation {
   @@index([communityId, status])
   @@index([invitedUserId, status])
   @@index([invitedById])
+}
+
+model Notification {
+  id           String    @id @default(cuid())
+  userId       String
+  type         String
+  title        String
+  message      String
+  resourceType String?
+  resourceId   String?
+  eventKey     String
+  createdAt    DateTime  @default(now())
+  readAt       DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, eventKey])
+  @@index([userId, createdAt])
+  @@index([userId, readAt, createdAt])
 }
