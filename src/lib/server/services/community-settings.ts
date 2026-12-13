@@ -1,6 +1,7 @@
 import { Prisma } from '../generated/prisma/client';
 import { getPrisma } from '../db';
 import { updateCommunitySettingsSchema } from '../../schemas/community';
+import { createNotifications } from './notification';
 
 export type CommunitySettings = {
   id: string;
@@ -29,10 +30,9 @@ export async function getCommunitySettings(communityId: string): Promise<Communi
   });
 }
 
-// Authorization is NOT done here: callers must check `community:edit_settings`
-// (see requireCommunityPermission) before calling this function.
 export async function updateCommunitySettings(
   communityId: string,
+  userId: string,
   input: unknown
 ): Promise<UpdateCommunitySettingsResult> {
   const parsed = updateCommunitySettingsSchema.safeParse(input);
@@ -41,19 +41,81 @@ export async function updateCommunitySettings(
     return { success: false, reason: 'INVALID_INPUT' };
   }
 
+  const prisma = getPrisma();
+
   try {
-    const community = await getPrisma().community.update({
-      where: { id: communityId },
-      data: {
+    return await prisma.$transaction(async (tx) => {
+      const communities = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT id
+        FROM "Community"
+        WHERE id = ${communityId}
+        FOR UPDATE
+      `;
+
+      if (communities.length === 0) {
+        return { success: false, reason: 'COMMUNITY_NOT_FOUND' };
+      }
+
+      const current = await tx.community.findUnique({
+        where: { id: communityId },
+        select: settingsSelect
+      });
+
+      if (!current) {
+        return { success: false, reason: 'COMMUNITY_NOT_FOUND' };
+      }
+
+      const data = {
         name: parsed.data.name,
         description: parsed.data.description || null,
         visibility: parsed.data.visibility,
         joinPolicy: parsed.data.joinPolicy
-      },
-      select: settingsSelect
-    });
+      };
 
-    return { success: true, community };
+      const hasChanges =
+        current.name !== data.name ||
+        current.description !== data.description ||
+        current.visibility !== data.visibility ||
+        current.joinPolicy !== data.joinPolicy;
+
+      if (!hasChanges) {
+        return { success: true, community: current };
+      }
+
+      const updatedCommunity = await tx.community.update({
+        where: { id: communityId },
+        data,
+        select: {
+          ...settingsSelect,
+          updatedAt: true
+        }
+      });
+
+      const { updatedAt, ...community } = updatedCommunity;
+
+      const activeMembers = await tx.communityMembership.findMany({
+        where: {
+          communityId,
+          status: 'ACTIVE',
+          userId: { not: userId }
+        },
+        select: {
+          userId: true
+        }
+      });
+
+      await createNotifications(tx, {
+        userIds: activeMembers.map((membership) => membership.userId),
+        type: 'COMMUNITY_SETTINGS_UPDATED',
+        title: 'Configurações da comunidade alteradas',
+        message: `As configurações da comunidade "${community.name}" foram atualizadas.`,
+        eventKey: `community-settings-updated:${communityId}:${updatedAt.getTime()}`,
+        resourceType: 'COMMUNITY',
+        resourceId: communityId
+      });
+
+      return { success: true, community };
+    });
   } catch (error) {
     // P2025: the community was deleted between the permission check and the update.
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
