@@ -1,5 +1,7 @@
 import { getPrisma } from '../db';
+import type { Prisma } from '../generated/prisma/client';
 import { authorizeCommunityAction, type AuthorizationResult } from './community-access';
+import { createNotifications } from './notification';
 
 export type RemoveCommunityMemberResult =
   | { success: true }
@@ -32,23 +34,80 @@ export async function removeCommunityMember({
     return { success: false, reason: authorization.reason };
   }
 
-  // The membership row is kept with status REMOVED instead of being deleted, so there is a
-  // record of the removal. The join date is cleared, as when a member leaves.
-  // Only an ACTIVE, non-owner membership can be updated, which also guards against the
-  // target changing between the permission check and this update.
-  const updated = await getPrisma().communityMembership.updateMany({
-    where: {
-      userId: targetUserId,
-      communityId,
-      status: 'ACTIVE',
-      role: { not: 'OWNER' }
-    },
-    data: { status: 'REMOVED', joinedAt: null }
+  // The removal and its notifications are written in one transaction: either both are
+  // saved or neither is, so nobody is notified about a removal that did not happen.
+  return getPrisma().$transaction(async (tx) => {
+    // The membership row is kept with status REMOVED instead of being deleted, so there is a
+    // record of the removal. The join date is cleared, as when a member leaves.
+    // Only an ACTIVE, non-owner membership can be updated, which also guards against the
+    // target changing between the permission check and this update.
+    const updated = await tx.communityMembership.updateMany({
+      where: {
+        userId: targetUserId,
+        communityId,
+        status: 'ACTIVE',
+        role: { not: 'OWNER' }
+      },
+      data: { status: 'REMOVED', joinedAt: null }
+    });
+
+    if (updated.count === 0) {
+      return { success: false, reason: 'TARGET_NOT_FOUND' } as const;
+    }
+
+    await notifyMemberRemoved(tx, { communityId, actorId, targetUserId });
+
+    return { success: true } as const;
+  });
+}
+
+async function notifyMemberRemoved(
+  tx: Prisma.TransactionClient,
+  { communityId, actorId, targetUserId }: RemoveCommunityMemberParams
+): Promise<void> {
+  const [membership, community, managers] = await Promise.all([
+    tx.communityMembership.findUniqueOrThrow({
+      where: { userId_communityId: { userId: targetUserId, communityId } },
+      select: { id: true, updatedAt: true }
+    }),
+    tx.community.findUniqueOrThrow({
+      where: { id: communityId },
+      select: { name: true }
+    }),
+    // The other owners and admins, so the team knows a member was removed.
+    // The actor is left out: they already know.
+    tx.communityMembership.findMany({
+      where: {
+        communityId,
+        status: 'ACTIVE',
+        role: { in: ['OWNER', 'ADMIN'] },
+        userId: { not: actorId }
+      },
+      select: { userId: true }
+    })
+  ]);
+
+  // updatedAt changes on every removal, so a member who rejoins and is removed again
+  // gets a new notification instead of being deduplicated against the old one.
+  const eventKey = `community-member-removed:${membership.id}:${membership.updatedAt.getTime()}`;
+
+  await createNotifications(tx, {
+    userIds: [targetUserId],
+    type: 'COMMUNITY_MEMBER_REMOVED_SELF',
+    title: 'Você foi removido de uma comunidade',
+    message: `Você foi removido da comunidade "${community.name}".`,
+    eventKey,
+    resourceType: 'COMMUNITY',
+    resourceId: communityId
   });
 
-  if (updated.count === 0) {
-    return { success: false, reason: 'TARGET_NOT_FOUND' };
-  }
-
-  return { success: true };
+  await createNotifications(tx, {
+    userIds: managers.map((manager) => manager.userId),
+    type: 'COMMUNITY_MEMBER_REMOVED',
+    title: 'Membro removido da comunidade',
+    message: `Um membro foi removido da comunidade "${community.name}".`,
+    eventKey,
+    resourceType: 'COMMUNITY',
+    resourceId: communityId
+  });
 }

@@ -1,21 +1,49 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { authorizeCommunityAction, updateMany } = vi.hoisted(() => ({
+const {
+  authorizeCommunityAction,
+  createNotifications,
+  updateMany,
+  findUniqueOrThrowMembership,
+  findManyMemberships,
+  findUniqueOrThrowCommunity
+} = vi.hoisted(() => ({
   authorizeCommunityAction: vi.fn(),
-  updateMany: vi.fn()
+  createNotifications: vi.fn(),
+  updateMany: vi.fn(),
+  findUniqueOrThrowMembership: vi.fn(),
+  findManyMemberships: vi.fn(),
+  findUniqueOrThrowCommunity: vi.fn()
 }));
 
+const tx = {
+  communityMembership: {
+    updateMany,
+    findUniqueOrThrow: findUniqueOrThrowMembership,
+    findMany: findManyMemberships
+  },
+  community: { findUniqueOrThrow: findUniqueOrThrowCommunity }
+};
+
 vi.mock('./community-access', () => ({ authorizeCommunityAction }));
+vi.mock('./notification', () => ({ createNotifications }));
 vi.mock('../db', () => ({
-  getPrisma: () => ({ communityMembership: { updateMany } })
+  getPrisma: () => ({
+    $transaction: (callback: (client: typeof tx) => unknown) => callback(tx)
+  })
 }));
 
 import { removeCommunityMember } from './community-member-removal';
 
 const params = { communityId: 'c1', actorId: 'actor', targetUserId: 'target' };
+const removedAt = new Date('2026-12-13T12:00:00Z');
 
 beforeEach(() => {
   vi.clearAllMocks();
+
+  findUniqueOrThrowMembership.mockResolvedValue({ id: 'm1', updatedAt: removedAt });
+  findUniqueOrThrowCommunity.mockResolvedValue({ name: 'Arena' });
+  findManyMemberships.mockResolvedValue([{ userId: 'owner' }, { userId: 'other-admin' }]);
 });
 
 describe('removeCommunityMember', () => {
@@ -40,6 +68,7 @@ describe('removeCommunityMember', () => {
 
       expect(await removeCommunityMember(params)).toEqual({ success: false, reason });
       expect(updateMany).not.toHaveBeenCalled();
+      expect(createNotifications).not.toHaveBeenCalled();
     }
   );
 
@@ -59,13 +88,57 @@ describe('removeCommunityMember', () => {
     });
   });
 
-  it('returns TARGET_NOT_FOUND when the membership changed after the permission check', async () => {
+  it('returns TARGET_NOT_FOUND and notifies nobody when the membership changed after the permission check', async () => {
     authorizeCommunityAction.mockResolvedValueOnce({ allowed: true, role: 'ADMIN' });
     updateMany.mockResolvedValueOnce({ count: 0 });
 
     expect(await removeCommunityMember(params)).toEqual({
       success: false,
       reason: 'TARGET_NOT_FOUND'
+    });
+    expect(createNotifications).not.toHaveBeenCalled();
+  });
+
+  it('notifies the removed member in the same transaction', async () => {
+    authorizeCommunityAction.mockResolvedValueOnce({ allowed: true, role: 'ADMIN' });
+    updateMany.mockResolvedValueOnce({ count: 1 });
+
+    await removeCommunityMember(params);
+
+    expect(createNotifications).toHaveBeenCalledWith(tx, {
+      userIds: ['target'],
+      type: 'COMMUNITY_MEMBER_REMOVED_SELF',
+      title: 'Você foi removido de uma comunidade',
+      message: 'Você foi removido da comunidade "Arena".',
+      eventKey: `community-member-removed:m1:${removedAt.getTime()}`,
+      resourceType: 'COMMUNITY',
+      resourceId: 'c1'
+    });
+  });
+
+  it('notifies the other owners and admins, leaving out the actor', async () => {
+    authorizeCommunityAction.mockResolvedValueOnce({ allowed: true, role: 'ADMIN' });
+    updateMany.mockResolvedValueOnce({ count: 1 });
+
+    await removeCommunityMember(params);
+
+    expect(findManyMemberships).toHaveBeenCalledWith({
+      where: {
+        communityId: 'c1',
+        status: 'ACTIVE',
+        role: { in: ['OWNER', 'ADMIN'] },
+        userId: { not: 'actor' }
+      },
+      select: { userId: true }
+    });
+    expect(createNotifications).toHaveBeenCalledWith(tx, {
+      userIds: ['owner', 'other-admin'],
+      type: 'COMMUNITY_MEMBER_REMOVED',
+      title: 'Membro removido da comunidade',
+      message: 'Um membro foi removido da comunidade "Arena".',
+      eventKey: `community-member-removed:m1:${removedAt.getTime()}`,
+      resourceType: 'COMMUNITY',
+      resourceId: 'c1'
     });
   });
 });
