@@ -144,6 +144,55 @@ it('does not reveal anything to people outside the community', async () => {
   });
 });
 
+async function notificationsOf(userId: string) {
+  return prisma.notification.findMany({
+    where: { userId, type: { startsWith: 'COMMUNITY_MEMBER_REMOVED' } }
+  });
+}
+
+it('notifies the removed member and the other managers, but not the actor or regular members', async () => {
+  const { owner, admin, member, other, communityId } = await seed();
+
+  await removeCommunityMember({ communityId, actorId: admin.id, targetUserId: member.id });
+
+  const [removed] = await notificationsOf(member.id);
+  expect(removed).toMatchObject({
+    type: 'COMMUNITY_MEMBER_REMOVED_SELF',
+    message: `Você foi removido da comunidade "${communityName}".`,
+    resourceType: 'COMMUNITY',
+    resourceId: communityId,
+    readAt: null
+  });
+
+  expect(await notificationsOf(owner.id)).toEqual([
+    expect.objectContaining({ type: 'COMMUNITY_MEMBER_REMOVED', resourceId: communityId })
+  ]);
+  expect(await notificationsOf(admin.id)).toEqual([]);
+  expect(await notificationsOf(other.id)).toEqual([]);
+});
+
+it('creates no notification when the removal is refused', async () => {
+  const { owner, admin, communityId } = await seed();
+
+  await removeCommunityMember({ communityId, actorId: admin.id, targetUserId: owner.id });
+
+  expect(await notificationsOf(owner.id)).toEqual([]);
+  expect(await notificationsOf(admin.id)).toEqual([]);
+});
+
+it('notifies again when a member who came back is removed a second time', async () => {
+  const { owner, member, communityId } = await seed();
+
+  await removeCommunityMember({ communityId, actorId: owner.id, targetUserId: member.id });
+  await prisma.communityMembership.update({
+    where: { userId_communityId: { userId: member.id, communityId } },
+    data: { status: 'ACTIVE', joinedAt: new Date() }
+  });
+  await removeCommunityMember({ communityId, actorId: owner.id, targetUserId: member.id });
+
+  expect(await notificationsOf(member.id)).toHaveLength(2);
+});
+
 it('reports a target that is not an active member', async () => {
   const { owner, outsider, communityId } = await seed();
 
