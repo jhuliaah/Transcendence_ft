@@ -36,17 +36,20 @@
     da sua foto de perfil.
   </li>
   <li>
-    <strong>Senha:</strong> nunca guardamos a sua senha. Guardamos apenas um hash gerado com o algoritmo
-    Argon2, que não permite recuperar a senha original.
+    <strong>Login com e-mail e senha:</strong> você pode criar uma conta e entrar usando seu e-mail e
+    uma senha. Nunca guardamos a senha original; armazenamos apenas o hash gerado com Argon2id, que não
+    permite recuperar essa senha.
   </li>
   <li>
     <strong>Sessão:</strong> quando você entra, criamos uma sessão válida por 7 dias. No banco fica apenas
     um hash do token da sessão, a data de expiração e a qual conta ela pertence.
   </li>
   <li>
-    <strong>Login por serviço externo:</strong> hoje o acesso é feito com e-mail e senha. Quando for possível
-    entrar usando outra conta (como Google), guardaremos apenas o nome do serviço e o identificador que
-    ele atribui a você. Não receberemos a sua senha desse serviço.
+    <strong>Login com Google (opcional, quando configurado):</strong> se você escolher esse método, recebemos
+    do Google o seu e-mail verificado, um identificador único e, quando disponível, o seu nome. Guardamos
+    o e-mail e a identificação do provedor para associar a conta. Se o seu perfil ainda não tiver nome,
+    o nome recebido pode ser sugerido quando você completar o perfil. Não recebemos nem guardamos a senha
+    da sua conta Google.
   </li>
   <li>
     <strong>Atividade em comunidades:</strong> comunidades que você cria, das quais participa ou pede
@@ -75,18 +78,24 @@
 
 <h2>4. Cookies</h2>
 <p>
-  Usamos um único cookie, chamado <code>session</code>, que é essencial para manter você conectado.
-  Ele não pode ser lido por scripts da página, expira em até 7 dias e é apagado quando você clica em
-  “Sair”. Não usamos cookies de terceiros, de análise ou de publicidade.
+  Usamos cookies essenciais. O cookie <code>session</code> mantém você conectado, não pode ser lido
+  por scripts da página, expira em até 7 dias e é apagado quando você clica em “Sair”. Durante o
+  login com Google, os cookies temporários <code>google_oauth_state</code> e
+  <code>google_code_verifier</code> protegem a autenticação e são apagados ao retornar do Google; se
+  necessário, <code>profile_name_hint</code> mantém por até 10 minutos uma sugestão de nome para completar
+  o perfil e é apagado após o envio do formulário. Esses cookies não são usados para análise ou publicidade.
+  Ao optar pelo Google, o serviço pode aplicar as próprias tecnologias de acordo com as configurações
+  e políticas dele.
 </p>
 
 <h2>5. Com quem compartilhamos</h2>
 <p>
   Não vendemos nem alugamos dados pessoais. Dentro da plataforma, o seu nome e o seu papel ficam
   visíveis para os outros membros das comunidades em que você participa. Os dados ficam no banco
-  PostgreSQL do próprio servidor onde o Arenium é executado. As fontes e demais arquivos do site são
-  servidos por nós, sem chamar serviços de terceiros. Só compartilharemos dados se uma lei ou uma
-  ordem judicial exigir.
+  PostgreSQL do próprio servidor onde o Arenium é executado. Se você escolher entrar com Google, o
+  navegador acessa esse serviço para autenticar você, e o Google trata os dados conforme as próprias
+  políticas; a aplicação não recebe a sua senha do Google. Fora esse fluxo, só compartilharemos
+  dados se uma lei ou uma ordem judicial exigir.
 </p>
 
 <h2>6. Por quanto tempo guardamos</h2>
