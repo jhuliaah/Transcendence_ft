@@ -1,5 +1,6 @@
 import type { Prisma } from '../generated/prisma/client';
 import { getPrisma } from '../db';
+import { lockCommunity } from './community-lifecycle';
 import { createNotifications } from './notification';
 
 export type LeaveCommunityResult =
@@ -23,14 +24,10 @@ export async function leaveCommunity(
   const prisma = getPrisma();
 
   return prisma.$transaction(async (tx) => {
-    const communities = await tx.$queryRaw<Array<{ id: string }>>`
-      SELECT id
-      FROM "Community"
-      WHERE id = ${communityId}
-      FOR UPDATE
-    `;
+    // A removed community cannot be left: its memberships are history only.
+    const community = await lockCommunity(tx, communityId, 'UPDATE');
 
-    if (communities.length === 0) {
+    if (community.state !== 'ACTIVE') {
       return {
         success: false,
         reason: 'COMMUNITY_NOT_FOUND'

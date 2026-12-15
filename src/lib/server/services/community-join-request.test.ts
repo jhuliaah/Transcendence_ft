@@ -27,7 +27,9 @@ const {
 vi.mock('../db', () => ({
   getPrisma: () => ({
     community: {
-      findUnique: communityFindUnique
+      findUnique: communityFindUnique,
+      findFirst: communityFindUnique,
+      findUniqueOrThrow: communityFindUnique
     },
     communityMembership: {
       findUnique: membershipFindUnique,
@@ -51,9 +53,23 @@ import {
   rejectCommunityJoinRequest
 } from './community-join-request';
 
+// lockCommunity() runs a raw `SELECT ... FOR SHARE`. The fake answers it from the same
+// `communityFindUnique` mock the tests already use, so "community does not exist" is still
+// expressed as `communityFindUnique.mockResolvedValue(null)`.
+const queryRaw = vi.fn(
+  async (): Promise<Array<{ id: string; name: string; deletedAt: Date | null }>> => {
+    const community = await communityFindUnique();
+
+    return community ? [{ id: community.id, name: community.name, deletedAt: null }] : [];
+  }
+);
+
 const transactionClient = {
+  $queryRaw: queryRaw,
   community: {
-    findUnique: communityFindUnique
+    findUnique: communityFindUnique,
+    findFirst: communityFindUnique,
+    findUniqueOrThrow: communityFindUnique
   },
   communityMembership: {
     findUnique: membershipFindUnique,
@@ -878,5 +894,45 @@ describe('administrative community join requests', () => {
 
       expect(membershipUpdateMany).toHaveBeenCalledOnce();
     });
+  });
+});
+
+describe('a removed community', () => {
+  const removed = [{ id: 'community-1', name: 'Test Community', deletedAt: new Date() }];
+
+  it('rejects join requests and creates nothing', async () => {
+    queryRaw.mockResolvedValueOnce(removed);
+
+    expect(await requestCommunityJoin('community-1', 'user-2')).toEqual({
+      success: false,
+      reason: 'COMMUNITY_NOT_FOUND'
+    });
+    expect(membershipCreate).not.toHaveBeenCalled();
+    expect(membershipUpdateMany).not.toHaveBeenCalled();
+    expect(notificationCreateMany).not.toHaveBeenCalled();
+  });
+
+  it('does not cancel a pending request', async () => {
+    queryRaw.mockResolvedValueOnce(removed);
+
+    expect(await cancelCommunityJoinRequest('community-1', 'user-2')).toEqual({
+      success: false,
+      reason: 'COMMUNITY_NOT_FOUND'
+    });
+    expect(membershipDeleteMany).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['approve', approveCommunityJoinRequest],
+    ['reject', rejectCommunityJoinRequest]
+  ] as const)('does not %s a pending request', async (_name, action) => {
+    queryRaw.mockResolvedValueOnce(removed);
+
+    expect(await action('community-1', 'membership-1', 'owner-1')).toEqual({
+      success: false,
+      reason: 'COMMUNITY_NOT_FOUND'
+    });
+    expect(membershipUpdateMany).not.toHaveBeenCalled();
+    expect(notificationCreateMany).not.toHaveBeenCalled();
   });
 });

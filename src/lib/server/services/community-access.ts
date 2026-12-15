@@ -22,8 +22,9 @@ export type AuthorizeParams = {
 };
 
 async function findActiveRole(userId: string, communityId: string): Promise<CommunityRole | null> {
+  // A removed community has no active members: its memberships are kept as history only.
   const membership = await getPrisma().communityMembership.findUnique({
-    where: { userId_communityId: { userId, communityId } },
+    where: { userId_communityId: { userId, communityId }, community: { deletedAt: null } },
     select: { role: true, status: true }
   });
 

@@ -3,6 +3,7 @@ export type CommunityRole = 'OWNER' | 'ADMIN' | 'MEMBER';
 
 export type CommunityAction =
   | 'community:edit_settings'
+  | 'community:delete'
   | 'community:leave'
   | 'join_request:review'
   | 'invitation:send'
@@ -13,6 +14,7 @@ export type CommunityAction =
 
 export const COMMUNITY_PERMISSIONS: Record<CommunityAction, readonly CommunityRole[]> = {
   'community:edit_settings': ['OWNER'],
+  'community:delete': ['OWNER'],
   'community:leave': ['ADMIN', 'MEMBER'],
   'join_request:review': ['OWNER', 'ADMIN'],
   'invitation:send': ['OWNER', 'ADMIN'],

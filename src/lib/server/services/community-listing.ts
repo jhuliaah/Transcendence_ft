@@ -56,7 +56,7 @@ export async function listPublicCommunities(viewerId: string | null): Promise<Co
   const now = new Date();
 
   const communities = await getPrisma().community.findMany({
-    where: { visibility: 'PUBLIC' },
+    where: { visibility: 'PUBLIC', deletedAt: null },
     orderBy: { createdAt: 'desc' },
     select: {
       id: true,
@@ -90,8 +90,9 @@ export async function getCommunityDetails(
 ): Promise<GetCommunityDetailsResult> {
   const now = new Date();
 
-  const community = await getPrisma().community.findUnique({
-    where: { id: communityId },
+  // A removed community is reported exactly like one that never existed.
+  const community = await getPrisma().community.findFirst({
+    where: { id: communityId, deletedAt: null },
     select: {
       id: true,
       name: true,

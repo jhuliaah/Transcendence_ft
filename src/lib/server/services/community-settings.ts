@@ -1,6 +1,7 @@
 import { Prisma } from '../generated/prisma/client';
 import { getPrisma } from '../db';
 import { updateCommunitySettingsSchema } from '../../schemas/community';
+import { lockCommunity } from './community-lifecycle';
 import { createNotifications } from './notification';
 
 export type CommunitySettings = {
@@ -24,8 +25,8 @@ export type UpdateCommunitySettingsResult =
   | { success: false; reason: 'INVALID_INPUT' | 'COMMUNITY_NOT_FOUND' };
 
 export async function getCommunitySettings(communityId: string): Promise<CommunitySettings | null> {
-  return getPrisma().community.findUnique({
-    where: { id: communityId },
+  return getPrisma().community.findFirst({
+    where: { id: communityId, deletedAt: null },
     select: settingsSelect
   });
 }
@@ -45,14 +46,10 @@ export async function updateCommunitySettings(
 
   try {
     return await prisma.$transaction(async (tx) => {
-      const communities = await tx.$queryRaw<Array<{ id: string }>>`
-        SELECT id
-        FROM "Community"
-        WHERE id = ${communityId}
-        FOR UPDATE
-      `;
+      // A removed community cannot be edited.
+      const locked = await lockCommunity(tx, communityId, 'UPDATE');
 
-      if (communities.length === 0) {
+      if (locked.state !== 'ACTIVE') {
         return { success: false, reason: 'COMMUNITY_NOT_FOUND' };
       }
 

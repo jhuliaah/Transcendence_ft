@@ -9,7 +9,8 @@ vi.mock('../db', () => ({
   getPrisma: () => ({
     community: {
       findMany: communityFindMany,
-      findUnique: communityFindUnique
+      findUnique: communityFindUnique,
+      findFirst: communityFindUnique
     }
   })
 }));
@@ -56,7 +57,7 @@ describe('listPublicCommunities', () => {
     await listPublicCommunities(null);
 
     expect(communityFindMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { visibility: 'PUBLIC' } })
+      expect.objectContaining({ where: { visibility: 'PUBLIC', deletedAt: null } })
     );
   });
 

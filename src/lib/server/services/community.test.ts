@@ -9,7 +9,8 @@ vi.mock('../db', () => ({
   getPrisma: () => ({
     community: {
       create: communityCreate,
-      findUnique: communityFindUnique
+      findUnique: communityFindUnique,
+      findFirst: communityFindUnique
     }
   })
 }));
@@ -215,7 +216,8 @@ describe('getCommunityMembers', () => {
 
     expect(communityFindUnique).toHaveBeenCalledWith({
       where: {
-        id: 'community-1'
+        id: 'community-1',
+        deletedAt: null
       },
       select: {
         visibility: true,
