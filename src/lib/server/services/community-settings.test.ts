@@ -44,7 +44,8 @@ vi.mock('../db', () => ({
   getPrisma: () => ({
     $transaction: transaction,
     community: {
-      findUnique: rootFindUnique
+      findUnique: rootFindUnique,
+      findFirst: rootFindUnique
     }
   })
 }));
@@ -108,7 +109,7 @@ describe('getCommunitySettings', () => {
     expect(await getCommunitySettings('c1')).toEqual(settings);
 
     expect(rootFindUnique).toHaveBeenCalledWith({
-      where: { id: 'c1' },
+      where: { id: 'c1', deletedAt: null },
       select: {
         id: true,
         name: true,
@@ -221,6 +222,16 @@ describe('updateCommunitySettings', () => {
 
     expect(communityUpdate).not.toHaveBeenCalled();
     expect(membershipFindMany).not.toHaveBeenCalled();
+    expect(createNotifications).not.toHaveBeenCalled();
+  });
+
+  it('returns COMMUNITY_NOT_FOUND when the community was removed', async () => {
+    queryRaw.mockResolvedValue([{ id: 'c1', name: 'Arena', deletedAt: new Date() }]);
+
+    const result = await updateCommunitySettings('c1', 'user-1', valid);
+
+    expect(result).toEqual({ success: false, reason: 'COMMUNITY_NOT_FOUND' });
+    expect(communityUpdate).not.toHaveBeenCalled();
     expect(createNotifications).not.toHaveBeenCalled();
   });
 

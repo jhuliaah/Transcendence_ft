@@ -71,8 +71,8 @@ export async function getCommunityMembers(
   communityId: string,
   userId: string
 ): Promise<GetCommunityMembersResult> {
-  const community = await getPrisma().community.findUnique({
-    where: { id: communityId },
+  const community = await getPrisma().community.findFirst({
+    where: { id: communityId, deletedAt: null },
     select: {
       visibility: true,
       memberships: {

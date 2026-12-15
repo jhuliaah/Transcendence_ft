@@ -6,7 +6,7 @@ _This project has been created as part of the 42 curriculum by ailbezer, jhualve
 
 This project is a SvelteKit application with PostgreSQL persistence, user registration and login, server-side sessions, and community membership workflows. The broader product scope and future features are still to be defined by the team.
 
-**Implemented features:** Account registration, email/password and Google sign-in, and logout; protected dashboard and profile; persistent sessions; database health endpoint; community creation with visibility and membership policies; public community discovery and detail pages; join requests for approval-based communities, including owner/admin review and decisions; owner/admin community invitations with acceptance, rejection, and revocation; community leave with owner protection; active-member listing and profile pages for participants; and a persistent notification system with an inbox, unread counts, and read/unread actions for community invitations, join requests, member departures, and community settings changes.
+**Implemented features:** Account registration, email/password and Google sign-in, and logout; protected dashboard and profile; persistent sessions; database health endpoint; community creation with visibility and membership policies; public community discovery and detail pages; join requests for approval-based communities, including owner/admin review and decisions; owner/admin community invitations with acceptance, rejection, and revocation; community leave with owner protection; owner-only community removal (soft delete that keeps the history); active-member listing and profile pages for participants; and a persistent notification system with an inbox, unread counts, and read/unread actions for community invitations, join requests, member departures, and community settings changes.
 
 ## Subject Requirements Checklist
 
@@ -89,6 +89,8 @@ Status reflects the current repository and documentation. “Not verified” mea
 `make dev` requires Docker and uses the PostgreSQL test database on `localhost:5434`. The database remains running after stopping the development server. The app reads and writes user and session data in this database.
 
 Available pages are `/cadastro` (registration), `/login`, `/dashboard`, `/perfil`, `/communities` (public community discovery), `/communities/<id>` (community details), `/communities/new` (authenticated community creation), and `/notificacoes` (the signed-in user's notification inbox). The dashboard, profile, community creation, and notifications pages require authentication. Community details are available for public communities and for private communities to active members or users with a valid invitation. Active owners and admins can review pending join requests from the community details page. `POST /logout` revokes the current session, `/health` checks the database connection, and community join-request, invitation, leave, and settings workflows generate relevant notifications. Users can mark an individual notification or all notifications as read from the inbox.
+
+**Community removal.** The active owner of a community can remove it from the community settings page (`/communities/<id>/settings`, reached from the “Configurações” button on the community details page, which only the owner sees), after confirming in a dialog. The same operation is available as `DELETE /communities/<id>`, which answers `204` on success, `401` without a session, `403` to an active admin or member, `404` when the community does not exist or the caller is not an active member, `410` when the owner repeats the request for a community that is already removed, and `409` on a conflict. Removal is a **soft delete**: `Community.deletedAt` is set and nothing is deleted, so memberships, invitations, join requests and notifications stay as history. A removed community disappears from listings and from every page and API (it answers like one that never existed), and no invitation, join request, membership or settings change can be created, accepted, approved or processed for it; pending invitations and join requests are left untouched but can no longer be used. Every service that writes on behalf of a community takes a row lock on it and checks `deletedAt` (`lockCommunity` in `community-lifecycle.ts`), so a removal and a dependent operation running at the same time can never both succeed. The removal and its `COMMUNITY_DELETED` notification (sent once to each other active member) are saved in one transaction. Restoring a community, deleting data physically and transferring ownership are not part of this feature.
 
 ### Run with Docker Compose
 
@@ -198,6 +200,7 @@ flowchart LR
             invitation[Community invitation service]
             leave[Community leave service]
             communitySettings[Community settings service]
+            communityDeletion[Community removal and lock service]
             notification[Notification service and inbox]
             argon[Argon2id password hashing]
             prisma[Prisma client and PostgreSQL adapter]
@@ -217,6 +220,7 @@ flowchart LR
     routes --> invitation
     routes --> leave
     routes --> communitySettings
+    routes --> communityDeletion
     routes --> notification
     community --> schemas
     community --> prisma
@@ -225,6 +229,8 @@ flowchart LR
     invitation --> prisma
     leave --> prisma
     communitySettings --> prisma
+    communityDeletion --> prisma
+    communityDeletion --> notification
     joinRequest --> notification
     invitation --> notification
     leave --> notification
@@ -280,6 +286,8 @@ flowchart LR
 │   │   │   └── migration.sql                # Adds LEFT to the membership status enum.
 │   │   ├── 20261212162741_add_notifications/
 │   │   │   └── migration.sql                # Adds persistent per-user notifications and indexes.
+│   │   ├── 20261214124101_add_community_deleted_at/
+│   │   │   └── migration.sql                # Adds the nullable Community.deletedAt soft-delete column.
 │   │   └── migration_lock.toml              # Prisma migration provider metadata.
 │   ├── schema.prisma                        # Database models, enums, relations, and constraints.
 │   └── seed.ts                              # Database seed entry point.
@@ -333,6 +341,10 @@ flowchart LR
 │   │           ├── community-join-request.test.ts # Join-request service tests.
 │   │           ├── community-listing.ts        # List public communities and load accessible details.
 │   │           ├── community-listing.test.ts   # Community listing and detail service tests.
+│   │           ├── community-deletion.ts       # Owner-only soft delete of a community, with notifications.
+│   │           ├── community-deletion.test.ts  # Community removal service tests.
+│   │           ├── community-lifecycle.ts      # Locks a community row and reports whether it is still active.
+│   │           ├── community-lifecycle.test.ts # Community lock helper tests.
 │   │           ├── community-leave.ts          # Leave a community while protecting the last owner.
 │   │           └── community-leave.test.ts     # Community leave service tests.
 │   └── routes/
@@ -354,6 +366,8 @@ flowchart LR
 │       │   │   ├── +page.svelte             # Community details and join-request management UI.
 │       │   │   ├── page.server.test.ts      # Community detail load and access tests.
 │       │   │   ├── page.test.ts             # Community detail page tests.
+│       │   │   ├── +server.ts              # Community removal API: DELETE (owner only, soft delete).
+│       │   │   ├── server.test.ts           # Community removal endpoint tests.
 │       │   │   ├── invitations/
 │       │   │   │   └── +server.ts          # Invitation creation API for owners and admins.
 │       │   │   ├── join-requests/
@@ -413,6 +427,7 @@ flowchart LR
 │   │   ├── community-join-request.spec.ts   # Browser end-to-end join-request tests.
 │   │   ├── community-join-requests-admin.spec.ts # Browser tests for owner/admin request decisions.
 │   │   ├── community-leave.spec.ts          # Browser end-to-end leave-community tests.
+│   │   ├── community-deletion.spec.ts       # Browser end-to-end community removal tests.
 │   │   └── helpers/                         # Shared Playwright test helpers.
 │   └── integration/
 │       ├── auth.test.ts                     # Registration and login integration tests.
@@ -422,6 +437,8 @@ flowchart LR
 │       ├── community-join-request.test.ts   # Join-request database integration tests.
 │       ├── community-join-requests-admin.test.ts # Admin request decision integration tests.
 │       ├── community-leave.test.ts          # Community leave database integration tests.
+│       ├── community-deletion.test.ts       # Community removal authorization, history, and blocking tests.
+│       ├── community-deletion-concurrency.test.ts # Removal versus concurrent operations tests.
 │       ├── health.test.ts                   # Health endpoint integration tests.
 │       ├── session.test.ts                  # Persistent session integration tests.
 │       └── user.test.ts                     # User data integration tests.

@@ -16,6 +16,8 @@ const {
   findUniqueOrThrowCommunity: vi.fn()
 }));
 
+const lockCommunity = vi.fn();
+
 const tx = {
   communityMembership: {
     updateMany,
@@ -27,6 +29,9 @@ const tx = {
 
 vi.mock('./community-access', () => ({ authorizeCommunityAction }));
 vi.mock('./notification', () => ({ createNotifications }));
+vi.mock('./community-lifecycle', () => ({
+  lockCommunity: (...args: unknown[]) => lockCommunity(...args)
+}));
 vi.mock('../db', () => ({
   getPrisma: () => ({
     $transaction: (callback: (client: typeof tx) => unknown) => callback(tx)
@@ -41,6 +46,7 @@ const removedAt = new Date('2026-12-13T12:00:00Z');
 beforeEach(() => {
   vi.clearAllMocks();
 
+  lockCommunity.mockResolvedValue({ state: 'ACTIVE', id: 'c1', name: 'Arena' });
   findUniqueOrThrowMembership.mockResolvedValue({ id: 'm1', updatedAt: removedAt });
   findUniqueOrThrowCommunity.mockResolvedValue({ name: 'Arena' });
   findManyMemberships.mockResolvedValue([{ userId: 'owner' }, { userId: 'other-admin' }]);
@@ -67,6 +73,21 @@ describe('removeCommunityMember', () => {
       authorizeCommunityAction.mockResolvedValueOnce({ allowed: false, reason });
 
       expect(await removeCommunityMember(params)).toEqual({ success: false, reason });
+      expect(updateMany).not.toHaveBeenCalled();
+      expect(createNotifications).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each(['DELETED', 'NOT_FOUND'] as const)(
+    'returns NOT_MEMBER and changes nothing when the community is %s',
+    async (state) => {
+      authorizeCommunityAction.mockResolvedValueOnce({ allowed: true, role: 'OWNER' });
+      lockCommunity.mockResolvedValueOnce({ state });
+
+      expect(await removeCommunityMember(params)).toEqual({
+        success: false,
+        reason: 'NOT_MEMBER'
+      });
       expect(updateMany).not.toHaveBeenCalled();
       expect(createNotifications).not.toHaveBeenCalled();
     }

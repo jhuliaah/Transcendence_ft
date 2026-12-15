@@ -1,11 +1,54 @@
 <script lang="ts">
+  import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
+  import Alert from '#lib/components/ui/Alert.svelte';
+  import Button from '#lib/components/ui/Button.svelte';
+  import Modal from '#lib/components/ui/Modal.svelte';
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
 
   // After a failed submit keep what the user typed; otherwise show the saved values.
   const current = $derived(form?.values ?? data.community);
+
+  let confirmOpen = $state(false);
+  let removing = $state(false);
+  let removeError = $state<string | null>(null);
+
+  const removeErrors: Record<number, string> = {
+    401: 'Sua sessão expirou. Entre novamente para continuar.',
+    403: 'Somente o proprietário pode remover a comunidade.',
+    404: 'Esta comunidade não está mais disponível.',
+    409: 'A comunidade foi alterada ao mesmo tempo. Tente novamente.',
+    410: 'Esta comunidade já foi removida.'
+  };
+
+  // The server decides who may remove the community; this page only asks and reports.
+  async function removeCommunity() {
+    removing = true;
+    removeError = null;
+
+    try {
+      const response = await fetch(resolve('/communities/[id]', { id: data.community.id }), {
+        method: 'DELETE'
+      });
+
+      if (response.status === 204) {
+        // resolve() cannot carry a query string; the path itself is resolved above.
+        // eslint-disable-next-line svelte/no-navigation-without-resolve
+        await goto(`${resolve('/communities')}?removida=1`);
+        return;
+      }
+
+      removeError = removeErrors[response.status] ?? 'Não foi possível remover a comunidade.';
+    } catch {
+      removeError =
+        'Não foi possível remover a comunidade. Verifique sua conexão e tente novamente.';
+    } finally {
+      removing = false;
+      confirmOpen = false;
+    }
+  }
 </script>
 
 <svelte:head>
@@ -126,4 +169,37 @@
       </button>
     </div>
   </form>
+
+  <section class="mt-10 border-t border-line pt-8" aria-labelledby="remove-community-title">
+    <h2 id="remove-community-title" class="mb-2 text-xl font-extrabold text-navy-900">
+      Remover comunidade
+    </h2>
+
+    <p class="mb-4 text-gray-600">
+      A comunidade deixa de aparecer para todos e ninguém mais consegue usá-la. Os dados históricos,
+      como membros e convites, são preservados. Esta ação não pode ser desfeita.
+    </p>
+
+    {#if removeError}
+      <Alert tone="danger" class="mb-4">{removeError}</Alert>
+    {/if}
+
+    <Button variant="danger" onclick={() => (confirmOpen = true)}>Remover comunidade</Button>
+  </section>
+
+  <Modal title="Remover esta comunidade?" bind:open={confirmOpen}>
+    <p class="text-ink">
+      A comunidade <strong>{current.name}</strong> deixará de estar disponível. Os membros serão avisados
+      e os convites e pedidos de entrada pendentes não poderão mais ser usados.
+    </p>
+
+    {#snippet footer()}
+      <Button variant="secondary" onclick={() => (confirmOpen = false)} disabled={removing}>
+        Cancelar
+      </Button>
+      <Button variant="danger" loading={removing} onclick={removeCommunity}>
+        Sim, remover comunidade
+      </Button>
+    {/snippet}
+  </Modal>
 </main>

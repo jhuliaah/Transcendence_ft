@@ -1,5 +1,6 @@
 import { Prisma } from '../generated/prisma/client';
 import { getPrisma } from '../db';
+import { lockCommunity } from './community-lifecycle';
 import { createNotifications } from './notification';
 
 const INVITATION_VALIDITY_DAYS = 7;
@@ -119,12 +120,10 @@ export async function createCommunityInvitation(
 
   try {
     return await prisma.$transaction(async (tx) => {
-      const community = await tx.community.findUnique({
-        where: { id: communityId },
-        select: { id: true, name: true }
-      });
+      // Shared lock: no invitation can be created once the community has been removed.
+      const community = await lockCommunity(tx, communityId);
 
-      if (!community) {
+      if (community.state !== 'ACTIVE') {
         return { success: false, reason: 'COMMUNITY_NOT_FOUND' };
       }
 
@@ -238,7 +237,9 @@ export async function getCommunityInvitation(
   const invitation = await prisma.communityInvitation.findFirst({
     where: {
       id: invitationId,
-      invitedUserId: userId
+      invitedUserId: userId,
+      // An invitation to a removed community is not usable, so it is not shown either.
+      community: { deletedAt: null }
     },
     select: {
       id: true,
@@ -288,6 +289,14 @@ export async function acceptCommunityInvitation(
       });
 
       if (!invitation) {
+        return { success: false, reason: 'INVITATION_NOT_FOUND' };
+      }
+
+      // Shared lock: accepting cannot complete after the community was removed, and the
+      // invitation of a removed community behaves as if it did not exist.
+      const community = await lockCommunity(tx, invitation.communityId);
+
+      if (community.state !== 'ACTIVE') {
         return { success: false, reason: 'INVITATION_NOT_FOUND' };
       }
 
@@ -404,6 +413,7 @@ export async function rejectCommunityInvitation(
       },
       select: {
         id: true,
+        communityId: true,
         invitedById: true,
         status: true,
         community: {
@@ -413,6 +423,12 @@ export async function rejectCommunityInvitation(
     });
 
     if (!invitation) {
+      return { success: false, reason: 'INVITATION_NOT_FOUND' };
+    }
+
+    const community = await lockCommunity(tx, invitation.communityId);
+
+    if (community.state !== 'ACTIVE') {
       return { success: false, reason: 'INVITATION_NOT_FOUND' };
     }
 
@@ -467,6 +483,12 @@ export async function revokeCommunityInvitation(
     });
 
     if (!invitation) {
+      return { success: false, reason: 'INVITATION_NOT_FOUND' };
+    }
+
+    const community = await lockCommunity(tx, invitation.communityId);
+
+    if (community.state !== 'ACTIVE') {
       return { success: false, reason: 'INVITATION_NOT_FOUND' };
     }
 

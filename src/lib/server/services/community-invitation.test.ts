@@ -49,7 +49,19 @@ vi.mock('../db', () => ({
   })
 }));
 
+// lockCommunity() runs a raw `SELECT ... FOR SHARE`. The fake answers it from the same
+// `communityFindUnique` mock the tests already use, so "community does not exist" is still
+// expressed as `communityFindUnique.mockResolvedValue(null)`.
+const queryRaw = vi.fn(
+  async (): Promise<Array<{ id: string; name: string; deletedAt: Date | null }>> => {
+    const community = await communityFindUnique();
+
+    return community ? [{ id: community.id, name: community.name, deletedAt: null }] : [];
+  }
+);
+
 const transactionClient = {
+  $queryRaw: queryRaw,
   community: { findUnique: communityFindUnique },
   communityMembership: {
     findUnique: membershipFindUnique,
@@ -327,7 +339,8 @@ describe('getCommunityInvitation', () => {
     expect(invitationFindFirst).toHaveBeenCalledWith({
       where: {
         id: 'invitation-1',
-        invitedUserId: 'user-2'
+        invitedUserId: 'user-2',
+        community: { deletedAt: null }
       },
       select: {
         id: true,
@@ -349,7 +362,7 @@ describe('getCommunityInvitation', () => {
     expect(result).toEqual({ success: false, reason: 'INVITATION_NOT_FOUND' });
     expect(invitationFindFirst).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 'invitation-1', invitedUserId: 'user-3' }
+        where: { id: 'invitation-1', invitedUserId: 'user-3', community: { deletedAt: null } }
       })
     );
   });
@@ -552,6 +565,7 @@ describe('rejectCommunityInvitation', () => {
       where: { id: 'invitation-1', invitedUserId: 'user-2' },
       select: {
         id: true,
+        communityId: true,
         invitedById: true,
         status: true,
         community: { select: { name: true } }
@@ -769,5 +783,45 @@ describe('revokeCommunityInvitation', () => {
     );
 
     expect(invitationUpdateMany).toHaveBeenCalledOnce();
+  });
+});
+
+describe('invitations of a removed community', () => {
+  const pendingInvitation = {
+    id: 'invitation-1',
+    communityId: 'community-1',
+    invitedById: 'owner-1',
+    invitedUserId: 'user-2',
+    status: 'PENDING',
+    expiresAt: new Date(Date.now() + 60_000),
+    community: { name: 'Community' }
+  };
+
+  beforeEach(() => {
+    // Overrides the "community exists" answer given by the top-level beforeEach.
+    queryRaw.mockResolvedValue([{ id: 'community-1', name: 'Community', deletedAt: new Date() }]);
+    invitationFindFirst.mockResolvedValue(pendingInvitation);
+    invitationFindUnique.mockResolvedValue(pendingInvitation);
+  });
+
+  it('are not created', async () => {
+    expect(await createCommunityInvitation('community-1', 'user-2', 'owner-1')).toEqual({
+      success: false,
+      reason: 'COMMUNITY_NOT_FOUND'
+    });
+    expect(invitationCreate).not.toHaveBeenCalled();
+    expect(notificationCreateMany).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['accepted', () => acceptCommunityInvitation('invitation-1', 'user-2')],
+    ['rejected', () => rejectCommunityInvitation('invitation-1', 'user-2')],
+    ['revoked', () => revokeCommunityInvitation('invitation-1', 'owner-1')]
+  ] as const)('are not %s', async (_name, run) => {
+    expect(await run()).toEqual({ success: false, reason: 'INVITATION_NOT_FOUND' });
+    expect(invitationUpdateMany).not.toHaveBeenCalled();
+    expect(membershipCreate).not.toHaveBeenCalled();
+    expect(membershipUpdateMany).not.toHaveBeenCalled();
+    expect(notificationCreateMany).not.toHaveBeenCalled();
   });
 });

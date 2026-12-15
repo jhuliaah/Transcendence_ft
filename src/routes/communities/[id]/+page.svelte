@@ -3,10 +3,16 @@
   import ParticipationBadge from '#lib/components/ParticipationBadge.svelte';
   import type { PageProps } from './$types';
   import CommunityJoinRequests from '#lib/components/community/CommunityJoinRequests.svelte';
+  import Button from '#lib/components/ui/Button.svelte';
 
   let { data }: PageProps = $props();
 
   const community = $derived(data.community);
+
+  // Only the active owner manages the community (settings, removal); the server enforces it too.
+  const isOwner = $derived(
+    community.participation.status === 'MEMBER' && community.participation.role === 'OWNER'
+  );
 
   const createdAt = $derived(
     new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long' }).format(community.createdAt)
@@ -62,6 +68,18 @@
           <dd class="font-bold text-ink">{createdAt}</dd>
         </div>
       </dl>
+
+      {#if isOwner}
+        <div class="mt-6">
+          <Button
+            variant="secondary"
+            size="sm"
+            href={resolve('/communities/[id]/settings', { id: community.id })}
+          >
+            Configurações
+          </Button>
+        </div>
+      {/if}
 
       {#if data.isAuthenticated && community.participation.status === 'NONE'}
         <p class="mt-6 rounded-xl bg-surface-1 p-4 text-sm text-gray-600">

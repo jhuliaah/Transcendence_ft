@@ -1,6 +1,7 @@
 import { getPrisma } from '../db';
 import type { Prisma } from '../generated/prisma/client';
 import { authorizeCommunityAction, type AuthorizationResult } from './community-access';
+import { lockCommunity } from './community-lifecycle';
 import { createNotifications } from './notification';
 
 export type RemoveCommunityMemberResult =
@@ -37,6 +38,15 @@ export async function removeCommunityMember({
   // The removal and its notifications are written in one transaction: either both are
   // saved or neither is, so nobody is notified about a removal that did not happen.
   return getPrisma().$transaction(async (tx) => {
+    // Shared lock: members cannot be removed once the community itself has been removed.
+    // The authorization above ran before this lock, so a removal that won the race shows up
+    // here as a community that is no longer active.
+    const community = await lockCommunity(tx, communityId);
+
+    if (community.state !== 'ACTIVE') {
+      return { success: false, reason: 'NOT_MEMBER' } as const;
+    }
+
     // The membership row is kept with status REMOVED instead of being deleted, so there is a
     // record of the removal. The join date is cleared, as when a member leaves.
     // Only an ACTIVE, non-owner membership can be updated, which also guards against the

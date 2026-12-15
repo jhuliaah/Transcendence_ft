@@ -1,5 +1,6 @@
 import { Prisma } from '../generated/prisma/client';
 import { getPrisma } from '../db';
+import { lockCommunity } from './community-lifecycle';
 import { createNotifications } from './notification';
 
 type MembershipStatus = 'PENDING' | 'ACTIVE' | 'REJECTED' | 'REMOVED' | 'LEFT';
@@ -91,8 +92,8 @@ async function canManageCommunityJoinRequests(
 ): Promise<'COMMUNITY_NOT_FOUND' | 'FORBIDDEN' | null> {
   const prisma = getPrisma();
 
-  const community = await prisma.community.findUnique({
-    where: { id: communityId },
+  const community = await prisma.community.findFirst({
+    where: { id: communityId, deletedAt: null },
     select: { id: true }
   });
 
@@ -157,7 +158,14 @@ export async function requestCommunityJoin(
 
   try {
     return await prisma.$transaction(async (tx) => {
-      const community = await tx.community.findUnique({
+      // Shared lock: a removal in progress finishes first, and a removed community is rejected.
+      const locked = await lockCommunity(tx, communityId);
+
+      if (locked.state !== 'ACTIVE') {
+        return { success: false, reason: 'COMMUNITY_NOT_FOUND' };
+      }
+
+      const community = await tx.community.findUniqueOrThrow({
         where: { id: communityId },
         select: {
           id: true,
@@ -165,10 +173,6 @@ export async function requestCommunityJoin(
           joinPolicy: true
         }
       });
-
-      if (!community) {
-        return { success: false, reason: 'COMMUNITY_NOT_FOUND' };
-      }
 
       const targetStatus = community.joinPolicy === 'OPEN' ? 'ACTIVE' : 'PENDING';
 
@@ -284,8 +288,8 @@ export async function getCommunityJoinRequest(
 ): Promise<GetCommunityJoinRequestResult> {
   const prisma = getPrisma();
 
-  const community = await prisma.community.findUnique({
-    where: { id: communityId },
+  const community = await prisma.community.findFirst({
+    where: { id: communityId, deletedAt: null },
     select: { id: true }
   });
 
@@ -318,42 +322,41 @@ export async function cancelCommunityJoinRequest(
 ): Promise<CancelCommunityJoinRequestResult> {
   const prisma = getPrisma();
 
-  const community = await prisma.community.findUnique({
-    where: { id: communityId },
-    select: { id: true }
-  });
+  return prisma.$transaction(async (tx) => {
+    const locked = await lockCommunity(tx, communityId);
 
-  if (!community) {
-    return { success: false, reason: 'COMMUNITY_NOT_FOUND' };
-  }
-
-  const deleted = await prisma.communityMembership.deleteMany({
-    where: {
-      userId,
-      communityId,
-      status: 'PENDING'
+    if (locked.state !== 'ACTIVE') {
+      return { success: false, reason: 'COMMUNITY_NOT_FOUND' } as const;
     }
+
+    const deleted = await tx.communityMembership.deleteMany({
+      where: {
+        userId,
+        communityId,
+        status: 'PENDING'
+      }
+    });
+
+    if (deleted.count === 1) {
+      return { success: true } as const;
+    }
+
+    const existing = await tx.communityMembership.findUnique({
+      where: {
+        userId_communityId: { userId, communityId }
+      },
+      select: { status: true }
+    });
+
+    if (!existing) {
+      return { success: false, reason: 'REQUEST_NOT_FOUND' } as const;
+    }
+
+    return {
+      success: false,
+      reason: 'REQUEST_NOT_PENDING'
+    } as const;
   });
-
-  if (deleted.count === 1) {
-    return { success: true };
-  }
-
-  const existing = await prisma.communityMembership.findUnique({
-    where: {
-      userId_communityId: { userId, communityId }
-    },
-    select: { status: true }
-  });
-
-  if (!existing) {
-    return { success: false, reason: 'REQUEST_NOT_FOUND' };
-  }
-
-  return {
-    success: false,
-    reason: 'REQUEST_NOT_PENDING'
-  };
 }
 
 export async function getPendingCommunityJoinRequests(
@@ -407,15 +410,10 @@ async function manageCommunityJoinRequest(
   const prisma = getPrisma();
 
   return prisma.$transaction(async (tx) => {
-    const community = await tx.community.findUnique({
-      where: { id: communityId },
-      select: {
-        id: true,
-        name: true
-      }
-    });
+    // Shared lock: approving or rejecting cannot complete after the community was removed.
+    const community = await lockCommunity(tx, communityId);
 
-    if (!community) {
+    if (community.state !== 'ACTIVE') {
       return { success: false, reason: 'COMMUNITY_NOT_FOUND' };
     }
 

@@ -1,9 +1,14 @@
 <script lang="ts">
+  import { page } from '$app/state';
   import { resolve } from '$app/paths';
   import ParticipationBadge from '#lib/components/ParticipationBadge.svelte';
+  import Alert from '#lib/components/ui/Alert.svelte';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
+
+  // Set by the settings page after the owner removes a community.
+  const communityRemoved = $derived(page.url.searchParams.get('removida') === '1');
 
   function memberLabel(count: number) {
     return count === 1 ? '1 membro' : `${count} membros`;
@@ -29,6 +34,10 @@
         </a>
       {/if}
     </div>
+
+    {#if communityRemoved}
+      <Alert tone="success" class="mt-6">A comunidade foi removida.</Alert>
+    {/if}
 
     {#if data.communities.length === 0}
       <p class="mt-8 rounded-2xl border border-line bg-white p-6 text-gray-600">
