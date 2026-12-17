@@ -143,3 +143,20 @@ model Notification {
   @@index([userId, createdAt])
   @@index([userId, readAt, createdAt])
 }
+
+// Append-only history of what happened in a community. Rows are written in the same
+// transaction as the domain change and are never updated or deleted (a database trigger
+// enforces it). There are no foreign keys on purpose: the history must outlive the rows it
+// describes, and a cascade would be a delete.
+model CommunityEvent {
+  id          String   @id @default(cuid())
+  communityId String
+  actorId     String?
+  type        String
+  entityType  String
+  entityId    String
+  payload     Json     @default("{}")
+  createdAt   DateTime @default(now())
+
+  @@index([communityId, createdAt, id])
+}
