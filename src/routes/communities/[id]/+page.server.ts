@@ -2,6 +2,7 @@ import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 import { getCommunityDetails } from '../../../lib/server/services/community-listing';
 import { getPendingCommunityJoinRequests } from '../../../lib/server/services/community-join-request';
+import { getCommunityMembers } from '../../../lib/server/services/community';
 
 type PendingJoinRequests = Extract<
   Awaited<ReturnType<typeof getPendingCommunityJoinRequests>>,
@@ -42,8 +43,25 @@ export const load: PageServerLoad = async ({ params, locals }) => {
     requests = pendingRequests.requests;
   }
 
+  // The chat is for active members only; the server checks it again on every message.
+  let chat: { userId: string; memberNames: Record<string, string> } | null = null;
+
+  if (participation.status === 'MEMBER' && locals.user) {
+    const members = await getCommunityMembers(params.id, locals.user.id);
+
+    if (members.success) {
+      chat = {
+        userId: locals.user.id,
+        memberNames: Object.fromEntries(
+          members.members.map((member) => [member.id, member.name ?? 'Membro'])
+        )
+      };
+    }
+  }
+
   return {
     community: result.community,
+    chat,
     isAuthenticated: locals.user !== null,
     canManageJoinRequests,
     requests

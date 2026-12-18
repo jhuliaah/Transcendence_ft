@@ -1,8 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { getCommunityDetails, getPendingCommunityJoinRequests } = vi.hoisted(() => ({
-  getCommunityDetails: vi.fn(),
-  getPendingCommunityJoinRequests: vi.fn()
+const { getCommunityDetails, getPendingCommunityJoinRequests, getCommunityMembers } = vi.hoisted(
+  () => ({
+    getCommunityDetails: vi.fn(),
+    getPendingCommunityJoinRequests: vi.fn(),
+    getCommunityMembers: vi.fn()
+  })
+);
+
+vi.mock('../../../lib/server/services/community', () => ({
+  getCommunityMembers
 }));
 
 vi.mock('../../../lib/server/services/community-listing', () => ({
@@ -53,7 +60,19 @@ beforeEach(() => {
     success: true,
     requests
   });
+
+  getCommunityMembers.mockResolvedValue({
+    success: true,
+    members: [
+      { id: 'owner-1', name: 'Owner' },
+      { id: 'member-1', name: null }
+    ]
+  });
 });
+
+function chatFor(userId: string) {
+  return { userId, memberNames: { 'owner-1': 'Owner', 'member-1': 'Membro' } };
+}
 
 describe('community details load', () => {
   it.each([
@@ -70,6 +89,7 @@ describe('community details load', () => {
 
     expect(result).toEqual({
       community,
+      chat: chatFor(currentUser.id),
       isAuthenticated: true,
       canManageJoinRequests: true,
       requests
@@ -87,6 +107,7 @@ describe('community details load', () => {
 
     expect(result).toEqual({
       community,
+      chat: chatFor(member.id),
       isAuthenticated: true,
       canManageJoinRequests: false,
       requests: []
@@ -109,10 +130,26 @@ describe('community details load', () => {
 
     expect(result).toEqual({
       community,
+      chat: null,
       isAuthenticated: false,
       canManageJoinRequests: false,
       requests: []
     });
+  });
+
+  it('opens the chat to active members only', async () => {
+    const community = {
+      id: 'community-1',
+      name: 'Community',
+      participation: { status: 'PENDING' }
+    };
+
+    getCommunityDetails.mockResolvedValue({ success: true, community });
+
+    const result = await load(createEvent(member));
+
+    expect(getCommunityMembers).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ chat: null });
   });
 
   it('throws a 404 when the community is not found or not visible', async () => {
