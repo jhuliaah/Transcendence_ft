@@ -74,6 +74,12 @@ test.describe('Community chat E2E', () => {
     // Confirmed by the server: no longer pending.
     await expect(alice.page.getByTestId('chat-pending')).toHaveCount(0);
 
+    // The author's name leads to their profile, where Bob can add Alice as a friend.
+    const authorLink = bob.page
+      .locator('[data-testid="chat-message"][data-mine="false"]')
+      .getByRole('link');
+    await expect(authorLink).toHaveAttribute('href', `/perfil/${alice.id}`);
+
     // The history comes back from the database.
     await bob.page.reload();
     await expect(bob.page.getByTestId('chat-status')).toHaveAttribute('data-status', 'live');
