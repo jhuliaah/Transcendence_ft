@@ -161,6 +161,17 @@
                 </a>
               {/if}
 
+              {#if notification.profileId}
+                <a
+                  href={resolve('/perfil/[id]', { id: notification.profileId })}
+                  aria-label={`Ver perfil: ${notification.title}`}
+                  class="mt-2 inline-flex items-center gap-1 text-sm font-bold text-blue-800 hover:underline"
+                >
+                  Ver perfil
+                  <span aria-hidden="true">→</span>
+                </a>
+              {/if}
+
               <p class="mt-2 text-xs text-gray-500">
                 {formatDate(notification.createdAt)}
               </p>

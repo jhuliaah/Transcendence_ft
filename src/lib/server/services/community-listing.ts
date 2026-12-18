@@ -157,3 +157,17 @@ export async function getCommunityDetails(
     }
   };
 }
+
+export type MyCommunity = { id: string; name: string; role: CommunityRole };
+
+// The communities the user takes part in now: active membership, community not removed.
+// Public or private, since the user is a member of all of them.
+export async function listMyCommunities(userId: string): Promise<MyCommunity[]> {
+  const memberships = await getPrisma().communityMembership.findMany({
+    where: { userId, status: 'ACTIVE', community: { deletedAt: null } },
+    orderBy: { community: { name: 'asc' } },
+    select: { role: true, community: { select: { id: true, name: true } } }
+  });
+
+  return memberships.map(({ role, community }) => ({ ...community, role }));
+}
