@@ -3,10 +3,15 @@ import { describe, expect, it } from 'vitest';
 import Page from './+page.svelte';
 
 type Person = { id: string; name: string | null; avatarUrl: string | null; since: Date };
+type Community = { id: string; initial: string; name: string; role: string };
 
 function renderProfile(
   name: string | null = 'Test User',
-  { friends = [], friendRequests = [] }: { friends?: Person[]; friendRequests?: Person[] } = {}
+  {
+    friends = [],
+    friendRequests = [],
+    communities = []
+  }: { friends?: Person[]; friendRequests?: Person[]; communities?: Community[] } = {}
 ) {
   render(Page, {
     params: {},
@@ -17,7 +22,7 @@ function renderProfile(
         email: 'test@example.com',
         name
       },
-      communities: [],
+      communities,
       friends,
       friendRequests,
       unreadNotificationCount: 0
@@ -76,5 +81,16 @@ describe('profile page', () => {
         .closest('form')
         ?.getAttribute('action')
     ).toBe('?/rejectFriend');
+  });
+
+  it('lists the communities with the role and a link to each one', () => {
+    renderProfile('Test User', {
+      communities: [{ id: 'community-1', initial: 'H', name: 'Horta', role: 'Proprietário' }]
+    });
+
+    const link = screen.getByRole('link', { name: /Horta/ });
+    expect(link.getAttribute('href')).toBe('/communities/community-1');
+    expect(link.textContent).toContain('Proprietário');
+    expect(screen.queryByText('Você ainda não participa de nenhuma comunidade.')).toBeNull();
   });
 });

@@ -8,6 +8,13 @@ const { acceptFriendRequest, rejectFriendRequest } = vi.hoisted(() => ({
   rejectFriendRequest: vi.fn()
 }));
 
+vi.mock('../../lib/server/services/community-listing', () => ({
+  listMyCommunities: vi.fn(async () => [
+    { id: 'community-1', name: 'horta comunitária', role: 'OWNER' },
+    { id: 'community-2', name: 'Biblioteca', role: 'MEMBER' }
+  ])
+}));
+
 vi.mock('../../lib/server/services/friendship', () => ({
   listFriends: vi.fn(async () => friends),
   listReceivedRequests: vi.fn(async () => friendRequests),
@@ -30,7 +37,7 @@ it('redirects unauthenticated users to login', async () => {
   });
 });
 
-it('returns the user, an empty community list, friends and friend requests', async () => {
+it('returns the user, their communities, friends and friend requests', async () => {
   const user = {
     id: 'user-1',
     email: 'test@example.com',
@@ -39,7 +46,10 @@ it('returns the user, an empty community list, friends and friend requests', asy
 
   await expect(load(createEvent(user))).resolves.toEqual({
     user,
-    communities: [],
+    communities: [
+      { id: 'community-1', initial: 'H', name: 'horta comunitária', role: 'Proprietário' },
+      { id: 'community-2', initial: 'B', name: 'Biblioteca', role: 'Membro' }
+    ],
     friends,
     friendRequests
   });

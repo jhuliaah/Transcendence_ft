@@ -131,15 +131,20 @@
       <h3 id="communities-title" class="section-title">Suas comunidades</h3>
       <div class="card">
         {#if data.communities.length > 0}
-          {#each data.communities as community (community.name)}
-            <button class="list-item community-item" type="button">
-              <span class="comm-avatar" aria-hidden="true">{community.initial}</span>
-              <span class="comm-name">{community.name}</span>
-              {#if community.role}
-                <span class="badge">{community.role}</span>
-              {/if}
-            </button>
-          {/each}
+          <ul>
+            {#each data.communities as community (community.id)}
+              <li>
+                <a
+                  href={resolve('/communities/[id]', { id: community.id })}
+                  class="list-item community-item person-link"
+                >
+                  <span class="comm-avatar" aria-hidden="true">{community.initial}</span>
+                  <span class="comm-name">{community.name}</span>
+                  <span class="badge">{community.role}</span>
+                </a>
+              </li>
+            {/each}
+          </ul>
         {:else}
           <p class="empty-state">Você ainda não participa de nenhuma comunidade.</p>
         {/if}
