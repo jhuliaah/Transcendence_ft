@@ -64,7 +64,13 @@ test.describe('Community chat E2E', () => {
     await send(alice.page, 'Olá, comunidade!');
 
     await expect(bob.page.getByTestId('chat-message')).toContainText(['Olá, comunidade!']);
-    await expect(alice.page.getByTestId('chat-message')).toContainText(['Você']);
+    // Alice sees it as her own bubble; Bob sees it from Alice.
+    await expect(
+      alice.page.locator('[data-testid="chat-message"][data-mine="true"]')
+    ).toContainText(['Olá, comunidade!']);
+    await expect(bob.page.locator('[data-testid="chat-message"][data-mine="false"]')).toContainText(
+      ['Olá, comunidade!']
+    );
     // Confirmed by the server: no longer pending.
     await expect(alice.page.getByTestId('chat-pending')).toHaveCount(0);
 
@@ -96,6 +102,6 @@ test.describe('Community chat E2E', () => {
     await outsider.page.goto(`/communities/${community.id}`);
 
     await expect(outsider.page.getByRole('heading', { level: 1 })).toBeVisible();
-    await expect(outsider.page.getByRole('heading', { name: 'Chat', exact: true })).toHaveCount(0);
+    await expect(outsider.page.getByLabel('Mensagem')).toHaveCount(0);
   });
 });

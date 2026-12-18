@@ -53,3 +53,15 @@ export const CLOSE_CODES = {
   SESSION_ENDED: 4001,
   REMOVED: 4003
 } as const;
+
+// One line of the conversation list: a community and its latest message.
+export type ChatConversation = {
+  id: string;
+  name: string;
+  lastMessage: {
+    content: string;
+    createdAt: Date;
+    authorId: string;
+    authorName: string | null;
+  } | null;
+};
