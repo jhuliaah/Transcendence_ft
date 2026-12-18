@@ -52,6 +52,7 @@ model User {
   sentInvitations      CommunityInvitation[] @relation("InvitationSender")
   receivedInvitations  CommunityInvitation[] @relation("InvitationRecipient")
   notifications        Notification[]
+  events               Event[]
 }
 
 model Session {
@@ -87,6 +88,7 @@ model Community {
 
   memberships CommunityMembership[]
   invitations CommunityInvitation[]
+  events      Event[]
 }
 
 model CommunityMembership {
@@ -159,4 +161,23 @@ model CommunityEvent {
   createdAt   DateTime @default(now())
 
   @@index([communityId, createdAt, id])
+}
+
+// Chat event (Nostr-like): kind 1 is a text message. Rows are never changed or deleted by the
+// app; a removed community or user keeps its history, hence Restrict.
+model Event {
+  id          String   @id @default(cuid())
+  // Arrival order: cuid is not sortable, seq is.
+  seq         Int      @unique @default(autoincrement())
+  communityId String
+  authorId    String
+  kind        Int
+  tags        Json
+  content     String
+  createdAt   DateTime @default(now())
+
+  community Community @relation(fields: [communityId], references: [id], onDelete: Restrict)
+  author    User      @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([communityId, seq])
 }
