@@ -12,6 +12,12 @@ vi.mock('../../../lib/server/services/community', () => ({
   getCommunityMembers
 }));
 
+const conversations = [{ id: 'community-1', name: 'Community', lastMessage: null }];
+
+vi.mock('../../../lib/server/services/chat-overview', () => ({
+  listChatConversations: vi.fn(async () => conversations)
+}));
+
 vi.mock('../../../lib/server/services/community-listing', () => ({
   getCommunityDetails
 }));
@@ -71,7 +77,11 @@ beforeEach(() => {
 });
 
 function chatFor(userId: string) {
-  return { userId, memberNames: { 'owner-1': 'Owner', 'member-1': 'Membro' } };
+  return {
+    userId,
+    memberNames: { 'owner-1': 'Owner', 'member-1': 'Membro' },
+    conversations
+  };
 }
 
 describe('community details load', () => {
