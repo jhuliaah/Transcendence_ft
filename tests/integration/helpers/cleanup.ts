@@ -11,6 +11,18 @@ export async function cleanupTestData({
   userEmails = [],
   communityNames = []
 }: CleanupTestDataInput) {
+  // Chat events restrict deleting their community and author, so they go first.
+  if (communityNames.length > 0 || userEmails.length > 0) {
+    await prisma.event.deleteMany({
+      where: {
+        OR: [
+          { community: { name: { in: communityNames } } },
+          { author: { email: { in: userEmails } } }
+        ]
+      }
+    });
+  }
+
   if (communityNames.length > 0) {
     await prisma.community.deleteMany({
       where: {

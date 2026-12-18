@@ -1,11 +1,17 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
-const { revokeSession } = vi.hoisted(() => ({
-  revokeSession: vi.fn()
+const { revokeSession, disconnectSession } = vi.hoisted(() => ({
+  revokeSession: vi.fn(),
+  disconnectSession: vi.fn()
 }));
 
 vi.mock('../../lib/server/services/auth', () => ({
-  revokeSession
+  revokeSession,
+  hashSessionToken: (token: string) => `hash:${token}`
+}));
+
+vi.mock('../../lib/server/chat/disconnect', () => ({
+  disconnectSession
 }));
 
 import { POST } from './+server';
@@ -29,6 +35,8 @@ describe('logout endpoint', () => {
     });
 
     expect(revokeSession).toHaveBeenCalledWith('session-token');
+    // The chat connections opened with this session are closed too.
+    expect(disconnectSession).toHaveBeenCalledWith('hash:session-token');
 
     expect(cookies.delete).toHaveBeenCalledWith('session', {
       path: '/'
@@ -44,6 +52,7 @@ describe('logout endpoint', () => {
     });
 
     expect(revokeSession).not.toHaveBeenCalled();
+    expect(disconnectSession).not.toHaveBeenCalled();
 
     expect(cookies.delete).toHaveBeenCalledWith('session', {
       path: '/'

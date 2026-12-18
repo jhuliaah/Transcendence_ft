@@ -4,6 +4,7 @@
   import type { PageProps } from './$types';
   import CommunityJoinRequests from '#lib/components/community/CommunityJoinRequests.svelte';
   import Button from '#lib/components/ui/Button.svelte';
+  import CommunityChat from '#lib/components/chat/CommunityChat.svelte';
 
   let { data }: PageProps = $props();
 
@@ -94,6 +95,17 @@
         </p>
       {/if}
     </article>
+    {#if data.chat}
+      {#key community.id}
+        <div class="mt-6">
+          <CommunityChat
+            communityId={community.id}
+            userId={data.chat.userId}
+            memberNames={data.chat.memberNames}
+          />
+        </div>
+      {/key}
+    {/if}
     {#if data.canManageJoinRequests}
       <section class="mt-6">
         <CommunityJoinRequests communityId={community.id} initialRequests={data.requests} />

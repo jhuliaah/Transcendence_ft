@@ -24,6 +24,7 @@ function renderDetails(participation: Participation, isAuthenticated = true) {
       community,
       isAuthenticated,
       canManageJoinRequests: false,
+      chat: null,
       requests: [],
       unreadNotificationCount: 0
     }

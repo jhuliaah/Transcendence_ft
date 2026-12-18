@@ -294,6 +294,7 @@ flowchart LR
 │   ├── schema.prisma                        # Database models, enums, relations, and constraints.
 │   └── seed.ts                              # Database seed entry point.
 ├── prisma.config.ts                         # Prisma CLI configuration.
+├── server.js                                # Production entry: SvelteKit server plus the chat WebSocket on /ws.
 ├── scripts/
 │   ├── test-e2e.sh                          # Starts and cleans up the end-to-end test environment.
 │   └── test-integration.sh                  # Starts and cleans up the integration test database.

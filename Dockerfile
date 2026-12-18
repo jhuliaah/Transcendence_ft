@@ -32,7 +32,8 @@ COPY --from=production-deps /app/node_modules ./node_modules
 COPY --from=build /app/build ./build
 COPY --from=build /app/src/lib/server/generated/prisma ./src/lib/server/generated/prisma
 COPY --from=build /app/package.json ./package.json
+COPY --from=build /app/server.js ./server.js
 
 EXPOSE 3000
 
-CMD ["node", "build"]
+CMD ["node", "server.js"]
