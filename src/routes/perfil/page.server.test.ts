@@ -1,5 +1,21 @@
-import { expect, it } from 'vitest';
-import { load } from './+page.server';
+import { expect, it, vi } from 'vitest';
+
+const friends = [{ id: 'friend-1', name: 'Bia', avatarUrl: null, since: new Date() }];
+const friendRequests = [{ id: 'asker-1', name: 'Caio', avatarUrl: null, since: new Date() }];
+
+const { acceptFriendRequest, rejectFriendRequest } = vi.hoisted(() => ({
+  acceptFriendRequest: vi.fn(),
+  rejectFriendRequest: vi.fn()
+}));
+
+vi.mock('../../lib/server/services/friendship', () => ({
+  listFriends: vi.fn(async () => friends),
+  listReceivedRequests: vi.fn(async () => friendRequests),
+  acceptFriendRequest,
+  rejectFriendRequest
+}));
+
+import { actions, load } from './+page.server';
 
 function createEvent(user: App.Locals['user']) {
   return {
@@ -14,7 +30,7 @@ it('redirects unauthenticated users to login', async () => {
   });
 });
 
-it('returns the authenticated user and an empty community list', async () => {
+it('returns the user, an empty community list, friends and friend requests', async () => {
   const user = {
     id: 'user-1',
     email: 'test@example.com',
@@ -23,6 +39,43 @@ it('returns the authenticated user and an empty community list', async () => {
 
   await expect(load(createEvent(user))).resolves.toEqual({
     user,
-    communities: []
+    communities: [],
+    friends,
+    friendRequests
   });
+});
+
+function actionEvent(userId: string | null, user: App.Locals['user'] = sessionUser) {
+  const body = new FormData();
+  if (userId !== null) body.set('userId', userId);
+
+  return {
+    locals: { user },
+    request: new Request('http://localhost/perfil', { method: 'POST', body })
+  } as Parameters<typeof actions.acceptFriend>[0];
+}
+
+const sessionUser = { id: 'user-1', email: 'test@example.com', name: 'Test User' };
+
+it('accepts a request as the session user, for the person named in the form', async () => {
+  acceptFriendRequest.mockResolvedValue({ ok: true, relation: 'friends' });
+
+  await expect(actions.acceptFriend(actionEvent('asker-1'))).resolves.toEqual({
+    relation: 'friends'
+  });
+  expect(acceptFriendRequest).toHaveBeenCalledWith('user-1', 'asker-1');
+});
+
+it('rejects a request and reports one that is no longer there', async () => {
+  rejectFriendRequest.mockResolvedValue({ ok: false, error: 'not_allowed' });
+
+  await expect(actions.rejectFriend(actionEvent('asker-1'))).resolves.toMatchObject({
+    status: 409,
+    data: { message: 'Este pedido não está mais disponível.' }
+  });
+});
+
+it('refuses an answer without the other person', async () => {
+  await expect(actions.acceptFriend(actionEvent(null))).resolves.toMatchObject({ status: 400 });
+  expect(acceptFriendRequest).not.toHaveBeenCalled();
 });

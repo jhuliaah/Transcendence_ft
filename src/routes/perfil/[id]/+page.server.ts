@@ -1,6 +1,16 @@
-import { error, redirect } from '@sveltejs/kit';
-import type { PageServerLoad } from './$types';
+import { error, fail, redirect } from '@sveltejs/kit';
+import type { Actions, PageServerLoad } from './$types';
 import { getPrisma } from '../../../lib/server/db';
+import {
+  acceptFriendRequest,
+  cancelFriendRequest,
+  getRelation,
+  rejectFriendRequest,
+  removeFriend,
+  sendFriendRequest,
+  type FriendshipError,
+  type FriendshipResult
+} from '../../../lib/server/services/friendship';
 
 export const load: PageServerLoad = async ({ locals, params }) => {
   if (!locals.user) {
@@ -20,5 +30,47 @@ export const load: PageServerLoad = async ({ locals, params }) => {
     error(404, 'Perfil não encontrado');
   }
 
-  return { user };
+  const isSelf = user.id === locals.user.id;
+
+  return {
+    user,
+    isSelf,
+    relation: isSelf ? 'none' : await getRelation(locals.user.id, user.id)
+  };
+};
+
+const ERROR_MESSAGES: Record<FriendshipError, string> = {
+  self: 'Você não pode adicionar a si mesmo.',
+  user_not_found: 'Esta pessoa não existe mais.',
+  already_exists: 'Já existe um pedido de amizade entre vocês.',
+  already_received: 'Esta pessoa já pediu sua amizade. Você pode aceitar o pedido.',
+  not_allowed: 'Esta ação não está mais disponível. A página foi atualizada.'
+};
+
+type Service = (userId: string, otherId: string) => Promise<FriendshipResult>;
+
+// The person acting always comes from the session, never from the form.
+function action(service: Service) {
+  return async ({ locals, params }: Parameters<Actions[string]>[0]) => {
+    if (!locals.user) {
+      redirect(303, '/login');
+    }
+
+    const result = await service(locals.user.id, params.id ?? '');
+
+    if (!result.ok) {
+      const status = result.error === 'user_not_found' ? 404 : 409;
+      return fail(status, { message: ERROR_MESSAGES[result.error] });
+    }
+
+    return { relation: result.relation };
+  };
+}
+
+export const actions: Actions = {
+  request: action(sendFriendRequest),
+  accept: action(acceptFriendRequest),
+  reject: action(rejectFriendRequest),
+  cancel: action(cancelFriendRequest),
+  remove: action(removeFriend)
 };

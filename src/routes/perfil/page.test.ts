@@ -2,10 +2,15 @@ import { render, screen } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 import Page from './+page.svelte';
 
-function renderProfile(name: string | null = 'Test User') {
+type Person = { id: string; name: string | null; avatarUrl: string | null; since: Date };
+
+function renderProfile(
+  name: string | null = 'Test User',
+  { friends = [], friendRequests = [] }: { friends?: Person[]; friendRequests?: Person[] } = {}
+) {
   render(Page, {
     params: {},
-    form: undefined,
+    form: null,
     data: {
       user: {
         id: 'user-1',
@@ -13,6 +18,8 @@ function renderProfile(name: string | null = 'Test User') {
         name
       },
       communities: [],
+      friends,
+      friendRequests,
       unreadNotificationCount: 0
     }
   });
@@ -40,5 +47,34 @@ describe('profile page', () => {
     expect(
       screen.getByRole('button', { name: 'Avisos por e-mail' }).getAttribute('aria-pressed')
     ).toBe('true');
+  });
+
+  it('shows the empty friends state and no requests section', () => {
+    renderProfile();
+
+    expect(screen.getByRole('heading', { name: 'Amigos (0)' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: /Pedidos de amizade/ })).toBeNull();
+  });
+
+  it('lists friends with a link to their profile and pending requests with answers', () => {
+    const since = new Date('2026-12-18T10:00:00Z');
+
+    renderProfile('Test User', {
+      friends: [{ id: 'friend-1', name: 'Bia', avatarUrl: null, since }],
+      friendRequests: [{ id: 'asker-1', name: 'Caio', avatarUrl: null, since }]
+    });
+
+    expect(screen.getByRole('link', { name: /Bia/ }).getAttribute('href')).toBe('/perfil/friend-1');
+    expect(screen.getByRole('heading', { name: 'Pedidos de amizade (1)' })).toBeTruthy();
+
+    const accept = screen.getByRole('button', { name: 'Aceitar pedido de Caio' }).closest('form');
+    expect(accept?.getAttribute('action')).toBe('?/acceptFriend');
+    expect(accept?.querySelector('input[name="userId"]')?.getAttribute('value')).toBe('asker-1');
+    expect(
+      screen
+        .getByRole('button', { name: 'Recusar pedido de Caio' })
+        .closest('form')
+        ?.getAttribute('action')
+    ).toBe('?/rejectFriend');
   });
 });

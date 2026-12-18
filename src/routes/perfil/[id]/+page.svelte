@@ -1,12 +1,29 @@
 <script lang="ts">
-  import { goto } from '$app/navigation';
+  import { enhance, type SubmitFunction } from '$app/forms';
+  import { goto, invalidateAll } from '$app/navigation';
   import { resolve } from '$app/paths';
+  import Alert from '#lib/components/ui/Alert.svelte';
+  import Badge from '#lib/components/ui/Badge.svelte';
+  import Button from '#lib/components/ui/Button.svelte';
   import type { PageProps } from './$types';
 
-  let { data }: PageProps = $props();
+  let { data, form }: PageProps = $props();
 
   const displayName = $derived(data.user.name || 'Usuário');
   const initial = $derived(displayName.charAt(0).toUpperCase());
+
+  let submitting = $state(false);
+
+  // While a button is being answered, every button is disabled, so one click sends one request.
+  const submit: SubmitFunction = () => {
+    submitting = true;
+    return async ({ result, update }) => {
+      await update();
+      // Refused because the situation changed elsewhere: load it again so the buttons match.
+      if (result.type === 'failure') await invalidateAll();
+      submitting = false;
+    };
+  };
 </script>
 
 <svelte:head>
@@ -39,6 +56,50 @@
         <h2 id="profile-name">{displayName}</h2>
         <p>Participante do Arenium</p>
       </div>
+    </section>
+
+    <section aria-label="Amizade" class="flex flex-col gap-3" data-testid="friendship">
+      {#if form?.message}
+        <Alert tone="warning">{form.message}</Alert>
+      {/if}
+
+      {#if data.isSelf}
+        <a href={resolve('/perfil')} class="font-bold text-blue-800 hover:underline">
+          Este é você. Ver meu perfil →
+        </a>
+      {:else if data.relation === 'none'}
+        <form method="POST" action="?/request" use:enhance={submit}>
+          <Button type="submit" loading={submitting} disabled={submitting}>Adicionar amigo</Button>
+        </form>
+      {:else if data.relation === 'sent'}
+        <div class="flex flex-wrap items-center gap-3">
+          <Badge tone="info">Pedido enviado</Badge>
+          <form method="POST" action="?/cancel" use:enhance={submit}>
+            <Button type="submit" variant="secondary" size="sm" disabled={submitting}>
+              Cancelar pedido
+            </Button>
+          </form>
+        </div>
+      {:else if data.relation === 'received'}
+        <p class="text-body text-navy-900">{displayName} quer ser seu amigo.</p>
+        <div class="flex flex-wrap gap-3">
+          <form method="POST" action="?/accept" use:enhance={submit}>
+            <Button type="submit" variant="success" disabled={submitting}>Aceitar</Button>
+          </form>
+          <form method="POST" action="?/reject" use:enhance={submit}>
+            <Button type="submit" variant="secondary" disabled={submitting}>Recusar</Button>
+          </form>
+        </div>
+      {:else}
+        <div class="flex flex-wrap items-center gap-3">
+          <Badge tone="success">Amigos</Badge>
+          <form method="POST" action="?/remove" use:enhance={submit}>
+            <Button type="submit" variant="ghost" size="sm" disabled={submitting}>
+              Remover amigo
+            </Button>
+          </form>
+        </div>
+      {/if}
     </section>
   </main>
 </div>

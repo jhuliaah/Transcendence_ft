@@ -108,6 +108,19 @@ describe('notifications page load', () => {
     ]);
   });
 
+  it('points a friendship notification to the profile, without looking up a community', async () => {
+    getNotifications.mockResolvedValue([
+      notification({ type: 'FRIEND_REQUEST', resourceType: 'USER', resourceId: 'user-2' })
+    ]);
+
+    const result = await loadPageData(user);
+
+    expect(result.notifications).toEqual([
+      expect.objectContaining({ communityId: null, profileId: 'user-2' })
+    ]);
+    expect(getCommunityDetails).not.toHaveBeenCalled();
+  });
+
   it('resolves an invitation notification to its accessible community', async () => {
     getNotifications.mockResolvedValue([
       notification({

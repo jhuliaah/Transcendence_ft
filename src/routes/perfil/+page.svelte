@@ -1,13 +1,30 @@
 <script lang="ts">
-  import { goto } from '$app/navigation';
+  import { enhance, type SubmitFunction } from '$app/forms';
+  import { goto, invalidateAll } from '$app/navigation';
   import { resolve } from '$app/paths';
   import type { PageProps } from './$types';
 
-  let { data }: PageProps = $props();
+  let { data, form }: PageProps = $props();
   let emailNotifications = $state(true);
 
   const displayName = $derived(data.user.name || data.user.email);
   const initial = $derived(displayName.charAt(0).toUpperCase());
+
+  function nameOf(person: { name: string | null }): string {
+    return person.name || 'Usuário';
+  }
+
+  let answering = $state(false);
+
+  const submit: SubmitFunction = () => {
+    answering = true;
+    return async ({ result, update }) => {
+      await update();
+      // Refused because the situation changed elsewhere: load it again so the buttons match.
+      if (result.type === 'failure') await invalidateAll();
+      answering = false;
+    };
+  };
 </script>
 
 <svelte:head>
@@ -34,6 +51,79 @@
       <div class="user-details">
         <h2 id="profile-name">{displayName}</h2>
         <p>{data.user.email}</p>
+      </div>
+    </section>
+
+    {#if data.friendRequests.length > 0}
+      <section class="section-group" aria-labelledby="friend-requests-title">
+        {#if form?.message}
+          <p class="form-error" role="alert">{form.message}</p>
+        {/if}
+        <h3 id="friend-requests-title" class="section-title">
+          Pedidos de amizade ({data.friendRequests.length})
+        </h3>
+        <ul class="card">
+          {#each data.friendRequests as person (person.id)}
+            <li class="list-item person-item">
+              <a href={resolve('/perfil/[id]', { id: person.id })} class="person-link">
+                <span class="comm-avatar" aria-hidden="true">
+                  {nameOf(person).charAt(0).toUpperCase()}
+                </span>
+                <span class="comm-name">{nameOf(person)}</span>
+              </a>
+              <form method="POST" action="?/acceptFriend" use:enhance={submit}>
+                <input type="hidden" name="userId" value={person.id} />
+                <button
+                  class="small-button accept"
+                  type="submit"
+                  disabled={answering}
+                  aria-label="Aceitar pedido de {nameOf(person)}"
+                >
+                  Aceitar
+                </button>
+              </form>
+              <form method="POST" action="?/rejectFriend" use:enhance={submit}>
+                <input type="hidden" name="userId" value={person.id} />
+                <button
+                  class="small-button"
+                  type="submit"
+                  disabled={answering}
+                  aria-label="Recusar pedido de {nameOf(person)}"
+                >
+                  Recusar
+                </button>
+              </form>
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
+
+    <section class="section-group" aria-labelledby="friends-title">
+      <h3 id="friends-title" class="section-title">Amigos ({data.friends.length})</h3>
+      <div class="card">
+        {#if data.friends.length > 0}
+          <ul>
+            {#each data.friends as friend (friend.id)}
+              <li>
+                <a
+                  href={resolve('/perfil/[id]', { id: friend.id })}
+                  class="list-item person-item person-link"
+                >
+                  <span class="comm-avatar" aria-hidden="true">
+                    {nameOf(friend).charAt(0).toUpperCase()}
+                  </span>
+                  <span class="comm-name">{nameOf(friend)}</span>
+                  <span class="arrow" aria-hidden="true">›</span>
+                </a>
+              </li>
+            {/each}
+          </ul>
+        {:else}
+          <p class="empty-state">
+            Você ainda não tem amigos no Arenium. Abra o perfil de alguém para adicionar.
+          </p>
+        {/if}
       </div>
     </section>
 
@@ -243,6 +333,57 @@
     color: #f9edd7;
     border-radius: 6px;
     padding: 3px 8px;
+  }
+
+  .person-item {
+    gap: 12px;
+    padding: 10px 16px;
+  }
+
+  .person-link {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 12px;
+    color: #001a32;
+    text-decoration: none;
+  }
+
+  .person-link .comm-avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    flex-shrink: 0;
+  }
+
+  .small-button {
+    border: 1.5px solid #001a32;
+    background: transparent;
+    color: #001a32;
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  .small-button.accept {
+    background-color: #148a63;
+    border-color: #148a63;
+    color: #fff;
+  }
+
+  .small-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  .form-error {
+    color: #b32e16;
+    font-size: 14px;
+    font-weight: 700;
+    margin: 0;
   }
 
   .empty-state {

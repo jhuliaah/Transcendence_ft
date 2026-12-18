@@ -19,6 +19,11 @@ export const load: PageServerLoad = async ({ locals }) => {
   const notificationsWithDestinations = await Promise.all(
     notifications.map(async (notification) => {
       let communityId: string | null = null;
+      // Friendship notifications point to the profile of the other person.
+      const profileId =
+        notification.resourceType === 'USER' && notification.resourceId
+          ? notification.resourceId
+          : null;
 
       if (notification.resourceType === 'COMMUNITY' && notification.resourceId) {
         const result = await getCommunityDetails(notification.resourceId, userId);
@@ -45,7 +50,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 
       return {
         ...notification,
-        communityId
+        communityId,
+        profileId
       };
     })
   );

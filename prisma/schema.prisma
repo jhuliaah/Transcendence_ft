@@ -53,6 +53,9 @@ model User {
   receivedInvitations  CommunityInvitation[] @relation("InvitationRecipient")
   notifications        Notification[]
   events               Event[]
+  friendshipsAsA       Friendship[]          @relation("FriendshipUserA")
+  friendshipsAsB       Friendship[]          @relation("FriendshipUserB")
+  friendshipsRequested Friendship[]          @relation("FriendshipRequester")
 }
 
 model Session {
@@ -169,15 +172,41 @@ model Event {
   id          String   @id @default(cuid())
   // Arrival order: cuid is not sortable, seq is.
   seq         Int      @unique @default(autoincrement())
-  communityId String
+  // Null for events that belong to no community, such as friendship (kind 4200).
+  communityId String?
   authorId    String
   kind        Int
   tags        Json
   content     String
   createdAt   DateTime @default(now())
 
-  community Community @relation(fields: [communityId], references: [id], onDelete: Restrict)
-  author    User      @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  community Community? @relation(fields: [communityId], references: [id], onDelete: Restrict)
+  author    User       @relation(fields: [authorId], references: [id], onDelete: Restrict)
 
   @@index([communityId, seq])
+}
+
+enum FriendshipStatus {
+  PENDING
+  ACCEPTED
+}
+
+// Current state of a friendship: one row per pair of people, whatever the direction.
+// userAId is always the smaller id, so "A asks B" and "B asks A" fall on the same row and the
+// unique index refuses the second. The history of every action lives in Event (kind 4200).
+model Friendship {
+  id          String           @id @default(cuid())
+  userAId     String
+  userBId     String
+  requesterId String
+  status      FriendshipStatus @default(PENDING)
+  createdAt   DateTime         @default(now())
+  acceptedAt  DateTime?
+
+  userA     User @relation("FriendshipUserA", fields: [userAId], references: [id], onDelete: Cascade)
+  userB     User @relation("FriendshipUserB", fields: [userBId], references: [id], onDelete: Cascade)
+  requester User @relation("FriendshipRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+
+  @@unique([userAId, userBId])
+  @@index([userBId, status])
 }

@@ -19,6 +19,7 @@ type TestNotification = {
   resourceType: string;
   resourceId: string;
   communityId: string | null;
+  profileId: string | null;
   eventKey: string;
   createdAt: Date;
   readAt: Date | null;
@@ -34,6 +35,7 @@ const initialNotifications: TestNotification[] = [
     resourceType: 'COMMUNITY_INVITATION',
     resourceId: 'invitation-1',
     communityId: 'community-1',
+    profileId: null,
     eventKey: 'invitation-1-received',
     createdAt: new Date('2026-12-01T14:30:00.000Z'),
     readAt: null
@@ -47,6 +49,7 @@ const initialNotifications: TestNotification[] = [
     resourceType: 'COMMUNITY',
     resourceId: 'community-1',
     communityId: 'community-1',
+    profileId: null,
     eventKey: 'community-1-settings-updated',
     createdAt: new Date('2026-12-02T10:00:00.000Z'),
     readAt: new Date('2026-12-02T11:00:00.000Z')
@@ -240,5 +243,26 @@ describe('notifications page', () => {
 
     expect(screen.getByText('Novo convite')).toBeInTheDocument();
     expect(screen.getByText('Comunidade atualizada')).toBeInTheDocument();
+  });
+
+  it('links a friendship notification to the profile of the other person', () => {
+    renderPage([
+      {
+        ...initialNotifications[0],
+        id: 'notification-3',
+        type: 'FRIEND_REQUEST',
+        title: 'Novo pedido de amizade',
+        message: 'Ana quer ser seu amigo no Arenium.',
+        resourceType: 'USER',
+        resourceId: 'user-2',
+        communityId: null,
+        profileId: 'user-2'
+      }
+    ]);
+
+    expect(
+      screen.getByRole('link', { name: 'Ver perfil: Novo pedido de amizade' })
+    ).toHaveAttribute('href', '/perfil/user-2');
+    expect(screen.queryByRole('link', { name: /Ver comunidade/ })).not.toBeInTheDocument();
   });
 });
