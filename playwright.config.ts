@@ -27,13 +27,15 @@ export default defineConfig({
   ],
 
   webServer: {
-    command: 'NODE_ENV=test PROTOCOL_HEADER=x-forwarded-proto HOST=127.0.0.1 PORT=4173 node build',
+    command:
+      'NODE_ENV=test PROTOCOL_HEADER=x-forwarded-proto HOST=127.0.0.1 PORT=4173 node server.js',
     url: 'http://127.0.0.1:4173',
     reuseExistingServer: false,
     env: {
       GOOGLE_CLIENT_ID: 'e2e-google-client-id',
       GOOGLE_CLIENT_SECRET: 'e2e-google-client-secret',
-      GOOGLE_REDIRECT_URI: 'http://127.0.0.1:4173/login/google/callback'
+      GOOGLE_REDIRECT_URI: 'http://127.0.0.1:4173/login/google/callback',
+      CHAT_ALLOWED_ORIGINS: 'http://127.0.0.1:4173'
     },
     timeout: 30_000,
     stdout: 'pipe'

@@ -99,7 +99,7 @@ export async function authenticateUser(input: unknown): Promise<LoginResult> {
 
 const SESSION_DURATION_SECONDS = 60 * 60 * 24 * 7;
 
-function hashSessionToken(token: string): string {
+export function hashSessionToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 

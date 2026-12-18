@@ -2,6 +2,7 @@ import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 
 import { leaveCommunity } from '../../../../lib/server/services/community-leave';
+import { disconnectUser } from '../../../../lib/server/chat/disconnect';
 
 export const POST: RequestHandler = async ({ params, locals }) => {
   if (!locals.user) {
@@ -22,6 +23,8 @@ export const POST: RequestHandler = async ({ params, locals }) => {
         return json({ error: result.reason }, { status: 409 });
     }
   }
+
+  disconnectUser(locals.user.id, params.id);
 
   return new Response(null, { status: 204 });
 };

@@ -1,4 +1,4 @@
-import type { Handle } from '@sveltejs/kit/hooks';
+import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { validateSession } from './lib/server/services/auth';
 
 export const handle: Handle = async ({ event, resolve }) => {
@@ -21,4 +21,11 @@ export const handle: Handle = async ({ event, resolve }) => {
   }
 
   return resolve(event);
+};
+
+// Leaves attachChatServer on globalThis for server.js, which runs outside this bundle.
+// Imported lazily so the `ws` library is only loaded on the server that needs it.
+export const init: ServerInit = async () => {
+  const { registerChatAttach } = await import('./lib/server/chat/attach');
+  registerChatAttach();
 };

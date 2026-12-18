@@ -2,6 +2,7 @@ import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 
 import { removeCommunityMember } from '../../../../../lib/server/services/community-member-removal';
+import { disconnectUser } from '../../../../../lib/server/chat/disconnect';
 
 export const DELETE: RequestHandler = async ({ params, locals }) => {
   if (!locals.user) {
@@ -27,6 +28,8 @@ export const DELETE: RequestHandler = async ({ params, locals }) => {
         return json({ error: result.reason }, { status: 403 });
     }
   }
+
+  disconnectUser(params.userId, params.id);
 
   return new Response(null, { status: 204 });
 };
