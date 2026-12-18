@@ -3,6 +3,7 @@ import type { PageServerLoad } from './$types';
 import { getCommunityDetails } from '../../../lib/server/services/community-listing';
 import { getPendingCommunityJoinRequests } from '../../../lib/server/services/community-join-request';
 import { getCommunityMembers } from '../../../lib/server/services/community';
+import { listChatConversations } from '../../../lib/server/services/chat-overview';
 
 type PendingJoinRequests = Extract<
   Awaited<ReturnType<typeof getPendingCommunityJoinRequests>>,
@@ -44,17 +45,25 @@ export const load: PageServerLoad = async ({ params, locals }) => {
   }
 
   // The chat is for active members only; the server checks it again on every message.
-  let chat: { userId: string; memberNames: Record<string, string> } | null = null;
+  let chat: {
+    userId: string;
+    memberNames: Record<string, string>;
+    conversations: Awaited<ReturnType<typeof listChatConversations>>;
+  } | null = null;
 
   if (participation.status === 'MEMBER' && locals.user) {
-    const members = await getCommunityMembers(params.id, locals.user.id);
+    const [members, conversations] = await Promise.all([
+      getCommunityMembers(params.id, locals.user.id),
+      listChatConversations(locals.user.id)
+    ]);
 
     if (members.success) {
       chat = {
         userId: locals.user.id,
         memberNames: Object.fromEntries(
           members.members.map((member) => [member.id, member.name ?? 'Membro'])
-        )
+        ),
+        conversations
       };
     }
   }

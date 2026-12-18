@@ -4,7 +4,7 @@
   import type { PageProps } from './$types';
   import CommunityJoinRequests from '#lib/components/community/CommunityJoinRequests.svelte';
   import Button from '#lib/components/ui/Button.svelte';
-  import CommunityChat from '#lib/components/chat/CommunityChat.svelte';
+  import CommunityWorkspace from '#lib/components/chat/CommunityWorkspace.svelte';
 
   let { data }: PageProps = $props();
 
@@ -25,91 +25,97 @@
   <meta name="description" content={community.description ?? `Comunidade ${community.name}`} />
 </svelte:head>
 
-<main class="min-h-screen bg-page px-5 py-10 md:px-6">
-  <div class="mx-auto max-w-3xl">
-    <a href={resolve('/communities')} class="text-sm font-bold text-blue-800 hover:underline">
-      ← Todas as comunidades
-    </a>
+{#if data.chat}
+  <!-- Active members: the community is a chat, laid out like WhatsApp Web. -->
+  <main>
+    {#key community.id}
+      <CommunityWorkspace
+        {community}
+        userId={data.chat.userId}
+        memberNames={data.chat.memberNames}
+        conversations={data.chat.conversations}
+        canConfigure={isOwner}
+        canManageJoinRequests={data.canManageJoinRequests}
+        requests={data.requests}
+      />
+    {/key}
+  </main>
+{:else}
+  <main class="min-h-screen bg-page px-5 py-10 md:px-6">
+    <div class="mx-auto max-w-3xl">
+      <a href={resolve('/communities')} class="text-sm font-bold text-blue-800 hover:underline">
+        ← Todas as comunidades
+      </a>
 
-    <article class="mt-4 rounded-2xl border border-line bg-white p-6 md:p-8">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <h1 class="text-3xl font-extrabold text-navy-900">{community.name}</h1>
-        <ParticipationBadge participation={community.participation} />
-      </div>
+      <article class="mt-4 rounded-2xl border border-line bg-white p-6 md:p-8">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h1 class="text-3xl font-extrabold text-navy-900">{community.name}</h1>
+          <ParticipationBadge participation={community.participation} />
+        </div>
 
-      {#if community.description}
-        <p class="mt-4 leading-relaxed text-ink">{community.description}</p>
-      {:else}
-        <p class="mt-4 text-gray-600">Esta comunidade ainda não tem descrição.</p>
+        {#if community.description}
+          <p class="mt-4 leading-relaxed text-ink">{community.description}</p>
+        {:else}
+          <p class="mt-4 text-gray-600">Esta comunidade ainda não tem descrição.</p>
+        {/if}
+
+        <dl class="mt-6 grid gap-4 border-t border-line pt-6 sm:grid-cols-2">
+          <div>
+            <dt class="text-sm text-gray-600">Proprietário</dt>
+            <dd class="font-bold text-ink">{community.ownerName ?? 'Não informado'}</dd>
+          </div>
+          <div>
+            <dt class="text-sm text-gray-600">Membros</dt>
+            <dd class="font-bold text-ink">{community.memberCount}</dd>
+          </div>
+          <div>
+            <dt class="text-sm text-gray-600">Visibilidade</dt>
+            <dd class="font-bold text-ink">
+              {community.visibility === 'PUBLIC' ? 'Pública' : 'Privada'}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-sm text-gray-600">Entrada</dt>
+            <dd class="font-bold text-ink">
+              {community.joinPolicy === 'OPEN' ? 'Aberta' : 'Com aprovação'}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-sm text-gray-600">Criada em</dt>
+            <dd class="font-bold text-ink">{createdAt}</dd>
+          </div>
+        </dl>
+
+        {#if isOwner}
+          <div class="mt-6">
+            <Button
+              variant="secondary"
+              size="sm"
+              href={resolve('/communities/[id]/settings', { id: community.id })}
+            >
+              Configurações
+            </Button>
+          </div>
+        {/if}
+
+        {#if data.isAuthenticated && community.participation.status === 'NONE'}
+          <p class="mt-6 rounded-xl bg-surface-1 p-4 text-sm text-gray-600">
+            Você não participa desta comunidade.
+          </p>
+        {/if}
+
+        {#if !data.isAuthenticated}
+          <p class="mt-6 rounded-xl bg-blue-50 p-4 text-sm text-blue-800">
+            <a href={resolve('/login')} class="font-bold underline">Entre</a> para ver a sua participação
+            nesta comunidade.
+          </p>
+        {/if}
+      </article>
+      {#if data.canManageJoinRequests}
+        <section class="mt-6">
+          <CommunityJoinRequests communityId={community.id} initialRequests={data.requests} />
+        </section>
       {/if}
-
-      <dl class="mt-6 grid gap-4 border-t border-line pt-6 sm:grid-cols-2">
-        <div>
-          <dt class="text-sm text-gray-600">Proprietário</dt>
-          <dd class="font-bold text-ink">{community.ownerName ?? 'Não informado'}</dd>
-        </div>
-        <div>
-          <dt class="text-sm text-gray-600">Membros</dt>
-          <dd class="font-bold text-ink">{community.memberCount}</dd>
-        </div>
-        <div>
-          <dt class="text-sm text-gray-600">Visibilidade</dt>
-          <dd class="font-bold text-ink">
-            {community.visibility === 'PUBLIC' ? 'Pública' : 'Privada'}
-          </dd>
-        </div>
-        <div>
-          <dt class="text-sm text-gray-600">Entrada</dt>
-          <dd class="font-bold text-ink">
-            {community.joinPolicy === 'OPEN' ? 'Aberta' : 'Com aprovação'}
-          </dd>
-        </div>
-        <div>
-          <dt class="text-sm text-gray-600">Criada em</dt>
-          <dd class="font-bold text-ink">{createdAt}</dd>
-        </div>
-      </dl>
-
-      {#if isOwner}
-        <div class="mt-6">
-          <Button
-            variant="secondary"
-            size="sm"
-            href={resolve('/communities/[id]/settings', { id: community.id })}
-          >
-            Configurações
-          </Button>
-        </div>
-      {/if}
-
-      {#if data.isAuthenticated && community.participation.status === 'NONE'}
-        <p class="mt-6 rounded-xl bg-surface-1 p-4 text-sm text-gray-600">
-          Você não participa desta comunidade.
-        </p>
-      {/if}
-
-      {#if !data.isAuthenticated}
-        <p class="mt-6 rounded-xl bg-blue-50 p-4 text-sm text-blue-800">
-          <a href={resolve('/login')} class="font-bold underline">Entre</a> para ver a sua participação
-          nesta comunidade.
-        </p>
-      {/if}
-    </article>
-    {#if data.chat}
-      {#key community.id}
-        <div class="mt-6">
-          <CommunityChat
-            communityId={community.id}
-            userId={data.chat.userId}
-            memberNames={data.chat.memberNames}
-          />
-        </div>
-      {/key}
-    {/if}
-    {#if data.canManageJoinRequests}
-      <section class="mt-6">
-        <CommunityJoinRequests communityId={community.id} initialRequests={data.requests} />
-      </section>
-    {/if}
-  </div>
-</main>
+    </div>
+  </main>
+{/if}
