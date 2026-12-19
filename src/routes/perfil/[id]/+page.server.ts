@@ -1,6 +1,7 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { getPrisma } from '../../../lib/server/db';
+import { ARENIUM_USER_ID } from '../../../lib/server/system-user';
 import {
   acceptFriendRequest,
   cancelFriendRequest,
@@ -15,6 +16,11 @@ import {
 export const load: PageServerLoad = async ({ locals, params }) => {
   if (!locals.user) {
     redirect(303, '/login');
+  }
+
+  // The system user has no profile page.
+  if (params.id === ARENIUM_USER_ID) {
+    error(404, 'Perfil não encontrado');
   }
 
   const user = await getPrisma().user.findUnique({

@@ -13,6 +13,7 @@ describe('canTransition', () => {
     ['DRAFT', 'VOTING'],
     ['VOTING', 'APPROVED'],
     ['VOTING', 'REJECTED'],
+    ['VOTING', 'EXPIRED'],
     ['APPROVED', 'EXECUTION']
   ];
 
@@ -26,7 +27,7 @@ describe('canTransition', () => {
     );
     const forbidden = all.filter(([from, to]) => !allowed.some(([a, b]) => a === from && b === to));
 
-    expect(forbidden).toHaveLength(25 - allowed.length);
+    expect(forbidden).toHaveLength(PROJECT_STATUSES.length ** 2 - allowed.length);
     for (const [from, to] of forbidden) {
       expect(canTransition(from, to), `${from} -> ${to}`).toBe(false);
     }

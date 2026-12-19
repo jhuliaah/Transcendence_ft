@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { applyVotingOutcome, startProjectExecution, submitProject } from './project';
+import { applyProjectResult, startProjectExecution, submitProject } from './project';
+import { NoEligibleVotersError } from './proposal';
 
 const {
   transaction,
@@ -8,7 +9,9 @@ const {
   projectUpdateMany,
   membershipFindFirst,
   lockCommunity,
-  recordCommunityEvent
+  recordCommunityEvent,
+  openProposal,
+  getCurrentRuleset
 } = vi.hoisted(() => ({
   transaction: vi.fn(),
   projectFindUnique: vi.fn(),
@@ -16,7 +19,9 @@ const {
   projectUpdateMany: vi.fn(),
   membershipFindFirst: vi.fn(),
   lockCommunity: vi.fn(),
-  recordCommunityEvent: vi.fn()
+  recordCommunityEvent: vi.fn(),
+  openProposal: vi.fn(),
+  getCurrentRuleset: vi.fn()
 }));
 
 vi.mock('../db', () => ({
@@ -24,6 +29,21 @@ vi.mock('../db', () => ({
 }));
 vi.mock('./community-lifecycle', () => ({ lockCommunity }));
 vi.mock('./community-event', () => ({ recordCommunityEvent }));
+vi.mock('./current-ruleset', () => ({ getCurrentRuleset }));
+vi.mock('./proposal', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./proposal')>()),
+  openProposal
+}));
+
+const RULESET = {
+  quorumPercent: 50,
+  approvalPercent: 50,
+  votingDays: 7,
+  minCommunityShare: 0,
+  whoCanVote: 'ALL_MEMBERS',
+  minMemberDays: 0,
+  text: ''
+};
 
 const tx = {
   project: {
@@ -55,6 +75,8 @@ beforeEach(() => {
   membershipFindFirst.mockResolvedValue({ id: 'membership-1' });
   lockCommunity.mockResolvedValue({ state: 'ACTIVE', id: 'community-1', name: 'Comunidade' });
   recordCommunityEvent.mockResolvedValue({});
+  getCurrentRuleset.mockResolvedValue(RULESET);
+  openProposal.mockResolvedValue({ proposalId: 'proposal-1' });
 });
 
 describe('submitProject', () => {
@@ -86,6 +108,53 @@ describe('submitProject', () => {
     expect(lockCommunity.mock.invocationCallOrder[0]).toBeLessThan(
       projectUpdateMany.mock.invocationCallOrder[0]
     );
+  });
+
+  it('opens the voting in the same transaction, with a copy of the project and the rules', async () => {
+    await submitProject('project-1', 'author-1');
+
+    expect(getCurrentRuleset).toHaveBeenCalledWith(tx, 'community-1');
+    expect(openProposal).toHaveBeenCalledWith(tx, {
+      communityId: 'community-1',
+      authorId: 'author-1',
+      projectId: 'project-1',
+      ruleset: RULESET,
+      body: {
+        type: 'project',
+        projectId: 'project-1',
+        title: 'Horta',
+        description: 'Plantar juntos',
+        communityShare: 0,
+        tasks: []
+      }
+    });
+    // The status changed first, then the voting opened: both inside the same transaction.
+    expect(projectUpdateMany.mock.invocationCallOrder[0]).toBeLessThan(
+      openProposal.mock.invocationCallOrder[0]
+    );
+  });
+
+  it('does not open a voting when a check fails', async () => {
+    projectFindUniqueOrThrow.mockResolvedValue(draft({ title: ' ' }));
+
+    await submitProject('project-1', 'author-1');
+
+    expect(openProposal).not.toHaveBeenCalled();
+  });
+
+  it('reports NO_ELIGIBLE_VOTERS when nobody may vote, so the transaction is undone', async () => {
+    openProposal.mockRejectedValue(new NoEligibleVotersError());
+
+    expect(await submitProject('project-1', 'author-1')).toEqual({
+      success: false,
+      reason: 'NO_ELIGIBLE_VOTERS'
+    });
+  });
+
+  it('does not swallow other failures when opening the voting', async () => {
+    openProposal.mockRejectedValue(new Error('database down'));
+
+    await expect(submitProject('project-1', 'author-1')).rejects.toThrow('database down');
   });
 
   it('returns PROJECT_NOT_FOUND when the project does not exist', async () => {
@@ -139,7 +208,7 @@ describe('submitProject', () => {
     expect(projectUpdateMany).not.toHaveBeenCalled();
   });
 
-  it.each(['VOTING', 'APPROVED', 'REJECTED', 'EXECUTION'])(
+  it.each(['VOTING', 'APPROVED', 'REJECTED', 'EXPIRED', 'EXECUTION'])(
     'refuses a project that is already %s',
     async (status) => {
       projectFindUniqueOrThrow.mockResolvedValue(draft({ status }));
@@ -213,7 +282,7 @@ describe('startProjectExecution', () => {
     expect(projectUpdateMany).not.toHaveBeenCalled();
   });
 
-  it.each(['DRAFT', 'VOTING', 'REJECTED', 'EXECUTION'])(
+  it.each(['DRAFT', 'VOTING', 'REJECTED', 'EXPIRED', 'EXECUTION'])(
     'refuses a project that is %s',
     async (status) => {
       projectFindUniqueOrThrow.mockResolvedValue(draft({ status }));
@@ -226,16 +295,17 @@ describe('startProjectExecution', () => {
   );
 });
 
-describe('applyVotingOutcome', () => {
+describe('applyProjectResult', () => {
   beforeEach(() => {
     projectFindUniqueOrThrow.mockResolvedValue(draft({ status: 'VOTING' }));
   });
 
   it.each([
     ['APPROVED', 'PROJECT_APPROVED'],
-    ['REJECTED', 'PROJECT_REJECTED']
+    ['REJECTED', 'PROJECT_REJECTED'],
+    ['EXPIRED', 'PROJECT_EXPIRED']
   ] as const)('moves a VOTING project to %s as a system event', async (outcome, eventType) => {
-    const result = await applyVotingOutcome('project-1', outcome);
+    const result = await applyProjectResult(tx as never, 'project-1', outcome);
 
     expect(result).toEqual({
       success: true,
@@ -251,19 +321,25 @@ describe('applyVotingOutcome', () => {
     });
   });
 
+  it('runs inside the transaction of the caller', async () => {
+    await applyProjectResult(tx as never, 'project-1', 'APPROVED');
+
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
   it('does not need the author or an active membership', async () => {
     membershipFindFirst.mockResolvedValue(null);
 
-    expect((await applyVotingOutcome('project-1', 'APPROVED')).success).toBe(true);
+    expect((await applyProjectResult(tx as never, 'project-1', 'APPROVED')).success).toBe(true);
     expect(membershipFindFirst).not.toHaveBeenCalled();
   });
 
-  it.each(['DRAFT', 'APPROVED', 'REJECTED', 'EXECUTION'])(
+  it.each(['DRAFT', 'APPROVED', 'REJECTED', 'EXPIRED', 'EXECUTION'])(
     'refuses a project that is %s',
     async (status) => {
       projectFindUniqueOrThrow.mockResolvedValue(draft({ status }));
 
-      expect(await applyVotingOutcome('project-1', 'APPROVED')).toEqual({
+      expect(await applyProjectResult(tx as never, 'project-1', 'APPROVED')).toEqual({
         success: false,
         reason: 'INVALID_STATE'
       });
@@ -273,7 +349,7 @@ describe('applyVotingOutcome', () => {
   it('does not decide twice: a concurrent decision gives a conflict', async () => {
     projectUpdateMany.mockResolvedValue({ count: 0 });
 
-    expect(await applyVotingOutcome('project-1', 'REJECTED')).toEqual({
+    expect(await applyProjectResult(tx as never, 'project-1', 'REJECTED')).toEqual({
       success: false,
       reason: 'CONFLICT'
     });

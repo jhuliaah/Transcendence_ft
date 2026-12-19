@@ -2,22 +2,31 @@
 //
 //   DRAFT -> VOTING -> APPROVED -> EXECUTION
 //                   -> REJECTED
+//                   -> EXPIRED  (the voting ended without quorum)
 //
 // COMPLETED and CANCELLED are reserved for the end of the execution and are not part of
 // the lifecycle yet.
 
 import { projectSchema } from '../schemas/project';
 
-export const PROJECT_STATUSES = ['DRAFT', 'VOTING', 'APPROVED', 'REJECTED', 'EXECUTION'] as const;
+export const PROJECT_STATUSES = [
+  'DRAFT',
+  'VOTING',
+  'APPROVED',
+  'REJECTED',
+  'EXPIRED',
+  'EXECUTION'
+] as const;
 export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
 
 const TRANSITIONS: Record<ProjectStatus, readonly ProjectStatus[]> = {
   DRAFT: ['VOTING'],
-  VOTING: ['APPROVED', 'REJECTED'],
+  VOTING: ['APPROVED', 'REJECTED', 'EXPIRED'],
   // Approval never starts the execution by itself: the author chooses when.
   APPROVED: ['EXECUTION'],
   // A rejected project cannot be submitted again through the same voting cycle.
   REJECTED: [],
+  EXPIRED: [],
   EXECUTION: []
 };
 

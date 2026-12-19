@@ -27,13 +27,14 @@ function toChatEvent(row: EventRow): ChatEvent {
   };
 }
 
-// The latest events of a community, oldest first.
+// The latest messages of a community, oldest first. Only kind 1: the governance events
+// (proposals, votes, results) are not chat messages and have their own presentation.
 export async function loadHistory(
   communityId: string,
   limit: number = HISTORY_LIMIT
 ): Promise<ChatEvent[]> {
   const rows = await getPrisma().event.findMany({
-    where: { communityId },
+    where: { communityId, kind: 1 },
     orderBy: { seq: 'desc' },
     take: limit
   });

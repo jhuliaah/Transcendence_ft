@@ -3,7 +3,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { getPrisma } from '../../src/lib/server/db';
 import {
-  applyVotingOutcome,
+  applyProjectResult,
   createProject,
   startProjectExecution,
   submitProject,
@@ -41,7 +41,14 @@ async function createDraft(authorUserId = authorId) {
   return result.project;
 }
 
-async function setStatus(projectId: string, status: 'VOTING' | 'APPROVED' | 'REJECTED') {
+function applyResult(projectId: string, outcome: 'APPROVED' | 'REJECTED' | 'EXPIRED') {
+  return prisma.$transaction((tx) => applyProjectResult(tx, projectId, outcome));
+}
+
+async function setStatus(
+  projectId: string,
+  status: 'VOTING' | 'APPROVED' | 'REJECTED' | 'EXPIRED'
+) {
   await prisma.project.update({ where: { id: projectId }, data: { status } });
 }
 
@@ -206,9 +213,9 @@ describe('project lifecycle', () => {
     await submitProject(project.id, authorId);
 
     const results = await Promise.all([
-      applyVotingOutcome(project.id, 'APPROVED'),
-      applyVotingOutcome(project.id, 'REJECTED'),
-      applyVotingOutcome(project.id, 'APPROVED')
+      applyResult(project.id, 'APPROVED'),
+      applyResult(project.id, 'REJECTED'),
+      applyResult(project.id, 'APPROVED')
     ]);
 
     expect(results.filter((result) => result.success)).toHaveLength(1);
@@ -224,7 +231,7 @@ describe('project lifecycle', () => {
   it('refuses a voting outcome for a draft', async () => {
     const project = await createDraft();
 
-    expect(await applyVotingOutcome(project.id, 'APPROVED')).toEqual({
+    expect(await applyResult(project.id, 'APPROVED')).toEqual({
       success: false,
       reason: 'INVALID_STATE'
     });
@@ -233,7 +240,7 @@ describe('project lifecycle', () => {
   it('keeps an approved project APPROVED until its author starts the execution', async () => {
     const project = await createDraft();
     await submitProject(project.id, authorId);
-    await applyVotingOutcome(project.id, 'APPROVED');
+    await applyResult(project.id, 'APPROVED');
 
     expect((await prisma.project.findUniqueOrThrow({ where: { id: project.id } })).status).toBe(
       'APPROVED'
@@ -273,13 +280,30 @@ describe('project lifecycle', () => {
     }
   });
 
-  it('does not submit a rejected project again', async () => {
-    const project = await createDraft();
-    await setStatus(project.id, 'REJECTED');
+  it.each(['REJECTED', 'EXPIRED'] as const)(
+    'does not submit a %s project again',
+    async (status) => {
+      const project = await createDraft();
+      await setStatus(project.id, status);
 
-    expect(await submitProject(project.id, authorId)).toEqual({
-      success: false,
-      reason: 'INVALID_STATE'
-    });
+      expect(await submitProject(project.id, authorId)).toEqual({
+        success: false,
+        reason: 'INVALID_STATE'
+      });
+    }
+  );
+
+  it('expires a voting that ended without quorum', async () => {
+    const project = await createDraft();
+    await submitProject(project.id, authorId);
+
+    expect((await applyResult(project.id, 'EXPIRED')).success).toBe(true);
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: project.id } })).status).toBe(
+      'EXPIRED'
+    );
+    expect((await eventsOf(project.id)).map((event) => event.type)).toEqual([
+      'PROJECT_SUBMITTED',
+      'PROJECT_EXPIRED'
+    ]);
   });
 });

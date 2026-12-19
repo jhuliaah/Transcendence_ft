@@ -14,7 +14,8 @@ const {
   projectFindUnique,
   projectFindMany,
   projectUpdateMany,
-  projectFindUniqueOrThrow
+  projectFindUniqueOrThrow,
+  lockCommunity
 } = vi.hoisted(() => ({
   transaction: vi.fn(),
   membershipFindFirst: vi.fn(),
@@ -23,8 +24,11 @@ const {
   projectFindUnique: vi.fn(),
   projectFindMany: vi.fn(),
   projectUpdateMany: vi.fn(),
-  projectFindUniqueOrThrow: vi.fn()
+  projectFindUniqueOrThrow: vi.fn(),
+  lockCommunity: vi.fn()
 }));
+
+vi.mock('./community-lifecycle', () => ({ lockCommunity }));
 
 vi.mock('../db', () => ({
   getPrisma: () => ({
@@ -85,6 +89,7 @@ beforeEach(() => {
 
   projectUpdateMany.mockResolvedValue({ count: 1 });
   projectFindUniqueOrThrow.mockResolvedValue(project);
+  lockCommunity.mockResolvedValue({ state: 'ACTIVE', id: 'community-1', name: 'Comunidade' });
 });
 
 describe('createProject', () => {
@@ -297,6 +302,23 @@ describe('updateProject', () => {
       },
       data: input
     });
+  });
+
+  it('refuses an author who is no longer an active member, and a removed community', async () => {
+    membershipFindFirst.mockResolvedValue(null);
+
+    expect(await updateProject('project-1', 'user-1', input)).toEqual({
+      success: false,
+      reason: 'NOT_ACTIVE_MEMBER'
+    });
+
+    lockCommunity.mockResolvedValue({ state: 'DELETED' });
+
+    expect(await updateProject('project-1', 'user-1', input)).toEqual({
+      success: false,
+      reason: 'PROJECT_NOT_FOUND'
+    });
+    expect(projectUpdateMany).not.toHaveBeenCalled();
   });
 
   it('rejects invalid input without accessing the database', async () => {
