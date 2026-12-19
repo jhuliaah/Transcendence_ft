@@ -1,5 +1,7 @@
 import { error, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
+import { getPrisma } from '../../../../../../lib/server/db';
+import { announceEvents } from '../../../../../../lib/server/chat/announce';
 import { submitProject } from '../../../../../../lib/server/services/project';
 
 // There is nothing to show here: submitting is a POST from the edit page.
@@ -32,8 +34,20 @@ export const actions: Actions = {
         error(422, 'O projeto ainda não está pronto para ser submetido.');
       }
 
+      if (result.reason === 'NO_ELIGIBLE_VOTERS') {
+        error(422, 'Nenhum membro pode votar neste projeto pelas regras da comunidade.');
+      }
+
       error(409, 'Este projeto não está mais em rascunho.');
     }
+
+    // The proposal is saved: tell whoever has the conversation open, so the card appears.
+    const proposal = await getPrisma().proposal.findUnique({
+      where: { projectId: params.projectId },
+      select: { event: true }
+    });
+
+    if (proposal) announceEvents(params.id, [proposal.event]);
 
     redirect(303, `/communities/${params.id}`);
   }

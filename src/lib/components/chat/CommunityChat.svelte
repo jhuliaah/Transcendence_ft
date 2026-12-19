@@ -4,7 +4,10 @@
   import type { ChatStore } from '#lib/chat/chat-store.svelte.ts';
   import { buildTimeline } from '#lib/chat/timeline.ts';
   import Alert from '#lib/components/ui/Alert.svelte';
-  import VoteBar from '#lib/components/voting/VoteBar.svelte';
+  import ProposalCard from '#lib/components/voting/ProposalCard.svelte';
+  import ResultNotice from '#lib/components/voting/ResultNotice.svelte';
+  import { parseProposalContent } from '#lib/governance/events.ts';
+  import type { ProposalView } from '#lib/voting/view.ts';
   import Icon from '#lib/components/ui/Icon.svelte';
   import ChatComposer from './ChatComposer.svelte';
   import DraftsMenu from './DraftsMenu.svelte';
@@ -17,6 +20,7 @@
     userId: string;
     // userId -> display name of the active members.
     memberNames: Record<string, string>;
+    proposals: ProposalView[];
     infoOpen: boolean;
     onToggleInfo: () => void;
     myDrafts: {
@@ -26,7 +30,8 @@
     }[];
   }
 
-  let { chat, community, userId, memberNames, myDrafts, infoOpen, onToggleInfo }: Props = $props();
+  let { chat, community, userId, memberNames, myDrafts, proposals, infoOpen, onToggleInfo }: Props =
+    $props();
 
   let list: HTMLOListElement | undefined = $state();
 
@@ -48,6 +53,18 @@
   function authorName(authorId: string): string {
     // Unknown: left the community, or joined after this page loaded.
     return memberNames[authorId] ?? 'Membro';
+  }
+
+  // The title of a proposal, for the notice of its result.
+  function titleOf(eventId: string | null): string | null {
+    const event = chat.events.find((candidate) => candidate.id === eventId);
+    if (!event) return null;
+
+    try {
+      return parseProposalContent(event.content).title;
+    } catch {
+      return null;
+    }
   }
 
   // Keep the newest message in view, like any chat.
@@ -111,8 +128,6 @@
     </div>
   </header>
 
-  <VoteBar />
-
   <ol
     bind:this={list}
     aria-label="Mensagens"
@@ -126,6 +141,18 @@
             {item.label}
           </span>
         </li>
+      {:else if item.type === 'proposal'}
+        <ProposalCard
+          communityId={community.id}
+          eventId={item.eventId}
+          authorName={authorName(item.authorId)}
+          proposal={item.proposal}
+          view={proposals.find((view) => view.eventId === item.eventId) ?? null}
+          {memberNames}
+          now={new Date()}
+        />
+      {:else if item.type === 'result'}
+        <ResultNotice result={item.result} title={titleOf(item.proposalEventId)} />
       {:else}
         <MessageBubble
           message={item}

@@ -30,6 +30,7 @@ function renderDetails(
       canManageJoinRequests: false,
       chat: null,
       myDrafts: [],
+      proposals: [],
       requests: [],
       unreadNotificationCount: 0
     }

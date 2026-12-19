@@ -63,3 +63,37 @@ export type ProposalTaskSnapshot = z.infer<typeof proposalTaskSchema>;
 export function parseProposalContent(content: string): ProposalContent {
   return proposalContentSchema.parse(JSON.parse(content));
 }
+
+export const COMMENT_MAX_CHARS = 1000;
+
+// 4111: a vote. A No says what it asks for (changes or a veto) and why. A veto counts as a
+// No: what else it means is up to the community rules.
+export const voteContentSchema = z.discriminatedUnion('choice', [
+  z.object({ choice: z.literal('yes') }),
+  z.object({
+    choice: z.literal('no'),
+    objection: z.enum(['change', 'veto']),
+    comment: z.string().trim().min(1, 'Comment is required').max(COMMENT_MAX_CHARS)
+  })
+]);
+
+export type VoteContent = z.infer<typeof voteContentSchema>;
+
+// 4112: the result, written by the system when the voting closes.
+export const resultContentSchema = z.object({
+  outcome: z.enum(['APPROVED', 'REJECTED', 'EXPIRED']),
+  eligible: z.number().int().min(1),
+  yes: z.number().int().min(0),
+  no: z.number().int().min(0),
+  closedAt: z.iso.datetime()
+});
+
+export type ResultContent = z.infer<typeof resultContentSchema>;
+
+export function parseVoteContent(content: string): VoteContent {
+  return voteContentSchema.parse(JSON.parse(content));
+}
+
+export function parseResultContent(content: string): ResultContent {
+  return resultContentSchema.parse(JSON.parse(content));
+}

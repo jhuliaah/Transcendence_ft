@@ -1,9 +1,12 @@
 <script lang="ts">
   import type { ComponentProps } from 'svelte';
   import { onDestroy, onMount } from 'svelte';
+  import { invalidate } from '$app/navigation';
   import { ChatStore } from '#lib/chat/chat-store.svelte.ts';
   import type { ChatConversation } from '#lib/chat/types.ts';
   import type { CommunityDetails } from '#lib/types/community.ts';
+  import { GOVERNANCE_KINDS } from '#lib/governance/events.ts';
+  import type { ProposalView } from '#lib/voting/view.ts';
   import ChatSidebar from './ChatSidebar.svelte';
   import CommunityChat from './CommunityChat.svelte';
   import CommunityInfoPanel from './CommunityInfoPanel.svelte';
@@ -17,6 +20,7 @@
     canManageJoinRequests: boolean;
     requests: ComponentProps<typeof CommunityInfoPanel>['requests'];
     myDrafts: CommunityDraft[];
+    proposals: ProposalView[];
   }
 
   let {
@@ -27,7 +31,8 @@
     canConfigure,
     canManageJoinRequests,
     requests,
-    myDrafts
+    myDrafts,
+    proposals
   }: Props = $props();
 
   // The page remounts this component per community ({#key}), so reading the props once is fine.
@@ -57,7 +62,8 @@
 
   // The list shows the newest message of this chat as soon as it arrives.
   const liveConversations = $derived.by(() => {
-    const last = chat.events.at(-1);
+    // Only messages: proposals, votes and results are not text to preview.
+    const last = chat.events.findLast((event) => event.kind === 1);
     if (!last) return conversations;
 
     return conversations.map((conversation) =>
@@ -81,6 +87,17 @@
     updatedAt: Date;
   };
 
+  // A proposal, a vote or a result arrived: the counts on the cards come from the server.
+  let governanceSeen = 0;
+  $effect(() => {
+    const count = chat.events.filter((event) => GOVERNANCE_KINDS.includes(event.kind)).length;
+
+    if (count !== governanceSeen) {
+      governanceSeen = count;
+      void invalidate('chat:votes');
+    }
+  });
+
   onMount(() => chat.connectChat());
   onDestroy(() => chat.disconnectChat());
 </script>
@@ -96,6 +113,7 @@
     {userId}
     {memberNames}
     {myDrafts}
+    {proposals}
     {infoOpen}
     onToggleInfo={toggleInfo}
   />

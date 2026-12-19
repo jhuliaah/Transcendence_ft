@@ -11,8 +11,8 @@ export async function cleanupTestData({
   userEmails = [],
   communityNames = []
 }: CleanupTestDataInput) {
-  // A voting restricts deleting its community, its project, its events and its voters, so it
-  // goes first, then the events.
+  // A voting restricts deleting its community, its project, its events and its voters, and a
+  // vote restricts deleting its voter, so votes go first, then the voting, then the events.
   if (communityNames.length > 0 || userEmails.length > 0) {
     const proposalWhere = {
       OR: [
@@ -22,6 +22,7 @@ export async function cleanupTestData({
       ]
     };
 
+    await prisma.vote.deleteMany({ where: { voter: { proposal: proposalWhere } } });
     await prisma.proposalVoter.deleteMany({ where: { proposal: proposalWhere } });
     await prisma.proposal.deleteMany({ where: proposalWhere });
   }

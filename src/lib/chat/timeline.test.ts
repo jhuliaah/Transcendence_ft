@@ -47,13 +47,11 @@ describe('buildTimeline', () => {
       NOW
     );
 
-    expect(items.map((item) => (item.type === 'day' ? item.label : item.content))).toEqual([
-      'Ontem',
-      'oi',
-      'oi',
-      'Hoje',
-      'oi'
-    ]);
+    expect(
+      items.map((item) =>
+        item.type === 'day' ? item.label : item.type === 'message' ? item.content : item.type
+      )
+    ).toEqual(['Ontem', 'oi', 'oi', 'Hoje', 'oi']);
   });
 
   it('groups messages of the same person sent close together', () => {
@@ -116,5 +114,106 @@ describe('buildTimeline', () => {
       'Ontem',
       'Hoje'
     ]);
+  });
+});
+
+describe('buildTimeline with governance events', () => {
+  const proposalContent = JSON.stringify({
+    type: 'project',
+    projectId: 'p1',
+    title: 'Site da cooperativa',
+    description: 'Descrição',
+    communityShare: 10,
+    tasks: [],
+    rules: {
+      quorumPercent: 50,
+      approvalPercent: 50,
+      votingDays: 7,
+      minCommunityShare: 0,
+      whoCanVote: 'ALL_MEMBERS',
+      minMemberDays: 0,
+      text: ''
+    },
+    closesAt: '2026-12-25T10:00:00.000Z'
+  });
+
+  function governance(kind: number, content: string, tags: string[][] = []): ChatEvent {
+    seq += 1;
+    return {
+      id: `g${seq}`,
+      seq,
+      authorId: 'arenium',
+      kind,
+      tags,
+      content,
+      createdAt: at(18, 10)
+    };
+  }
+
+  it('draws a proposal as a card and a result as a notice, and hides votes', () => {
+    const proposal = governance(4110, proposalContent);
+    const vote = governance(4111, '{"choice":"yes"}', [['e', proposal.id]]);
+    const result = governance(
+      4112,
+      JSON.stringify({
+        outcome: 'APPROVED',
+        eligible: 3,
+        yes: 2,
+        no: 0,
+        closedAt: '2026-12-18T10:00:00.000Z'
+      }),
+      [['e', proposal.id]]
+    );
+
+    const items = buildTimeline([proposal, vote, result], [], ME, NOW);
+    const types = items.map((item) => item.type);
+
+    expect(types).toEqual(['day', 'proposal', 'result']);
+
+    const card = items[1];
+    expect(card.type === 'proposal' && card.proposal?.title).toBe('Site da cooperativa');
+    const notice = items[2];
+    expect(notice.type === 'result' && notice.proposalEventId).toBe(proposal.id);
+  });
+
+  it('keeps an unreadable proposal as a card without content', () => {
+    const items = buildTimeline([governance(4110, 'not json')], [], ME, NOW);
+
+    expect(items[1]).toMatchObject({ type: 'proposal', proposal: null });
+  });
+
+  it('ends a group of messages when a card comes in between', () => {
+    const items = buildTimeline(
+      [event('a', at(18, 9)), governance(4110, proposalContent), event('a', at(18, 11))],
+      [],
+      ME,
+      NOW
+    );
+
+    const texts = messages(items);
+    expect(texts.map((message) => message.firstOfGroup)).toEqual([true, true]);
+    expect(texts.map((message) => message.lastOfGroup)).toEqual([true, true]);
+  });
+
+  it('quotes the message a reply points at, and the proposal when it is the target', () => {
+    const original = event('a', at(18, 9), 'Alguém viu o prazo?');
+    const proposal = governance(4110, proposalContent);
+    seq += 1;
+    const answer: ChatEvent = {
+      id: `r${seq}`,
+      seq,
+      authorId: 'b',
+      kind: 1,
+      tags: [['e', original.id]],
+      content: 'Sim, é dia 25.',
+      createdAt: at(18, 12)
+    };
+    seq += 1;
+    const aboutProposal: ChatEvent = { ...answer, id: `r${seq}`, seq, tags: [['e', proposal.id]] };
+
+    const sent = messages(buildTimeline([original, proposal, answer, aboutProposal], [], ME, NOW));
+    expect(sent[1].replyTo).toMatchObject({ authorId: 'a', text: 'Alguém viu o prazo?' });
+    expect(sent[2].replyTo).toMatchObject({ isProposal: true, text: 'Site da cooperativa' });
+    expect(sent[0].replyTo).toBeNull();
   });
 });

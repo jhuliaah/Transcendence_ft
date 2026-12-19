@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { parseProposalContent, projectProposalContentSchema } from './events';
+import {
+  parseProposalContent,
+  parseResultContent,
+  parseVoteContent,
+  projectProposalContentSchema,
+  resultContentSchema,
+  voteContentSchema
+} from './events';
 
 const rules = {
   quorumPercent: 50,
@@ -44,5 +51,52 @@ describe('proposal content', () => {
 
   it('throws when the stored text is not valid JSON', () => {
     expect(() => parseProposalContent('not json')).toThrow();
+  });
+});
+
+describe('vote content', () => {
+  it('accepts a Yes with nothing else', () => {
+    expect(parseVoteContent('{"choice":"yes"}')).toEqual({ choice: 'yes' });
+  });
+
+  it('accepts a No with its objection and comment, and trims the comment', () => {
+    expect(
+      voteContentSchema.parse({ choice: 'no', objection: 'change', comment: '  Falta o prazo.  ' })
+    ).toEqual({ choice: 'no', objection: 'change', comment: 'Falta o prazo.' });
+    expect(
+      voteContentSchema.safeParse({ choice: 'no', objection: 'veto', comment: 'Não.' }).success
+    ).toBe(true);
+  });
+
+  it.each([
+    ['a No without objection', { choice: 'no', comment: 'x' }],
+    ['a No without comment', { choice: 'no', objection: 'change' }],
+    ['a No with a blank comment', { choice: 'no', objection: 'change', comment: '   ' }],
+    ['a No with an unknown objection', { choice: 'no', objection: 'maybe', comment: 'x' }],
+    ['a comment above the limit', { choice: 'no', objection: 'veto', comment: 'a'.repeat(1001) }],
+    ['an unknown choice', { choice: 'maybe' }]
+  ])('refuses %s', (_name, value) => {
+    expect(voteContentSchema.safeParse(value).success).toBe(false);
+  });
+});
+
+describe('result content', () => {
+  const result = {
+    outcome: 'APPROVED',
+    eligible: 10,
+    yes: 6,
+    no: 1,
+    closedAt: '2026-12-22T14:03:00.000Z'
+  };
+
+  it('accepts the three outcomes', () => {
+    for (const outcome of ['APPROVED', 'REJECTED', 'EXPIRED']) {
+      expect(parseResultContent(JSON.stringify({ ...result, outcome })).outcome).toBe(outcome);
+    }
+  });
+
+  it('refuses an unknown outcome and negative counts', () => {
+    expect(resultContentSchema.safeParse({ ...result, outcome: 'OPEN' }).success).toBe(false);
+    expect(resultContentSchema.safeParse({ ...result, yes: -1 }).success).toBe(false);
   });
 });
