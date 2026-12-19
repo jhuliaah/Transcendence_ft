@@ -8,7 +8,6 @@
   import type { LayoutProps } from './$types';
   import NotificationsLink from '../lib/components/notifications/NotificationsLink.svelte';
   import Avatar from '../lib/components/ui/Avatar.svelte';
-  import { stableTone } from '../lib/tones';
 
   let { children, data }: LayoutProps = $props();
 
@@ -19,7 +18,7 @@
   const focusRing =
     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500';
 
-  const navLink = `inline-flex min-h-11 items-center border-b-[3px] px-2 text-label font-bold whitespace-nowrap transition hover:text-white sm:px-3 ${focusRing}`;
+  const navLink = `inline-flex min-h-11 items-center border-b-[3px] px-2 text-[15px] font-bold whitespace-nowrap transition hover:text-white sm:px-3 ${focusRing}`;
 
   function state(current: boolean): string {
     return current ? 'border-gold-500 text-white' : 'border-transparent text-blue-200';
@@ -32,12 +31,13 @@
   <link rel="icon" href={favicon} />
 </svelte:head>
 
-<div class="flex min-h-dvh flex-col">
-  <!-- 64px tall (h-16): the conversation discounts this height to fit the window. -->
-  <header class="h-16 shrink-0 bg-navy-900 text-white">
+<!-- The conversation takes exactly the window, whatever the height of the header; only very short
+     windows scroll. -->
+<div class={['flex flex-col', isChat ? 'h-dvh min-h-[600px]' : 'min-h-dvh']}>
+  <header class="shrink-0 bg-navy-900 text-white">
     <div
       class={[
-        'flex h-full items-center justify-between gap-2',
+        'flex flex-wrap items-center justify-between gap-x-6 gap-y-1 py-2.5',
         isChat ? 'px-5' : 'mx-auto max-w-page px-5 md:px-6'
       ]}
     >
@@ -47,10 +47,10 @@
         class="flex min-h-11 shrink-0 items-center gap-2.5 rounded-item {focusRing}"
       >
         <img src={logo} alt="" class="h-9 w-auto" />
-        <span class="text-heading font-extrabold max-sm:hidden">Arenium</span>
+        <span class="text-heading font-extrabold">Arenium</span>
       </a>
 
-      <nav aria-label="Principal" class="flex min-w-0 items-center sm:gap-1.5">
+      <nav aria-label="Principal" class="flex max-w-full min-w-0 items-center gap-1.5 max-sm:-ml-2">
         <a
           href={resolve('/')}
           aria-current={path === resolve('/') ? 'page' : undefined}
@@ -75,7 +75,8 @@
             aria-current={onProfile ? 'page' : undefined}
             class={[navLink, state(onProfile), 'min-w-0 gap-2 text-white']}
           >
-            <Avatar {name} size="2xs" tone={stableTone(data.user.id)} />
+            <!-- Always light: some of the stable tones would vanish on the navy header. -->
+            <Avatar {name} size="2xs" tone="light" />
             <span class="max-w-28 truncate sm:max-w-48">{name}</span>
           </a>
         {:else}
@@ -98,7 +99,7 @@
     </div>
   </header>
 
-  <div class="flex-1">
+  <div class={['flex-1', isChat && 'min-h-0']}>
     {@render children()}
   </div>
 

@@ -20,7 +20,7 @@
 
 {#if data.chat}
   <!-- Active members: the community is a chat, laid out like WhatsApp Web. -->
-  <main>
+  <main class="h-full">
     {#key community.id}
       <CommunityWorkspace
         {community}

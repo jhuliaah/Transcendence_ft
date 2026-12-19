@@ -107,7 +107,13 @@ users with a valid invitation for private communities. Active community members 
 workspace for real-time chat. Active owners and admins can review pending join requests and manage
 settings from the community page. Anyone else sees the public page of the community, where they can join,
 ask to join, cancel the request or answer an invitation; visitors sign in first and come back to it
-(`?next=`, internal paths only). `POST /logout` revokes the current session, `/health` checks the
+(`?next=`, internal paths only).
+
+The voting blocks on the home page, the public community page and the conversation
+(`src/lib/components/voting/`) are design only: voting has no backend yet, so they show a fixed example,
+marked as such, and cannot be clicked. `example.ts` says what to change when voting exists.
+
+`POST /logout` revokes the current session, `/health` checks the
 database connection, and community and friendship workflows generate persistent notifications.
 Users can mark an individual notification or all notifications as read.
 

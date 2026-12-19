@@ -141,6 +141,7 @@ test.describe('Community deletion E2E', () => {
 
     await page.goto(`/communities/${community.id}`);
     await page.waitForLoadState('networkidle');
+    await page.getByRole('button', { name: 'Sobre a comunidade' }).click();
     await page.getByRole('link', { name: 'Configurações' }).click();
 
     await expect(page).toHaveURL(new RegExp(`/communities/${community.id}/settings$`));
@@ -154,6 +155,9 @@ test.describe('Community deletion E2E', () => {
 
       await page.goto(`/communities/${community.id}`);
 
+      await page.waitForLoadState('networkidle');
+      await page.getByRole('button', { name: 'Sobre a comunidade' }).click();
+      await expect(page.getByRole('heading', { name: 'Sobre a comunidade' })).toBeVisible();
       await expect(page.getByRole('link', { name: 'Configurações' })).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Remover comunidade' })).toHaveCount(0);
 

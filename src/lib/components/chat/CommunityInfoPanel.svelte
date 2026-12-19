@@ -1,19 +1,22 @@
 <script lang="ts">
   import type { ComponentProps } from 'svelte';
+  import { resolve } from '$app/paths';
   import CommunityJoinRequests from '#lib/components/community/CommunityJoinRequests.svelte';
   import ParticipationBadge from '#lib/components/ParticipationBadge.svelte';
   import CommunitySeal from '#lib/components/community/CommunitySeal.svelte';
+  import Button from '#lib/components/ui/Button.svelte';
   import IconButton from '#lib/components/ui/IconButton.svelte';
   import type { CommunityDetails } from '#lib/types/community.ts';
 
   interface Props {
     community: CommunityDetails;
+    canConfigure: boolean;
     canManageJoinRequests: boolean;
     requests: ComponentProps<typeof CommunityJoinRequests>['initialRequests'];
     onClose: () => void;
   }
 
-  let { community, canManageJoinRequests, requests, onClose }: Props = $props();
+  let { community, canConfigure, canManageJoinRequests, requests, onClose }: Props = $props();
 
   const createdAt = $derived(
     new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long' }).format(community.createdAt)
@@ -28,9 +31,9 @@
   <header
     class="sticky top-0 z-10 flex items-center gap-2 border-b border-line bg-white px-3 py-2.5"
   >
-    <IconButton icon="close" label="Fechar dados da comunidade" variant="ghost" onclick={onClose} />
+    <IconButton icon="close" label="Fechar" variant="ghost" onclick={onClose} />
     <h2 id="community-info-title" class="text-subheading font-extrabold text-navy-900">
-      Dados da comunidade
+      Sobre a comunidade
     </h2>
   </header>
 
@@ -41,6 +44,16 @@
       Comunidade · {community.memberCount === 1 ? '1 membro' : `${community.memberCount} membros`}
     </p>
     <ParticipationBadge participation={community.participation} />
+    {#if canConfigure}
+      <Button
+        variant="secondary"
+        size="sm"
+        class="mt-2"
+        href={resolve('/communities/[id]/settings', { id: community.id })}
+      >
+        Configurações
+      </Button>
+    {/if}
   </div>
 
   <div class="border-b border-line px-5 py-4">

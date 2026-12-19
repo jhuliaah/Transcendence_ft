@@ -85,8 +85,8 @@
   onDestroy(() => chat.disconnectChat());
 </script>
 
-<div class="flex h-[calc(100dvh-64px)] min-h-[480px] overflow-hidden bg-white">
-  <div class="hidden w-[320px] shrink-0 md:flex lg:w-[360px]">
+<div class="flex h-full overflow-hidden bg-white">
+  <div class="hidden w-[300px] shrink-0 md:flex">
     <ChatSidebar conversations={liveConversations} activeId={community.id} {userId} />
   </div>
 
@@ -96,7 +96,6 @@
     {userId}
     {memberNames}
     {myDrafts}
-    {canConfigure}
     {infoOpen}
     onToggleInfo={toggleInfo}
   />
@@ -108,6 +107,12 @@
       desktopInfo ? 'lg:static lg:z-auto lg:flex' : 'lg:hidden'
     ]}
   >
-    <CommunityInfoPanel {community} {canManageJoinRequests} {requests} onClose={closeInfo} />
+    <CommunityInfoPanel
+      {community}
+      {canConfigure}
+      {canManageJoinRequests}
+      {requests}
+      onClose={closeInfo}
+    />
   </div>
 </div>

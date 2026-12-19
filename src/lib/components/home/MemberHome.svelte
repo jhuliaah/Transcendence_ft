@@ -4,6 +4,7 @@
   import { listTimeLabel } from '#lib/chat/timeline.ts';
   import type { ChatConversation } from '#lib/chat/types.ts';
   import CommunitySeal from '#lib/components/community/CommunitySeal.svelte';
+  import PendingVoteCard from '#lib/components/voting/PendingVoteCard.svelte';
   import Button from '#lib/components/ui/Button.svelte';
 
   interface Props {
@@ -27,6 +28,8 @@
 
 <main class="mx-auto flex w-full max-w-page flex-col gap-9 px-5 pt-9 pb-14 md:px-6">
   <h1 class="text-h1 font-extrabold text-navy-900">Início</h1>
+
+  <PendingVoteCard />
 
   <section aria-labelledby="my-communities-title" class="flex flex-col gap-4">
     <div class="flex flex-wrap items-center justify-between gap-3">

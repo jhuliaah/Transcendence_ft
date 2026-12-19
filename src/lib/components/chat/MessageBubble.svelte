@@ -29,12 +29,12 @@
   class={[
     'flex',
     message.mine ? 'justify-end' : 'justify-start',
-    message.firstOfGroup ? 'mt-2.5' : 'mt-0.5'
+    message.firstOfGroup ? 'mt-3.5' : 'mt-1'
   ]}
 >
   {#if !message.mine}
     <!-- The avatar appears once per group, like in WhatsApp; the space keeps bubbles aligned. -->
-    <div class="mr-2 w-[34px] shrink-0">
+    <div class="mr-3 w-10 shrink-0">
       {#if message.firstOfGroup}
         <!-- Name and avatar lead to the author's profile, where a friend request can be sent.
              The name is the accessible link; the avatar is a mouse shortcut only. -->
@@ -43,7 +43,7 @@
           tabindex="-1"
           aria-hidden="true"
         >
-          <Avatar name={authorName} size="xs" {tone} />
+          <Avatar name={authorName} size="sm" {tone} />
         </a>
       {/if}
     </div>
@@ -52,9 +52,9 @@
   <div class="flex max-w-[78%] flex-col md:max-w-[65%]">
     <div
       class={[
-        'rounded-[14px] px-3 pt-1.5 pb-1.5 shadow-[0_1px_0.5px_rgb(0_26_50/0.13)]',
+        'rounded-[18px] px-4 py-2.5',
         message.mine ? 'bg-blue-800 text-white' : 'bg-white text-ink',
-        message.firstOfGroup && (message.mine ? 'rounded-tr-[4px]' : 'rounded-tl-[4px]'),
+        message.firstOfGroup && (message.mine ? 'rounded-tr-[6px]' : 'rounded-tl-[6px]'),
         message.status !== 'sent' && 'opacity-80'
       ]}
     >
@@ -62,29 +62,31 @@
         <p class="mb-0.5">
           <a
             href={resolve('/perfil/[id]', { id: message.authorId })}
-            class={['text-label font-extrabold underline underline-offset-2', nameColors[tone]]}
+            class={[
+              'text-[15px] font-extrabold underline underline-offset-[3px]',
+              nameColors[tone]
+            ]}
             title="Ver perfil de {authorName}">{authorName}</a
           >
         </p>
       {/if}
 
       <!-- Always as text, never {@html}: this is what blocks XSS. -->
-      <p class="text-body break-words whitespace-pre-wrap">
-        {message.content}<span
-          class={[
-            'relative top-[5px] float-right ml-3 inline-flex items-center gap-1 text-micro select-none',
-            message.mine ? 'text-blue-200' : 'text-gray-500'
-          ]}
-        >
-          {#if message.status === 'sending'}
-            <span>Enviando…</span>
-          {:else if message.status === 'failed'}
-            <Icon name="alert" size={12} />
-            <span>Não enviada</span>
-          {:else if message.createdAt}
-            <time datetime={message.createdAt.toISOString()}>{timeLabel(message.createdAt)}</time>
-          {/if}
-        </span>
+      <p class="text-body break-words whitespace-pre-wrap">{message.content}</p>
+      <p
+        class={[
+          'mt-0.5 flex items-center gap-1 text-meta',
+          message.mine ? 'text-blue-200' : 'text-gray-600'
+        ]}
+      >
+        {#if message.status === 'sending'}
+          <span>Enviando…</span>
+        {:else if message.status === 'failed'}
+          <Icon name="alert" size={12} />
+          <span>Não enviada</span>
+        {:else if message.createdAt}
+          <time datetime={message.createdAt.toISOString()}>{timeLabel(message.createdAt)}</time>
+        {/if}
       </p>
     </div>
 
