@@ -4,6 +4,9 @@
   import Alert from '#lib/components/ui/Alert.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import Modal from '#lib/components/ui/Modal.svelte';
+  import Select from '#lib/components/ui/Select.svelte';
+  import TextArea from '#lib/components/ui/TextArea.svelte';
+  import TextField from '#lib/components/ui/TextField.svelte';
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
@@ -52,125 +55,81 @@
 </script>
 
 <svelte:head>
-  <title>Community settings</title>
-  <meta name="description" content="Edit the settings of your community." />
+  <title>Configurações | Arenium</title>
+  <meta name="description" content="Edite as configurações da sua comunidade." />
 </svelte:head>
 
-<main class="mx-auto max-w-2xl p-6">
-  <h1 class="mb-2 text-3xl font-bold">Community settings</h1>
-
-  <p class="mb-6 text-gray-600">Only the owner of the community can change these settings.</p>
+<main class="mx-auto flex max-w-2xl flex-col gap-6 px-5 py-9">
+  <div>
+    <h1 class="text-h1 font-extrabold text-navy-900">Configurações</h1>
+    <p class="mt-2 text-slate-body">Só quem é dono da comunidade pode mudar estes dados.</p>
+  </div>
 
   {#if form?.success}
-    <div class="mb-4 rounded border border-green-600 p-3 text-green-700" role="status">
-      Settings saved.
-    </div>
+    <Alert tone="success">Configurações salvas.</Alert>
   {/if}
 
   {#if form?.message}
-    <div class="mb-4 rounded border border-red-500 p-3 text-red-700" role="alert">
-      {form.message}
-    </div>
+    <Alert tone="danger">{form.message}</Alert>
   {/if}
 
-  <form method="POST" class="space-y-6">
-    <div>
-      <label for="name" class="mb-1 block font-medium">Community name</label>
-
-      <input
-        id="name"
-        name="name"
-        type="text"
-        required
-        maxlength="100"
-        value={current.name}
-        class="w-full rounded border p-2"
-        aria-invalid={Boolean(form?.errors?.name?.length)}
-      />
-
-      {#if form?.errors?.name?.[0]}
-        <p class="mt-1 text-sm text-red-600">{form.errors.name[0]}</p>
-      {/if}
-    </div>
-
-    <div>
-      <label for="description" class="mb-1 block font-medium">Description</label>
-
-      <textarea
-        id="description"
-        name="description"
-        rows="4"
-        maxlength="2000"
-        class="w-full resize-y rounded border p-2"
-        aria-invalid={Boolean(form?.errors?.description?.length)}
-        >{current.description ?? ''}</textarea
-      >
-
-      {#if form?.errors?.description?.[0]}
-        <p class="mt-1 text-sm text-red-600">{form.errors.description[0]}</p>
-      {/if}
-    </div>
-
-    <div>
-      <label for="visibility" class="mb-1 block font-medium">Visibility</label>
-
-      <select
-        id="visibility"
+  <form method="POST" class="flex flex-col gap-5">
+    <TextField
+      label="Nome da comunidade"
+      name="name"
+      required
+      maxlength={100}
+      value={current.name}
+      error={form?.errors?.name?.[0]}
+    />
+    <TextArea
+      label="Descrição"
+      name="description"
+      maxlength={2000}
+      hint="Conte para que serve a comunidade."
+      value={current.description ?? ''}
+      error={form?.errors?.description?.[0]}
+    />
+    <div class="flex flex-col gap-1.5">
+      <Select
+        label="Quem pode ver"
         name="visibility"
+        options={[
+          { value: 'PUBLIC', label: 'Pública' },
+          { value: 'PRIVATE', label: 'Privada' }
+        ]}
         value={current.visibility}
-        class="w-full rounded border p-2"
-        aria-invalid={Boolean(form?.errors?.visibility?.length)}
-      >
-        <option value="PUBLIC">Public</option>
-        <option value="PRIVATE">Private</option>
-      </select>
-
-      {#if form?.errors?.visibility?.[0]}
-        <p class="mt-1 text-sm text-red-600">{form.errors.visibility[0]}</p>
-      {/if}
-    </div>
-
-    <div>
-      <label for="joinPolicy" class="mb-1 block font-medium">Join policy</label>
-
-      <select
-        id="joinPolicy"
-        name="joinPolicy"
-        value={current.joinPolicy}
-        class="w-full rounded border p-2"
-        aria-invalid={Boolean(form?.errors?.joinPolicy?.length)}
-      >
-        <option value="OPEN">Open</option>
-        <option value="APPROVAL">Approval required</option>
-      </select>
-
-      <p class="mt-1 text-sm text-gray-600">
-        Changing the policy does not affect requests that are already pending.
+        error={form?.errors?.visibility?.[0]}
+      />
+      <p class="text-meta text-gray-600">
+        A pública aparece na lista de comunidades. A privada só é vista por quem participa ou foi
+        convidado.
       </p>
-
-      {#if form?.errors?.joinPolicy?.[0]}
-        <p class="mt-1 text-sm text-red-600">{form.errors.joinPolicy[0]}</p>
-      {/if}
     </div>
-
-    <div class="flex justify-end gap-3">
-      <a
-        href={resolve('/dashboard')}
-        class="rounded border px-4 py-2 font-medium hover:bg-gray-100"
-      >
-        Back
-      </a>
-
-      <button
-        type="submit"
-        class="rounded bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700"
-      >
-        Save settings
-      </button>
+    <div class="flex flex-col gap-1.5">
+      <Select
+        label="Como participar"
+        name="joinPolicy"
+        options={[
+          { value: 'OPEN', label: 'Entrada aberta' },
+          { value: 'APPROVAL', label: 'Com aprovação' }
+        ]}
+        value={current.joinPolicy}
+        error={form?.errors?.joinPolicy?.[0]}
+      />
+      <p class="text-meta text-gray-600">
+        Mudar esta opção não altera os pedidos que já estão pendentes.
+      </p>
+    </div>
+    <div class="flex flex-wrap justify-end gap-3">
+      <Button variant="secondary" href={resolve('/communities/[id]', { id: data.community.id })}>
+        Voltar
+      </Button>
+      <Button type="submit" variant="accent">Salvar</Button>
     </div>
   </form>
 
-  <section class="mt-10 border-t border-line pt-8" aria-labelledby="remove-community-title">
+  <section class="mt-4 border-t border-line pt-8" aria-labelledby="remove-community-title">
     <h2 id="remove-community-title" class="mb-2 text-xl font-extrabold text-navy-900">
       Remover comunidade
     </h2>

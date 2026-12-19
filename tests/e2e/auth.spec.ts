@@ -21,15 +21,13 @@ test.describe('Authentication E2E', () => {
 
     await page.goto('/cadastro');
 
-    await page.getByLabel('Name (optional)').fill(user.name);
-    await page.getByLabel('Email').fill(user.email);
-    await page.getByLabel('Password').fill(user.password);
+    await page.getByLabel('Nome (opcional)').fill(user.name);
+    await page.getByLabel('E-mail').fill(user.email);
+    await page.getByLabel('Senha').fill(user.password);
 
-    await page.getByRole('button', { name: 'Create account' }).click();
+    await page.getByRole('button', { name: 'Criar conta' }).click();
 
-    await expect(page.getByRole('alert')).toContainText(
-      'An account with this email already exists.'
-    );
+    await expect(page.getByRole('alert')).toContainText('Já existe uma conta com este e-mail.');
   });
 
   test('rejects registration with an invalid email', async ({ page }) => {
@@ -37,12 +35,12 @@ test.describe('Authentication E2E', () => {
 
     await disableNativeValidation(page);
 
-    await page.getByLabel('Email').fill('invalid-email');
-    await page.getByLabel('Password').fill('valid-password-123');
+    await page.getByLabel('E-mail').fill('invalid-email');
+    await page.getByLabel('Senha').fill('valid-password-123');
 
-    await page.getByRole('button', { name: 'Create account' }).click();
+    await page.getByRole('button', { name: 'Criar conta' }).click();
 
-    await expect(page.getByText('Invalid email address')).toBeVisible();
+    await expect(page.getByText('Informe um e-mail válido.')).toBeVisible();
   });
 
   test('rejects registration with a short password', async ({ page }) => {
@@ -50,23 +48,22 @@ test.describe('Authentication E2E', () => {
 
     await disableNativeValidation(page);
 
-    await page.getByLabel('Email').fill('short-password@example.com');
-    await page.getByLabel('Password').fill('1234567');
+    await page.getByLabel('E-mail').fill('short-password@example.com');
+    await page.getByLabel('Senha').fill('1234567');
 
-    await page.getByRole('button', { name: 'Create account' }).click();
+    await page.getByRole('button', { name: 'Criar conta' }).click();
 
-    await expect(page.getByText('Password must contain at least 8 characters')).toBeVisible();
+    await expect(page.getByText('A senha precisa ter pelo menos 8 caracteres.')).toBeVisible();
   });
 
-  test('allows a registered user to log in and access the dashboard', async ({ page }) => {
+  test('allows a registered user to log in and reach the home page', async ({ page }) => {
     const user = createTestUser();
 
     await registerUser(page, user);
     await loginUser(page, user);
 
-    await expect(page).toHaveURL(/\/dashboard$/);
-    await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
-    await expect(page.getByText(`Bem-vindo, ${user.name}!`)).toBeVisible();
+    await expect(page).toHaveURL('/');
+    await expect(page.getByRole('heading', { level: 1, name: 'Início' })).toBeVisible();
   });
 
   test('rejects login with an incorrect password', async ({ page }) => {
@@ -76,23 +73,23 @@ test.describe('Authentication E2E', () => {
 
     await page.goto('/login');
 
-    await page.getByLabel('Email').fill(user.email);
-    await page.getByLabel('Password').fill('incorrect-password-123');
+    await page.getByLabel('E-mail').fill(user.email);
+    await page.getByLabel('Senha').fill('incorrect-password-123');
 
-    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('button', { name: 'Entrar' }).click();
 
-    await expect(page.getByRole('alert')).toHaveText('Invalid email or password.');
+    await expect(page.getByRole('alert')).toHaveText('E-mail ou senha incorretos.');
   });
 
   test('rejects login with a nonexistent email', async ({ page }) => {
     await page.goto('/login');
 
-    await page.getByLabel('Email').fill('nonexistent@example.com');
-    await page.getByLabel('Password').fill('some-password-123');
+    await page.getByLabel('E-mail').fill('nonexistent@example.com');
+    await page.getByLabel('Senha').fill('some-password-123');
 
-    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('button', { name: 'Entrar' }).click();
 
-    await expect(page.getByRole('alert')).toHaveText('Invalid email or password.');
+    await expect(page.getByRole('alert')).toHaveText('E-mail ou senha incorretos.');
   });
 
   test('redirects unauthenticated visitors to login', async ({ page }) => {
@@ -101,18 +98,18 @@ test.describe('Authentication E2E', () => {
     await expect(page).toHaveURL(/\/login$/);
   });
 
-  test('keeps the user authenticated after reloading the dashboard', async ({ page }) => {
+  test('keeps the user authenticated after reloading the home page', async ({ page }) => {
     const user = createTestUser();
 
     await registerUser(page, user);
     await loginUser(page, user);
 
-    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page).toHaveURL('/');
 
     await page.reload();
 
-    await expect(page).toHaveURL(/\/dashboard$/);
-    await expect(page.getByText(`Bem-vindo, ${user.name}!`)).toBeVisible();
+    await expect(page).toHaveURL('/');
+    await expect(page.getByRole('heading', { level: 1, name: 'Início' })).toBeVisible();
   });
 
   test('revokes the session after logout', async ({ page }) => {
@@ -121,7 +118,7 @@ test.describe('Authentication E2E', () => {
     await registerUser(page, user);
     await loginUser(page, user);
 
-    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page).toHaveURL('/');
 
     // Submit the actual logout form through the browser.
     await page.goto('/perfil');

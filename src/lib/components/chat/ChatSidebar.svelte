@@ -73,7 +73,18 @@
                   </span>
                 {/if}
               </div>
-              <p class="truncate text-label text-gray-600">{preview(conversation)}</p>
+              <div class="flex items-center justify-between gap-2">
+                <p class="truncate text-label text-gray-600">{preview(conversation)}</p>
+                {#if !active && conversation.unreadCount > 0}
+                  <span
+                    class="rounded-full bg-navy-900 px-2.5 py-0.5 text-meta font-extrabold whitespace-nowrap text-white"
+                  >
+                    {conversation.unreadCount === 1
+                      ? '1 nova'
+                      : `${conversation.unreadCount} novas`}
+                  </span>
+                {/if}
+              </div>
             </div>
           </a>
         </li>

@@ -87,7 +87,7 @@ test('receives invitations, displays notifications and marks them as read', asyn
 
     expect(secondResponse.status()).toBe(201);
 
-    await recipientPage.goto('/dashboard');
+    await recipientPage.goto('/');
 
     const notificationBell = recipientPage.getByRole('link', {
       name: 'Avisos: 2 não lidos'

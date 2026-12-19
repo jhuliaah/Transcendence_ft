@@ -52,7 +52,7 @@ export const actions: Actions = {
 
       return fail(500, {
         success: false,
-        message: 'An unexpected error occurred. Please try again.',
+        message: 'Algo deu errado. Tente de novo.',
         values
       });
     }
@@ -60,7 +60,7 @@ export const actions: Actions = {
     if (!result.success) {
       return fail(400, {
         success: false,
-        message: 'The submitted data is invalid.',
+        message: 'Os dados enviados são inválidos.',
         values
       });
     }

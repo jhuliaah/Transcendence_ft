@@ -67,7 +67,7 @@ describe('registration action', () => {
       status: 409,
       data: {
         success: false,
-        message: 'An account with this email already exists.'
+        message: 'Já existe uma conta com este e-mail.'
       }
     });
   });

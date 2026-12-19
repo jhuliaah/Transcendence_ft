@@ -89,6 +89,29 @@ test.describe('Community chat E2E', () => {
     await expect(bob.page.getByTestId('chat-message')).toContainText(['Olá, comunidade!']);
   });
 
+  test('the home page counts unread messages until the chat is opened', async ({ browser }) => {
+    const alice = await signInNewUser(browser);
+    const bob = await signInNewUser(browser);
+    const community = await createCommunity([alice.id, bob.id]);
+
+    await openChat(alice.page, community.id);
+    await send(alice.page, 'Primeira');
+    await send(alice.page, 'Segunda');
+    await expect(alice.page.getByTestId('chat-message')).toHaveCount(2);
+
+    await bob.page.goto('/');
+    await expect(bob.page.getByText('2 novas')).toBeVisible();
+
+    await openChat(bob.page, community.id);
+    await bob.page.goto('/');
+    await expect(bob.page.getByText('E2E Test User: Segunda')).toBeVisible();
+    await expect(bob.page.getByText(/novas?$/)).toHaveCount(0);
+
+    // What I wrote myself is never unread.
+    await alice.page.goto('/');
+    await expect(alice.page.getByText(/novas?$/)).toHaveCount(0);
+  });
+
   test('shows message content as text, never as HTML', async ({ browser }) => {
     const alice = await signInNewUser(browser);
     const community = await createCommunity([alice.id]);

@@ -43,12 +43,13 @@ enum ProjectStatus {
 }
 
 model User {
-  id           String   @id @default(cuid())
-  email        String   @unique
-  passwordHash String?
-  name         String?
-  avatarUrl    String?
-  createdAt    DateTime @default(now())
+  id                 String   @id @default(cuid())
+  email              String   @unique
+  passwordHash       String?
+  name               String?
+  avatarUrl          String?
+  emailNotifications Boolean  @default(true)
+  createdAt          DateTime @default(now())
 
   sessions             Session[]
   oauthAccounts        OAuthAccount[]
@@ -60,7 +61,7 @@ model User {
   friendshipsAsA       Friendship[]          @relation("FriendshipUserA")
   friendshipsAsB       Friendship[]          @relation("FriendshipUserB")
   friendshipsRequested Friendship[]          @relation("FriendshipRequester")
-  projects Project[]
+  projects             Project[]
 }
 
 model Session {
@@ -97,7 +98,7 @@ model Community {
   memberships CommunityMembership[]
   invitations CommunityInvitation[]
   events      Event[]
-  projects Project[]
+  projects    Project[]
 }
 
 model CommunityMembership {
@@ -107,6 +108,8 @@ model CommunityMembership {
   role        CommunityRole    @default(MEMBER)
   status      MembershipStatus @default(PENDING)
   joinedAt    DateTime?
+  // The last chat event (Event.seq) this member has seen; later ones are unread.
+  lastReadSeq Int              @default(0)
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
 

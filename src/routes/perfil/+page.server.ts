@@ -7,6 +7,7 @@ import {
   rejectFriendRequest
 } from '../../lib/server/services/friendship';
 
+import { getEmailNotifications, setEmailNotifications } from '../../lib/server/services/profile';
 import { listMyCommunities } from '../../lib/server/services/community-listing';
 
 type ProfileCommunity = {
@@ -27,10 +28,11 @@ export const load: PageServerLoad = async ({ locals }) => {
     redirect(303, '/login');
   }
 
-  const [myCommunities, friends, friendRequests] = await Promise.all([
+  const [myCommunities, friends, friendRequests, emailNotifications] = await Promise.all([
     listMyCommunities(locals.user.id),
     listFriends(locals.user.id),
-    listReceivedRequests(locals.user.id)
+    listReceivedRequests(locals.user.id),
+    getEmailNotifications(locals.user.id)
   ]);
 
   const communities: ProfileCommunity[] = myCommunities.map((community) => ({
@@ -44,7 +46,8 @@ export const load: PageServerLoad = async ({ locals }) => {
     user: locals.user,
     communities,
     friends,
-    friendRequests
+    friendRequests,
+    emailNotifications
   };
 };
 
@@ -74,5 +77,17 @@ function answer(service: Answer) {
 
 export const actions: Actions = {
   acceptFriend: answer(acceptFriendRequest),
-  rejectFriend: answer(rejectFriendRequest)
+  rejectFriend: answer(rejectFriendRequest),
+  emailNotifications: async ({ locals, request }) => {
+    if (!locals.user) {
+      redirect(303, '/login');
+    }
+
+    const enabled = (await request.formData()).get('enabled');
+    if (enabled !== 'true' && enabled !== 'false') {
+      return fail(400, { settingsMessage: 'Não foi possível salvar. Tente de novo.' });
+    }
+
+    await setEmailNotifications(locals.user.id, enabled === 'true');
+  }
 };

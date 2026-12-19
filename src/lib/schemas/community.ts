@@ -1,8 +1,16 @@
 import { z } from 'zod';
 
 export const createCommunitySchema = z.object({
-  name: z.string().trim().min(1, 'Name is required').max(100),
-  description: z.string().trim().max(2000).optional(),
+  name: z
+    .string()
+    .trim()
+    .min(1, 'Informe o nome da comunidade.')
+    .max(100, 'O nome pode ter no máximo 100 caracteres.'),
+  description: z
+    .string()
+    .trim()
+    .max(2000, 'A descrição pode ter no máximo 2000 caracteres.')
+    .optional(),
   visibility: z.enum(['PUBLIC', 'PRIVATE']),
   joinPolicy: z.enum(['OPEN', 'APPROVAL'])
 });

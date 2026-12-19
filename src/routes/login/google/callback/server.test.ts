@@ -100,7 +100,7 @@ describe('GET /login/google/callback', () => {
     );
   });
 
-  it('signs in, creates a session and sends the user to the dashboard', async () => {
+  it('signs in, creates a session and sends the user to the home page', async () => {
     fetchGoogleProfile.mockResolvedValue(googleProfile);
     signInWithGoogle.mockResolvedValue({
       success: true,
@@ -110,7 +110,7 @@ describe('GET /login/google/callback', () => {
 
     const cookies = createCookies(validCookies);
 
-    await expectRedirect(createEvent('code=abc&state=state-123', cookies), '/dashboard');
+    await expectRedirect(createEvent('code=abc&state=state-123', cookies), '/');
 
     expect(fetchGoogleProfile).toHaveBeenCalledWith(
       expect.objectContaining({ redirectUri: 'http://localhost:5173/login/google/callback' }),
@@ -140,7 +140,7 @@ describe('GET /login/google/callback', () => {
 
     const cookies = createCookies(validCookies);
 
-    await expectRedirect(createEvent('code=abc&state=state-123', cookies), '/dashboard');
+    await expectRedirect(createEvent('code=abc&state=state-123', cookies), '/');
 
     expect(cookies.set).toHaveBeenCalledWith(
       'profile_name_hint',

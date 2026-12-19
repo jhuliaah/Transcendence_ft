@@ -1,71 +1,50 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
+  import Alert from '#lib/components/ui/Alert.svelte';
+  import Button from '#lib/components/ui/Button.svelte';
+  import Divider from '#lib/components/ui/Divider.svelte';
+  import TextField from '#lib/components/ui/TextField.svelte';
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
+
+  const message = $derived(form?.message ?? data.oauthError);
 </script>
 
 <svelte:head>
-  <title>Login</title>
-  <meta name="description" content="Sign in to your account." />
+  <title>Entrar | Arenium</title>
+  <meta name="description" content="Entre na sua conta do Arenium." />
 </svelte:head>
 
-<main class="mx-auto max-w-md p-6">
-  <h1 class="mb-6 text-3xl font-bold">Login</h1>
+<main class="mx-auto flex max-w-md flex-col gap-6 px-5 py-9">
+  <h1 class="text-h1 font-extrabold text-navy-900">Entrar</h1>
 
-  {#if form?.message}
-    <div class="mb-4 rounded border border-red-500 p-3 text-red-700" role="alert">
-      {form.message}
-    </div>
-  {:else if data.oauthError}
-    <div class="mb-4 rounded border border-red-500 p-3 text-red-700" role="alert">
-      {data.oauthError}
-    </div>
+  {#if message}
+    <Alert tone="danger">{message}</Alert>
   {/if}
 
-  <form method="POST" class="space-y-4">
-    <div>
-      <label for="email" class="mb-1 block font-medium"> Email </label>
-
-      <input
-        id="email"
-        name="email"
-        type="email"
-        autocomplete="email"
-        required
-        maxlength="254"
-        value={form?.values?.email ?? ''}
-        class="w-full rounded border p-2"
-      />
-    </div>
-
-    <div>
-      <label for="password" class="mb-1 block font-medium"> Password </label>
-
-      <input
-        id="password"
-        name="password"
-        type="password"
-        autocomplete="current-password"
-        required
-        class="w-full rounded border p-2"
-      />
-    </div>
-
-    <button
-      type="submit"
-      class="w-full rounded bg-blue-600 p-3 font-medium text-white hover:bg-blue-700"
-    >
-      Sign in
-    </button>
+  <form method="POST" class="flex flex-col gap-4">
+    <TextField
+      label="E-mail"
+      name="email"
+      type="email"
+      autocomplete="email"
+      required
+      maxlength={254}
+      value={form?.values?.email ?? ''}
+    />
+    <TextField
+      label="Senha"
+      name="password"
+      type="password"
+      autocomplete="current-password"
+      required
+    />
+    <Button type="submit" variant="accent" block>Entrar</Button>
   </form>
 
   {#if data.googleEnabled}
-    <div class="my-4 flex items-center gap-3 text-sm text-gray-500" aria-hidden="true">
-      <span class="h-px flex-1 bg-line"></span>
-      or
-      <span class="h-px flex-1 bg-line"></span>
-    </div>
+    <Divider label="ou" />
 
     <a href={resolve('/login/google')} data-sveltekit-reload class="gsi-material-button">
       <div class="gsi-material-button-state"></div>
@@ -96,14 +75,16 @@
             <path fill="none" d="M0 0h48v48H0z"></path>
           </svg>
         </div>
-        <span class="gsi-material-button-contents">Sign in with Google</span>
+        <span class="gsi-material-button-contents">Fazer login com o Google</span>
       </div>
     </a>
   {/if}
 
-  <p class="mt-4 text-sm">
-    Don't have an account?
-    <a href={resolve('/cadastro')} class="text-blue-600 underline"> Create one </a>
+  <p>
+    Ainda não tem conta?
+    <a href={resolve('/cadastro')} class="font-bold text-blue-800 underline underline-offset-[3px]"
+      >Criar conta</a
+    >
   </p>
 </main>
 

@@ -77,7 +77,7 @@ describe('login action', () => {
       status: 400,
       data: {
         success: false,
-        message: 'Invalid email or password.'
+        message: 'E-mail ou senha incorretos.'
       }
     });
 
@@ -115,7 +115,7 @@ describe('login action', () => {
       } as never)
     ).rejects.toMatchObject({
       status: 303,
-      location: '/dashboard'
+      location: '/'
     });
 
     expect(createSession).toHaveBeenCalledWith('user-1');
@@ -166,10 +166,10 @@ describe('login load', () => {
   });
 
   it.each([
-    ['google_cancelled', 'Google sign-in was cancelled.'],
-    ['google_failed', 'Google sign-in failed. Please try again.'],
-    ['google_unavailable', 'Google sign-in is not available right now.'],
-    ['google_email_not_verified', 'Your Google email address is not verified.']
+    ['google_cancelled', 'O login com o Google foi cancelado.'],
+    ['google_failed', 'Não foi possível entrar com o Google. Tente de novo.'],
+    ['google_unavailable', 'O login com o Google não está disponível agora.'],
+    ['google_email_not_verified', 'O e-mail da sua conta Google não foi verificado.']
   ])('translates the %s error into a message', async (code, message) => {
     await expect(load(createLoadEvent(`?error=${code}`))).resolves.toMatchObject({
       oauthError: message

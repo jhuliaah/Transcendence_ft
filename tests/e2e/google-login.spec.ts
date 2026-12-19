@@ -4,7 +4,7 @@ test.describe('Google sign-in E2E', () => {
   test('shows the Google button on the login page', async ({ page }) => {
     await page.goto('/login');
 
-    const button = page.getByRole('link', { name: 'Sign in with Google' });
+    const button = page.getByRole('link', { name: 'Fazer login com o Google' });
 
     await expect(button).toBeVisible();
     await expect(button).toHaveAttribute('href', '/login/google');
@@ -39,12 +39,12 @@ test.describe('Google sign-in E2E', () => {
     await page.goto('/login/google/callback?code=fake-code&state=forged-state');
 
     await expect(page).toHaveURL(/\/login\?error=google_failed$/);
-    await expect(page.getByRole('alert')).toContainText('Google sign-in failed');
+    await expect(page.getByRole('alert')).toContainText('Não foi possível entrar com o Google.');
   });
 
   test('explains when the user cancels on the Google screen', async ({ page }) => {
     await page.goto('/login/google/callback?error=access_denied');
 
-    await expect(page.getByRole('alert')).toContainText('Google sign-in was cancelled.');
+    await expect(page.getByRole('alert')).toContainText('O login com o Google foi cancelado.');
   });
 });

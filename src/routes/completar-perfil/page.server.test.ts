@@ -54,10 +54,10 @@ describe('complete profile load', () => {
     });
   });
 
-  it('sends users who already have a name to the dashboard', async () => {
+  it('sends users who already have a name to the home page', async () => {
     await expect(
       load(createLoadEvent({ ...userWithoutName, name: 'Júlia' }))
-    ).rejects.toMatchObject({ status: 303, location: '/dashboard' });
+    ).rejects.toMatchObject({ status: 303, location: '/' });
   });
 
   it('returns the user when the name is missing', async () => {
@@ -100,7 +100,7 @@ describe('complete profile action', () => {
     expect(completeProfile).not.toHaveBeenCalled();
   });
 
-  it('saves only the name and continues to the dashboard', async () => {
+  it('saves only the name and continues to the home page', async () => {
     completeProfile.mockResolvedValue({
       success: true,
       user: { ...userWithoutName, name: 'Júlia' }
@@ -110,7 +110,7 @@ describe('complete profile action', () => {
 
     await expect(actions.default(event as never)).rejects.toMatchObject({
       status: 303,
-      location: '/dashboard'
+      location: '/'
     });
 
     expect(completeProfile).toHaveBeenCalledWith('user-1', { name: 'Júlia' });

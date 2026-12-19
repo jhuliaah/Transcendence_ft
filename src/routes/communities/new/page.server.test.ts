@@ -122,7 +122,7 @@ describe('community creation action', () => {
       status: 500,
       data: {
         success: false,
-        message: 'An unexpected error occurred. Please try again.'
+        message: 'Algo deu errado. Tente de novo.'
       }
     });
   });

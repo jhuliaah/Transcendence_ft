@@ -58,6 +58,8 @@ export const CLOSE_CODES = {
 export type ChatConversation = {
   id: string;
   name: string;
+  // Messages from other people since the person last had this chat open.
+  unreadCount: number;
   lastMessage: {
     content: string;
     createdAt: Date;

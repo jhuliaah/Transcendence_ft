@@ -5,10 +5,10 @@ import { authenticateUser, createSession } from '../../lib/server/services/auth'
 import { isGoogleLoginEnabled } from '../../lib/server/oauth/google';
 
 const googleErrorMessages: Record<string, string> = {
-  google_cancelled: 'Google sign-in was cancelled.',
-  google_failed: 'Google sign-in failed. Please try again.',
-  google_unavailable: 'Google sign-in is not available right now.',
-  google_email_not_verified: 'Your Google email address is not verified.'
+  google_cancelled: 'O login com o Google foi cancelado.',
+  google_failed: 'Não foi possível entrar com o Google. Tente de novo.',
+  google_unavailable: 'O login com o Google não está disponível agora.',
+  google_email_not_verified: 'O e-mail da sua conta Google não foi verificado.'
 };
 
 export const load: PageServerLoad = async ({ url }) => {
@@ -41,7 +41,7 @@ export const actions: Actions = {
     if (!parsed.success) {
       return fail(400, {
         success: false,
-        message: 'Please enter a valid email and password.',
+        message: 'Informe um e-mail e uma senha válidos.',
         values
       });
     }
@@ -52,7 +52,7 @@ export const actions: Actions = {
       if (!result.success) {
         return fail(400, {
           success: false,
-          message: 'Invalid email or password.',
+          message: 'E-mail ou senha incorretos.',
           values
         });
       }
@@ -72,11 +72,11 @@ export const actions: Actions = {
 
       return fail(500, {
         success: false,
-        message: 'An unexpected error occurred. Please try again.',
+        message: 'Algo deu errado. Tente de novo.',
         values
       });
     }
 
-    redirect(303, '/dashboard');
+    redirect(303, '/');
   }
 };

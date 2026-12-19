@@ -1,21 +1,35 @@
 <script lang="ts">
-  import { resolve } from '$app/paths';
-  import Button from '#lib/components/ui/Button.svelte';
+  import Landing from '#lib/components/home/Landing.svelte';
+  import MemberHome from '#lib/components/home/MemberHome.svelte';
+  import PublicCommunities from '#lib/components/home/PublicCommunities.svelte';
+  import type { PageProps } from './$types';
+
+  let { data }: PageProps = $props();
 </script>
 
 <svelte:head>
   <title>Início | Arenium</title>
-  <meta name="description" content="Plataforma de gestão de comunidades e projetos." />
+  <meta
+    name="description"
+    content="Um app gratuito em que a ideia vira projeto, o grupo vota e as pessoas assumem o trabalho."
+  />
 </svelte:head>
 
-<main class="mx-auto w-full max-w-page px-5 py-16 md:px-6">
-  <h1 class="max-w-2xl text-h1 font-extrabold text-navy-900">
-    Sua comunidade decide. A burocracia, a gente resolve.
-  </h1>
+{#snippet communities(title: string)}
+  <PublicCommunities
+    {title}
+    communities={data.communities}
+    query={data.query}
+    hasMore={data.hasMore}
+  />
+{/snippet}
 
-  <p class="mt-4 max-w-xl text-lg text-slate-body">
-    Um app gratuito em que a ideia vira projeto, o grupo vota e as pessoas assumem o trabalho.
-  </p>
-
-  <Button variant="accent" href={resolve('/communities')} class="mt-8">Explorar comunidades</Button>
-</main>
+{#if data.user}
+  <MemberHome conversations={data.conversations} userId={data.user.id}>
+    {@render communities('Conheça outras comunidades')}
+  </MemberHome>
+{:else}
+  <Landing>
+    {@render communities('Comunidades públicas')}
+  </Landing>
+{/if}
