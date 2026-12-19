@@ -109,9 +109,10 @@ settings from the community page. Anyone else sees the public page of the commun
 ask to join, cancel the request or answer an invitation; visitors sign in first and come back to it
 (`?next=`, internal paths only).
 
-The voting blocks on the home page, the public community page and the conversation
-(`src/lib/components/voting/`) are design only: voting has no backend yet, so they show a fixed example,
-marked as such, and cannot be clicked. `example.ts` says what to change when voting exists.
+In the conversation, a project sent to a vote appears as a card (`ProposalCard.svelte`) where members vote
+Yes or No in two steps and the counts, the votes and the result update live. The blocks on the home page
+and the public community page (`src/lib/components/voting/`) are still design only: they show a fixed
+example, marked as such, and cannot be clicked. `example.ts` says what to change when they get real data.
 
 `POST /logout` revokes the current session, `/health` checks the
 database connection, and community and friendship workflows generate persistent notifications.
