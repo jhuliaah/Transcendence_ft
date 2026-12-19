@@ -88,4 +88,27 @@
       </div>
     </form>
   </Card>
+
+  <Card>
+    <form
+      method="POST"
+      action={resolve('/communities/[id]/projects/[projectId]/submit', {
+        id: data.project.communityId,
+        projectId: data.project.id
+      })}
+      class="flex flex-col gap-4"
+    >
+      <div class="flex flex-col gap-1">
+        <h2 class="text-subheading font-bold text-navy-900">Submeter à votação</h2>
+        <p class="text-body text-gray-600">
+          Depois de submeter, o projeto vai para votação e não poderá mais ser editado. Salve as
+          alterações antes de continuar.
+        </p>
+      </div>
+
+      <div class="flex justify-end">
+        <Button type="submit" variant="secondary">Submeter à votação</Button>
+      </div>
+    </form>
+  </Card>
 </div>

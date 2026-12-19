@@ -40,6 +40,10 @@ enum CommunityInvitationStatus {
 
 enum ProjectStatus {
   DRAFT
+  VOTING
+  APPROVED
+  REJECTED
+  EXECUTION
 }
 
 model User {
