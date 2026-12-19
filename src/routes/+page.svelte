@@ -2,6 +2,7 @@
   import Landing from '#lib/components/home/Landing.svelte';
   import MemberHome from '#lib/components/home/MemberHome.svelte';
   import PublicCommunities from '#lib/components/home/PublicCommunities.svelte';
+  import SideLogo from '#lib/components/home/SideLogo.svelte';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
@@ -23,6 +24,8 @@
     hasMore={data.hasMore}
   />
 {/snippet}
+
+<SideLogo />
 
 {#if data.user}
   <MemberHome conversations={data.conversations} userId={data.user.id}>
