@@ -45,6 +45,22 @@ test.describe('Community listing E2E', () => {
     expect(response?.status()).toBe(404);
   });
 
+  test('a visitor searches public communities on the home page', async ({ page }) => {
+    const publicOne = await createCommunity('PUBLIC');
+    const privateOne = await createCommunity('PRIVATE');
+
+    await page.goto('/');
+    const search = page.getByRole('searchbox', { name: 'Pesquisar comunidades públicas' });
+
+    await search.fill(publicOne.name.toUpperCase());
+    await search.press('Enter');
+    await expect(page.getByRole('link', { name: new RegExp(publicOne.name) })).toHaveCount(1);
+
+    await search.fill(privateOne.name);
+    await search.press('Enter');
+    await expect(page.getByText('Nenhuma comunidade encontrada com esse nome.')).toBeVisible();
+  });
+
   test('a nonexistent community returns 404', async ({ page }) => {
     const response = await page.goto(`/communities/${randomUUID()}`);
 
@@ -59,8 +75,8 @@ test.describe('Community listing E2E', () => {
     await loginUser(page, user);
 
     await page.goto('/communities/new');
-    await page.getByLabel('Community name').fill(name);
-    await page.getByRole('button', { name: /create/i }).click();
+    await page.getByLabel('Nome da comunidade').fill(name);
+    await page.getByRole('button', { name: 'Criar comunidade' }).click();
 
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
     // Members see the chat; the community data is behind the info button, like WhatsApp Web.

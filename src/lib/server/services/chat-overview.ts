@@ -4,29 +4,7 @@ import { getPrisma } from '../db';
 // The communities where the user is an active member (removed ones excluded), each with its
 // latest message, most recent conversation first, like a WhatsApp chat list.
 export async function listChatConversations(userId: string): Promise<ChatConversation[]> {
-  const memberships = await getPrisma().communityMembership.findMany({
-    where: { userId, status: 'ACTIVE', community: { deletedAt: null } },
-    select: {
-      community: {
-        select: {
-          id: true,
-          name: true,
-          createdAt: true,
-          events: {
-            orderBy: { seq: 'desc' },
-            take: 1,
-            select: {
-              content: true,
-              createdAt: true,
-              authorId: true,
-              author: { select: { name: true } }
-            }
-          }
-        }
-      }
-    }
-  });
-
+  const [memberships, unread] = await Promise.all([findMemberships(userId), countUnread(userId)]);
   return memberships
     .map(({ community }) => {
       const last = community.events[0];
@@ -49,6 +27,72 @@ export async function listChatConversations(userId: string): Promise<ChatConvers
     .map((conversation) => ({
       id: conversation.id,
       name: conversation.name,
+      unreadCount: unread.get(conversation.id) ?? 0,
       lastMessage: conversation.lastMessage
     }));
+}
+
+function findMemberships(userId: string) {
+  return getPrisma().communityMembership.findMany({
+    where: { userId, status: 'ACTIVE', community: { deletedAt: null } },
+    select: {
+      community: {
+        select: {
+          id: true,
+          name: true,
+          createdAt: true,
+          events: {
+            orderBy: { seq: 'desc' },
+            take: 1,
+            select: {
+              content: true,
+              createdAt: true,
+              authorId: true,
+              author: { select: { name: true } }
+            }
+          }
+        }
+      }
+    }
+  });
+}
+
+// One query for every community. Messages sent before the person joined are history, not news.
+async function countUnread(userId: string): Promise<Map<string, number>> {
+  const rows = await getPrisma().$queryRaw<{ communityId: string; unread: number }[]>`
+    SELECT m."communityId", COUNT(e."id")::int AS "unread"
+    FROM "CommunityMembership" AS m
+    JOIN "Event" AS e
+      ON e."communityId" = m."communityId"
+      AND e."seq" > m."lastReadSeq"
+      AND e."kind" = 1
+      AND e."authorId" <> m."userId"
+      AND e."createdAt" >= COALESCE(m."joinedAt", m."createdAt")
+    WHERE m."userId" = ${userId} AND m."status" = 'ACTIVE'
+    GROUP BY m."communityId"
+  `;
+
+  return new Map(rows.map((row) => [row.communityId, row.unread]));
+}
+
+// Everyone in `userIds` has this chat open and has seen up to `seq`. It never goes back, and a
+// failure here must not affect the chat: the worst case is a message counted as unread.
+export async function markChatRead(
+  userIds: string[],
+  communityId: string,
+  seq: number
+): Promise<void> {
+  try {
+    await getPrisma().communityMembership.updateMany({
+      where: {
+        communityId,
+        userId: { in: userIds },
+        status: 'ACTIVE',
+        lastReadSeq: { lt: seq }
+      },
+      data: { lastReadSeq: seq }
+    });
+  } catch (error) {
+    console.error('[chat] could not mark messages as read:', error);
+  }
 }

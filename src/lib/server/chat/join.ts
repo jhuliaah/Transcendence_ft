@@ -1,4 +1,5 @@
 import type { WebSocket } from 'ws';
+import { markChatRead } from '../services/chat-overview';
 import { loadHistory } from './store';
 import { joinRoom, leaveRoom } from './rooms';
 import { isActiveMember } from './rules';
@@ -30,6 +31,9 @@ export async function handleJoin(socket: WebSocket, communityId: string): Promis
   for (const event of history) {
     sendToClient(socket, { type: 'event', event });
   }
+
+  const last = history.at(-1);
+  if (last) await markChatRead([connection.userId], communityId, last.seq);
 
   sendToClient(socket, { type: 'history_end', communityId });
 }

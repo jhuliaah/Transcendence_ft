@@ -10,7 +10,7 @@ export const load: PageServerLoad = async ({ locals, cookies }) => {
   }
 
   if (locals.user.name) {
-    redirect(303, '/dashboard');
+    redirect(303, '/');
   }
 
   return {
@@ -70,6 +70,6 @@ export const actions: Actions = {
 
     cookies.delete(PROFILE_NAME_HINT_COOKIE, { path: '/completar-perfil' });
 
-    redirect(303, '/dashboard');
+    redirect(303, '/');
   }
 };

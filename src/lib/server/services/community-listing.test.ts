@@ -61,6 +61,22 @@ describe('listPublicCommunities', () => {
     );
   });
 
+  it('filters by part of the name, still only among public communities', async () => {
+    communityFindMany.mockResolvedValue([]);
+
+    await listPublicCommunities(null, 'horta');
+
+    expect(communityFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          visibility: 'PUBLIC',
+          deletedAt: null,
+          name: { contains: 'horta', mode: 'insensitive' }
+        }
+      })
+    );
+  });
+
   it('maps member count and participation for each community', async () => {
     communityFindMany.mockResolvedValue([
       listRow({ id: 'c-none' }),

@@ -4,7 +4,7 @@ test.describe('Google sign-in E2E', () => {
   test('shows the Google button on the login page', async ({ page }) => {
     await page.goto('/login');
 
-    const button = page.getByRole('link', { name: 'Sign in with Google' });
+    const button = page.getByRole('link', { name: 'Fazer login com o Google' });
 
     await expect(button).toBeVisible();
     await expect(button).toHaveAttribute('href', '/login/google');

@@ -52,11 +52,19 @@ const activeMemberCount = {
   }
 };
 
-export async function listPublicCommunities(viewerId: string | null): Promise<CommunityListItem[]> {
+// `query` filters by part of the name, ignoring case. Empty lists all of them.
+export async function listPublicCommunities(
+  viewerId: string | null,
+  query = ''
+): Promise<CommunityListItem[]> {
   const now = new Date();
 
   const communities = await getPrisma().community.findMany({
-    where: { visibility: 'PUBLIC', deletedAt: null },
+    where: {
+      visibility: 'PUBLIC',
+      deletedAt: null,
+      ...(query && { name: { contains: query, mode: 'insensitive' as const } })
+    },
     orderBy: { createdAt: 'desc' },
     select: {
       id: true,

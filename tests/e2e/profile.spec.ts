@@ -7,20 +7,20 @@ async function register(page: Page, email: string, name?: string) {
   await page.goto('/cadastro');
 
   if (name) {
-    await page.getByLabel('Name (optional)').fill(name);
+    await page.getByLabel('Nome (opcional)').fill(name);
   }
 
-  await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill(password);
-  await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('status')).toContainText('Account created successfully');
+  await page.getByLabel('E-mail').fill(email);
+  await page.getByLabel('Senha').fill(password);
+  await page.getByRole('button', { name: 'Criar conta' }).click();
+  await expect(page.getByRole('status')).toContainText('Conta criada');
 }
 
 async function login(page: Page, email: string) {
   await page.goto('/login');
-  await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill(password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByLabel('E-mail').fill(email);
+  await page.getByLabel('Senha').fill(password);
+  await page.getByRole('button', { name: 'Entrar' }).click();
 }
 
 test.describe('Complete profile E2E', () => {
@@ -38,13 +38,13 @@ test.describe('Complete profile E2E', () => {
     await page.getByLabel('Nome').fill('Júlia Almeida');
     await page.getByRole('button', { name: 'Avançar' }).click();
 
-    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page).toHaveURL('/');
 
     await page.goto('/perfil');
     await expect(page.getByRole('heading', { name: 'Júlia Almeida' })).toBeVisible();
 
     await page.goto('/completar-perfil');
-    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page).toHaveURL('/');
   });
 
   test('keeps the user on the step when the name is empty', async ({ page }) => {
@@ -70,6 +70,6 @@ test.describe('Complete profile E2E', () => {
     await register(page, email, 'Named User');
     await login(page, email);
 
-    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page).toHaveURL('/');
   });
 });

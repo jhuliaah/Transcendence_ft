@@ -2,6 +2,7 @@ import type { WebSocket } from 'ws';
 import { COMMUNITY_TAG, REPLY_TAG } from '../../chat/limits';
 import type { ChatEvent, EventDraft } from '../../chat/types';
 import { findTagValue } from '../../chat/validate';
+import { markChatRead } from '../services/chat-overview';
 import { checkRateLimit } from './rate-limit';
 import { roomConnections } from './rooms';
 import { checkReplyTarget, isActiveMember } from './rules';
@@ -52,6 +53,14 @@ export async function handlePublish(
   }
 
   broadcastEvent(communityId, saved.value);
+
+  // Whoever is in the room has just seen it.
+  const readers = new Set<string>();
+  for (const reader of roomConnections(communityId)) {
+    const userId = getConnection(reader)?.userId;
+    if (userId) readers.add(userId);
+  }
+  await markChatRead([...readers], communityId, saved.value.seq);
 }
 
 // Includes the sender: receiving the event is the sender's confirmation.

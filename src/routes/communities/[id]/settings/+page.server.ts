@@ -22,7 +22,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
   const community = await getCommunitySettings(params.id);
 
   if (!community) {
-    error(404, 'Not found');
+    error(404, 'Comunidade não encontrada');
   }
 
   return { community };
@@ -73,19 +73,19 @@ export const actions: Actions = {
 
       return fail(500, {
         success: false,
-        message: 'An unexpected error occurred. Please try again.',
+        message: 'Algo deu errado. Tente de novo.',
         values
       });
     }
 
     if (!result.success) {
       if (result.reason === 'COMMUNITY_NOT_FOUND') {
-        error(404, 'Not found');
+        error(404, 'Comunidade não encontrada');
       }
 
       return fail(400, {
         success: false,
-        message: 'The submitted data is invalid.',
+        message: 'Os dados enviados são inválidos.',
         values
       });
     }

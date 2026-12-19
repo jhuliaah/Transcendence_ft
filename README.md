@@ -96,11 +96,12 @@ Status reflects the current repository and documentation. “Not verified” mea
 
 `make dev` requires Docker and uses the PostgreSQL test database on `localhost:5434`. The database remains running after stopping the development server. The app reads and writes user and session data in this database.
 
-Available pages are `/cadastro` (registration), `/login`, `/completar-perfil`, `/dashboard`,
+Available pages are `/` (presentation and public community search for visitors; own communities with
+unread messages for signed-in users), `/cadastro` (registration), `/login`, `/completar-perfil`,
 `/perfil`, `/perfil/<id>` (participant profile), `/communities` (community discovery),
 `/communities/<id>` (community details and active-member workspace),
 `/communities/<id>/projects/new` (community project draft), and `/notificacoes` (notification
-inbox). The dashboard, profile, community creation, project creation and notifications pages require
+inbox). The old `/dashboard` address redirects to `/`. The profile, community creation, project creation and notifications pages require
 authentication. Community details are available for public communities and to active members or
 users with a valid invitation for private communities. Active community members use the community
 workspace for real-time chat. Active owners and admins can review pending join requests and manage
@@ -390,9 +391,8 @@ flowchart LR
 │       │   ├── +page.svelte                 # Registration page.
 │       │   └── page.server.test.ts          # Registration action tests.
 │       ├── dashboard/
-│       │   ├── +page.server.ts              # Protects the dashboard route.
-│       │   ├── +page.svelte                 # Authenticated dashboard page.
-│       │   └── page.server.test.ts          # Dashboard access tests.
+│       │   ├── +server.ts                   # Redirects the old dashboard address to the home page.
+│       │   └── server.test.ts               # Dashboard redirect tests.
 │       ├── communities/
 │       │   ├── [id]/
 │       │   │   ├── +page.server.ts         # Loads accessible details and admin-visible pending requests.
@@ -519,7 +519,7 @@ The Prisma schema defines the models used by authentication, communities, and no
 | User registration           | Validates input and stores unique accounts with Argon2id password hashes.                           | ailbezer       | Implemented |
 | Login, sessions, and logout | Authenticates users, persists seven-day sessions, and supports logout.                              | ailbezer       | Implemented |
 | Google sign-in              | Authenticates users through Google OAuth 2.0 with authorization code, PKCE, and state.              | ratanaka       | Implemented |
-| Protected dashboard         | Requires an authenticated session to access the dashboard.                                          | ailbezer       | Implemented |
+| Signed-in home page         | Lists the user's communities with unread message counts.                                            | ailbezer       | Implemented |
 | Protected profile           | Displays authenticated account information and profile controls.                                    | ratanaka       | Implemented |
 | Community creation          | Authenticated users create communities; the creator becomes an active owner.                        | ailbezer       | Implemented |
 | Community discovery         | Lists public communities with member counts and viewer participation badges.                        | jhualves       | Implemented |

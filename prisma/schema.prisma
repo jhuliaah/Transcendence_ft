@@ -107,6 +107,8 @@ model CommunityMembership {
   role        CommunityRole    @default(MEMBER)
   status      MembershipStatus @default(PENDING)
   joinedAt    DateTime?
+  // The last chat event (Event.seq) this member has seen; later ones are unread.
+  lastReadSeq Int              @default(0)
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
 

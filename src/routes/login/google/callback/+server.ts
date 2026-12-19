@@ -34,7 +34,7 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
     redirect(303, '/login?error=google_unavailable');
   }
 
-  let destination = '/dashboard';
+  let destination = '/';
 
   try {
     const profile = await fetchGoogleProfile(config, code, codeVerifier);

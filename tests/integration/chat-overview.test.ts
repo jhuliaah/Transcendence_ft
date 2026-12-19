@@ -3,7 +3,7 @@
 import { afterAll, beforeEach, expect, it } from 'vitest';
 
 import { getPrisma } from '../../src/lib/server/db';
-import { listChatConversations } from '../../src/lib/server/services/chat-overview';
+import { listChatConversations, markChatRead } from '../../src/lib/server/services/chat-overview';
 
 import { cleanupTestData } from './helpers/cleanup';
 import { createTestCommunity, createTestMembership } from './helpers/communities';
@@ -83,4 +83,40 @@ it('lists my active communities with their last message, most recent first', asy
     authorId: friend.id,
     authorName: 'Friend'
   });
+});
+
+it('counts only messages from other people, sent after I joined and not read yet', async () => {
+  const me = await createTestUser(emails[0], 'Me');
+  const friend = await createTestUser(emails[1], 'Friend');
+  const community = await createTestCommunity({ name: 'Overview Busy' });
+
+  const message = (authorId: string, createdAt = new Date()) =>
+    prisma.event.create({
+      data: {
+        communityId: community.id,
+        authorId,
+        kind: 1,
+        tags: [['h', community.id]],
+        content: 'hi',
+        createdAt
+      }
+    });
+  const unread = async () => (await listChatConversations(me.id))[0].unreadCount;
+
+  await createTestMembership({ userId: me.id, communityId: community.id, status: 'ACTIVE' });
+
+  await message(friend.id, new Date('2026-01-01T10:00:00Z'));
+  await message(me.id);
+  expect(await unread()).toBe(0);
+
+  const first = await message(friend.id);
+  const second = await message(friend.id);
+  expect(await unread()).toBe(2);
+
+  await markChatRead([me.id], community.id, second.seq);
+  expect(await unread()).toBe(0);
+
+  // Reading never goes back.
+  await markChatRead([me.id], community.id, first.seq);
+  expect(await unread()).toBe(0);
 });
