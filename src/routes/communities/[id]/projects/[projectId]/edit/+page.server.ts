@@ -1,6 +1,11 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { getProjectForEditing, updateProject } from '../../../../../../lib/server/services/project';
+import { listProjectTasks } from '../../../../../../lib/server/services/project-task';
+import { getSubmissionProblems } from '../../../../../../lib/projects/lifecycle';
+import { totalShare } from '../../../../../../lib/projects/tasks';
+import { getPrisma } from '../../../../../../lib/server/db';
+import { getCurrentRuleset } from '../../../../../../lib/server/services/current-ruleset';
 
 import { projectSchema } from '../../../../../../lib/schemas/project';
 
@@ -28,8 +33,15 @@ export const load: PageServerLoad = async ({ params, locals }) => {
     error(404, 'Projeto não encontrado');
   }
 
+  const tasks = await listProjectTasks(params.projectId);
+  const ruleset = await getCurrentRuleset(getPrisma(), params.id);
+
   return {
-    project: result.project
+    project: result.project,
+    taskCount: tasks.length,
+    taskTotal: totalShare(tasks, result.project.communityShare),
+    // What still stops the submission, so the page can say it before the author tries.
+    submissionProblems: getSubmissionProblems(result.project, tasks, ruleset.minCommunityShare)
   };
 };
 

@@ -52,6 +52,18 @@ async function createDraft() {
     throw new Error(`Could not create test project: ${result.reason}`);
   }
 
+  // A project can only be submitted with tasks that add up to 100%.
+  await prisma.projectTask.create({
+    data: {
+      projectId: result.project.id,
+      title: 'Whole project',
+      description: 'The whole work',
+      stack: 'Node',
+      capacity: 2,
+      percent: 100
+    }
+  });
+
   return result.project;
 }
 

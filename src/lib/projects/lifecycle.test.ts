@@ -52,12 +52,15 @@ describe('isEditable', () => {
 });
 
 describe('getSubmissionProblems', () => {
-  it('accepts a valid project', () => {
-    expect(getSubmissionProblems({ title: 'Horta', description: 'Plantar juntos' })).toEqual([]);
+  const valid = { title: 'Horta', description: 'Plantar juntos', communityShare: 0 };
+  const tasks = [{ percent: 60 }, { percent: 40 }];
+
+  it('accepts a valid project with tasks adding up to 100%', () => {
+    expect(getSubmissionProblems(valid, tasks)).toEqual([]);
   });
 
   it('reports a blank title and a blank description', () => {
-    const problems = getSubmissionProblems({ title: '   ', description: '' });
+    const problems = getSubmissionProblems({ ...valid, title: '   ', description: '' }, tasks);
 
     expect(problems).toHaveLength(2);
     expect(problems.join(' ')).toContain('title');
@@ -66,10 +69,45 @@ describe('getSubmissionProblems', () => {
 
   it('reports values above the limits', () => {
     expect(
-      getSubmissionProblems({ title: 'a'.repeat(101), description: 'ok' }).join(' ')
+      getSubmissionProblems({ ...valid, title: 'a'.repeat(101), description: 'ok' }, tasks).join(
+        ' '
+      )
     ).toContain('title');
     expect(
-      getSubmissionProblems({ title: 'ok', description: 'a'.repeat(2001) }).join(' ')
+      getSubmissionProblems({ ...valid, title: 'ok', description: 'a'.repeat(2001) }, tasks).join(
+        ' '
+      )
     ).toContain('description');
+  });
+
+  it('refuses a project without tasks', () => {
+    expect(getSubmissionProblems(valid, [])).toEqual(['tasks: add at least one task']);
+  });
+
+  it.each([[[{ percent: 99 }]], [[{ percent: 60 }, { percent: 41 }]]])(
+    'refuses percentages that do not add up to 100',
+    (invalid) => {
+      expect(getSubmissionProblems(valid, invalid).join(' ')).toContain('add up to 100%');
+    }
+  );
+
+  it('counts the community share in the 100%', () => {
+    expect(getSubmissionProblems({ ...valid, communityShare: 15 }, [{ percent: 85 }])).toEqual([]);
+    expect(
+      getSubmissionProblems({ ...valid, communityShare: 15 }, [{ percent: 100 }]).join(' ')
+    ).toContain('add up to 100%');
+  });
+
+  it('refuses a community share below the minimum of the community rules', () => {
+    expect(
+      getSubmissionProblems({ ...valid, communityShare: 5 }, [{ percent: 95 }], 10).join(' ')
+    ).toContain('communityShare');
+    expect(getSubmissionProblems({ ...valid, communityShare: 10 }, [{ percent: 90 }], 10)).toEqual(
+      []
+    );
+  });
+
+  it('reports the field problems and the task problems together', () => {
+    expect(getSubmissionProblems({ ...valid, title: '', description: 'ok' }, [])).toHaveLength(2);
   });
 });

@@ -27,7 +27,7 @@ let authorId: string;
 let ownerId: string;
 let memberId: string;
 
-async function createDraft(authorUserId = authorId) {
+async function createDraft(authorUserId = authorId, withTasks = true) {
   const result = await createProject(
     { title: 'Lifecycle project', description: 'Project description' },
     communityId,
@@ -36,6 +36,20 @@ async function createDraft(authorUserId = authorId) {
 
   if (!result.success) {
     throw new Error(`Could not create test project: ${result.reason}`);
+  }
+
+  if (withTasks) {
+    // A submittable project has tasks adding up to 100%.
+    await prisma.projectTask.createMany({
+      data: [60, 40].map((percent) => ({
+        projectId: result.project.id,
+        title: `Task ${percent}`,
+        description: 'Task description',
+        stack: 'Node',
+        capacity: 2,
+        percent
+      }))
+    });
   }
 
   return result.project;
@@ -116,6 +130,43 @@ describe('project lifecycle', () => {
       payload: { from: 'DRAFT', to: 'VOTING' }
     });
   });
+
+  it('refuses a project without tasks and keeps it a draft', async () => {
+    const project = await createDraft(authorId, false);
+
+    const result = await submitProject(project.id, authorId);
+
+    expect(result).toMatchObject({ success: false, reason: 'INVALID_PROJECT' });
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: project.id } })).status).toBe(
+      'DRAFT'
+    );
+    expect(await eventsOf(project.id)).toHaveLength(0);
+  });
+
+  it.each([[[50, 49]], [[60, 41]]])(
+    'refuses percentages %j that do not add up to 100',
+    async (percents) => {
+      const project = await createDraft(authorId, false);
+      await prisma.projectTask.createMany({
+        data: percents.map((percent) => ({
+          projectId: project.id,
+          title: `Task ${percent}`,
+          description: 'Task description',
+          stack: 'Node',
+          capacity: 1,
+          percent
+        }))
+      });
+
+      expect(await submitProject(project.id, authorId)).toMatchObject({
+        success: false,
+        reason: 'INVALID_PROJECT'
+      });
+      expect((await prisma.project.findUniqueOrThrow({ where: { id: project.id } })).status).toBe(
+        'DRAFT'
+      );
+    }
+  );
 
   it('does not let another member, not even an owner, submit the project', async () => {
     const project = await createDraft();

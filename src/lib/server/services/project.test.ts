@@ -490,6 +490,7 @@ describe('getProjectForEditing', () => {
         title: true,
         description: true,
         status: true,
+        communityShare: true,
         community: {
           select: {
             name: true,
