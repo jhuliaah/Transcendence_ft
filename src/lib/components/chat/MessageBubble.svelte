@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import Avatar from '#lib/components/ui/Avatar.svelte';
   import Icon from '#lib/components/ui/Icon.svelte';
   import {
@@ -40,7 +41,15 @@
     <!-- The avatar appears once per group, like in WhatsApp; the space keeps bubbles aligned. -->
     <div class="mr-2 w-[34px] shrink-0">
       {#if message.firstOfGroup}
-        <Avatar name={authorName} size="xs" {tone} />
+        <!-- Name and avatar lead to the author's profile, where a friend request can be sent.
+             The name is the accessible link; the avatar is a mouse shortcut only. -->
+        <a
+          href={resolve('/perfil/[id]', { id: message.authorId })}
+          tabindex="-1"
+          aria-hidden="true"
+        >
+          <Avatar name={authorName} size="xs" {tone} />
+        </a>
       {/if}
     </div>
   {/if}
@@ -55,7 +64,13 @@
       ]}
     >
       {#if !message.mine && message.firstOfGroup}
-        <p class={['mb-0.5 text-label font-extrabold', nameColors[tone]]}>{authorName}</p>
+        <p class="mb-0.5">
+          <a
+            href={resolve('/perfil/[id]', { id: message.authorId })}
+            class={['text-label font-extrabold hover:underline', nameColors[tone]]}
+            title="Ver perfil de {authorName}">{authorName}</a
+          >
+        </p>
       {/if}
 
       <!-- Always as text, never {@html}: this is what blocks XSS. -->
