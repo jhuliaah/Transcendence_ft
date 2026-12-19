@@ -7,7 +7,8 @@
   interface Props extends HTMLAttributes<HTMLSpanElement> {
     name: string;
     size?: Size;
-    tone?: Tone;
+    // 'light' is for navy backgrounds.
+    tone?: Tone | 'light';
     // Photo of the person; without it, the initial of the name is shown.
     src?: string | null;
   }
@@ -30,7 +31,7 @@
   class={[
     'inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-extrabold select-none',
     sizes[size],
-    TONE_CLASSES[tone],
+    tone === 'light' ? 'bg-blue-200 text-navy-900' : TONE_CLASSES[tone],
     className
   ]}
   aria-hidden="true"

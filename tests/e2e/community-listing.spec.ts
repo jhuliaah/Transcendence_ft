@@ -79,8 +79,8 @@ test.describe('Community listing E2E', () => {
     await page.getByRole('button', { name: 'Criar comunidade' }).click();
 
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
-    // Members see the chat; the community data is behind the info button, like WhatsApp Web.
-    await page.getByRole('button', { name: 'Dados da comunidade' }).click();
+    // Members see the chat; the community data is behind a button.
+    await page.getByRole('button', { name: 'Sobre a comunidade' }).click();
     await expect(page.getByText('Proprietário', { exact: true }).first()).toBeVisible();
   });
 });

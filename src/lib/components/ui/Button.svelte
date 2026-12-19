@@ -44,7 +44,7 @@
   const sizes: Record<Size, string> = {
     lg: 'h-[54px] px-6 text-body',
     md: 'h-12 px-5 text-body',
-    sm: 'h-11 px-4 text-label',
+    sm: 'h-11 px-5 text-[15px]',
     xs: 'min-h-11 px-3.5 py-2 text-label'
   };
 

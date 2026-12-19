@@ -119,7 +119,7 @@ test.describe('Projects E2E', () => {
     // Return to the community and find the saved draft.
     await member.page.goto(`/communities/${community.id}`);
 
-    await expect(member.page.getByTestId('my-projects')).toBeVisible();
+    await member.page.getByText('Rascunhos (1)').click();
 
     await expect(
       member.page.getByTestId('my-project-draft').getByText('Projeto atualizado')
