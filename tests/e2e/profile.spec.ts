@@ -73,7 +73,7 @@ test.describe('Complete profile E2E', () => {
     await expect(page).toHaveURL('/');
   });
 
-  test('every control of the profile settings works', async ({ page }) => {
+  test('every control of the profile works', async ({ page }) => {
     const email = `e2e-settings-${randomUUID()}@example.com`;
 
     await register(page, email, 'Settings User');
@@ -81,23 +81,19 @@ test.describe('Complete profile E2E', () => {
     await expect(page).toHaveURL('/');
     await page.goto('/perfil');
 
-    const toggle = page.getByRole('switch', { name: 'Avisos por e-mail' });
+    const toggle = page.getByRole('checkbox', { name: 'Receber avisos por e-mail' });
     await expect(toggle).toHaveAttribute('aria-checked', 'true');
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-checked', 'false');
     await page.reload();
     await expect(toggle).toHaveAttribute('aria-checked', 'false');
 
-    const main = page.getByRole('main');
-    for (const [name, path] of [
-      ['Avisos', '/notificacoes'],
-      ['Política de Privacidade', '/privacidade'],
-      ['Termos de Serviço', '/termos']
-    ]) {
-      await main.getByRole('link', { name }).click();
-      await expect(page).toHaveURL(path);
-      await page.goto('/perfil');
-    }
+    await page.getByRole('link', { name: 'Editar perfil' }).click();
+    await page.getByLabel('Nome').fill('Novo Nome');
+    await page.getByRole('button', { name: 'Salvar' }).click();
+    await expect(page).toHaveURL('/perfil');
+    await expect(page.getByRole('heading', { level: 1, name: 'Novo Nome' })).toBeVisible();
+    await expect(page.getByRole('banner').getByRole('link', { name: 'Novo Nome' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Sair da conta' }).click();
     await expect(page).toHaveURL('/');

@@ -12,13 +12,12 @@ import { listMyCommunities } from '../../lib/server/services/community-listing';
 
 type ProfileCommunity = {
   id: string;
-  initial: string;
   name: string;
   role: string;
 };
 
 const ROLE_LABELS = {
-  OWNER: 'Proprietário',
+  OWNER: 'Você criou',
   ADMIN: 'Administrador',
   MEMBER: 'Membro'
 } as const;
@@ -37,7 +36,6 @@ export const load: PageServerLoad = async ({ locals }) => {
 
   const communities: ProfileCommunity[] = myCommunities.map((community) => ({
     id: community.id,
-    initial: community.name.trim().charAt(0).toUpperCase() || '?',
     name: community.name,
     role: ROLE_LABELS[community.role]
   }));
