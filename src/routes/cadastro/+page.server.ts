@@ -1,7 +1,12 @@
 import { fail } from '@sveltejs/kit';
-import type { Actions } from './$types';
+import type { Actions, PageServerLoad } from './$types';
 import { registerSchema } from '../../lib/schemas/auth';
+import { returnQuery, safeReturnPath } from '../../lib/return-path';
 import { registerUser } from '../../lib/server/services/auth';
+
+export const load: PageServerLoad = ({ url }) => ({
+  next: returnQuery(safeReturnPath(url.searchParams.get('next')))
+});
 
 export const actions: Actions = {
   default: async ({ request }) => {

@@ -105,7 +105,9 @@ inbox). The old `/dashboard` address redirects to `/`. The profile, community cr
 authentication. Community details are available for public communities and to active members or
 users with a valid invitation for private communities. Active community members use the community
 workspace for real-time chat. Active owners and admins can review pending join requests and manage
-settings from the community page. `POST /logout` revokes the current session, `/health` checks the
+settings from the community page. Anyone else sees the public page of the community, where they can join,
+ask to join, cancel the request or answer an invitation; visitors sign in first and come back to it
+(`?next=`, internal paths only). `POST /logout` revokes the current session, `/health` checks the
 database connection, and community and friendship workflows generate persistent notifications.
 Users can mark an individual notification or all notifications as read.
 

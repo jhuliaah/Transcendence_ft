@@ -3,13 +3,17 @@ import { describe, expect, it } from 'vitest';
 import Page from './+page.svelte';
 import type { CommunityDetails, Participation } from '../../../lib/types/community';
 
-function renderDetails(participation: Participation, isAuthenticated = true) {
+function renderDetails(
+  participation: Participation,
+  isAuthenticated = true,
+  joinPolicy: CommunityDetails['joinPolicy'] = 'APPROVAL'
+) {
   const community: CommunityDetails = {
     id: 'c-1',
     name: 'Hortas Urbanas',
     description: 'Gente que planta na cidade.',
     visibility: 'PUBLIC',
-    joinPolicy: 'APPROVAL',
+    joinPolicy,
     ownerName: 'Maria',
     memberCount: 5,
     createdAt: new Date('2026-11-01T12:00:00Z'),
@@ -18,7 +22,7 @@ function renderDetails(participation: Participation, isAuthenticated = true) {
 
   render(Page, {
     params: { id: 'c-1' },
-    form: undefined,
+    form: null,
     data: {
       user: null,
       community,
@@ -32,39 +36,42 @@ function renderDetails(participation: Participation, isAuthenticated = true) {
   });
 }
 
-describe('community details page', () => {
-  it('shows the basic community information', () => {
-    renderDetails({ status: 'MEMBER', role: 'OWNER' });
+describe('public community page', () => {
+  it('shows the community and nothing about its members but the count and the owner', () => {
+    renderDetails({ status: 'NONE' });
 
     expect(screen.getByRole('heading', { level: 1, name: 'Hortas Urbanas' })).toBeTruthy();
     expect(screen.getByText('Gente que planta na cidade.')).toBeTruthy();
     expect(screen.getByText('Maria')).toBeTruthy();
-    expect(screen.getByText('5')).toBeTruthy();
-    // Um no rótulo do campo e outro no selo de participação.
-    expect(screen.getAllByText('Proprietário')).toHaveLength(2);
+    expect(screen.getByText(/5 membros/)).toBeTruthy();
   });
 
   it.each([
-    [{ status: 'PENDING_REQUEST' } as const, 'Pedido pendente'],
-    [{ status: 'INVITED' } as const, 'Convidado'],
-    [{ status: 'REJECTED' } as const, 'Pedido recusado'],
-    [{ status: 'REMOVED' } as const, 'Removido']
-  ])('shows the %o participation as "%s"', (participation, label) => {
-    renderDetails(participation);
+    ['NONE', 'OPEN', ['Participar da comunidade']],
+    ['NONE', 'APPROVAL', ['Pedir para participar']],
+    ['REJECTED', 'APPROVAL', ['Pedir para participar']],
+    ['REMOVED', 'OPEN', ['Participar da comunidade']],
+    ['PENDING_REQUEST', 'APPROVAL', ['Cancelar pedido']],
+    ['INVITED', 'APPROVAL', ['Aceitar convite', 'Recusar convite']]
+  ] as const)('offers to a %s person in an %s community: %j', (status, joinPolicy, labels) => {
+    renderDetails({ status }, true, joinPolicy);
 
-    expect(screen.getByText(label)).toBeTruthy();
+    expect(screen.getAllByRole('button').map((button) => button.textContent?.trim())).toEqual(
+      labels
+    );
   });
 
-  it('tells an authenticated user without any link that they do not participate', () => {
-    renderDetails({ status: 'NONE' });
-
-    expect(screen.getByText('Você não participa desta comunidade.')).toBeTruthy();
-  });
-
-  it('asks anonymous visitors to log in instead', () => {
+  it('sends visitors to create an account or sign in, and back here', () => {
     renderDetails({ status: 'NONE' }, false);
 
-    expect(screen.queryByText('Você não participa desta comunidade.')).toBeNull();
-    expect(screen.getByRole('link', { name: 'Entre' })).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Participar da comunidade' })).toHaveAttribute(
+      'href',
+      '/cadastro?next=%2Fcommunities%2Fc-1'
+    );
+    expect(screen.getByRole('link', { name: 'Entre' })).toHaveAttribute(
+      'href',
+      '/login?next=%2Fcommunities%2Fc-1'
+    );
   });
 });

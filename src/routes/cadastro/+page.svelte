@@ -6,7 +6,7 @@
   import TextField from '#lib/components/ui/TextField.svelte';
   import type { PageProps } from './$types';
 
-  let { form }: PageProps = $props();
+  let { data, form }: PageProps = $props();
   let hydrated = $state(false);
 
   onMount(() => {
@@ -24,7 +24,7 @@
 
   {#if form?.success}
     <Alert tone="success">{form.message}</Alert>
-    <Button variant="accent" href={resolve('/login')} block>Entrar</Button>
+    <Button variant="accent" href={resolve(`/login${data.next}`)} block>Entrar</Button>
   {:else}
     {#if form?.message}
       <Alert tone="danger">{form.message}</Alert>
@@ -70,8 +70,9 @@
 
     <p>
       Já tem conta?
-      <a href={resolve('/login')} class="font-bold text-blue-800 underline underline-offset-[3px]"
-        >Entrar</a
+      <a
+        href={resolve(`/login${data.next}`)}
+        class="font-bold text-blue-800 underline underline-offset-[3px]">Entrar</a
       >
     </p>
   {/if}

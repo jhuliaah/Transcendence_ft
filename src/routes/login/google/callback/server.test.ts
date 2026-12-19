@@ -130,6 +130,29 @@ describe('GET /login/google/callback', () => {
     );
   });
 
+  it('returns to the page where the sign-in started, also after a failure', async () => {
+    fetchGoogleProfile.mockResolvedValue(googleProfile);
+    signInWithGoogle.mockResolvedValue({
+      success: true,
+      user: { id: 'user-1', email: 'julia@gmail.com', name: 'Júlia' },
+      isNewUser: false
+    });
+    const cookies = () => createCookies({ ...validCookies, login_return_path: '/communities/c-1' });
+
+    await expectRedirect(createEvent('code=abc&state=state-123', cookies()), '/communities/c-1');
+    await expectRedirect(
+      createEvent('error=access_denied', cookies()),
+      '/login?error=google_cancelled&next=%2Fcommunities%2Fc-1'
+    );
+    await expectRedirect(
+      createEvent(
+        'code=abc&state=state-123',
+        createCookies({ ...validCookies, login_return_path: '//evil.example' })
+      ),
+      '/'
+    );
+  });
+
   it('suggests the Google name to users who still have no name', async () => {
     fetchGoogleProfile.mockResolvedValue(googleProfile);
     signInWithGoogle.mockResolvedValue({
@@ -140,7 +163,7 @@ describe('GET /login/google/callback', () => {
 
     const cookies = createCookies(validCookies);
 
-    await expectRedirect(createEvent('code=abc&state=state-123', cookies), '/');
+    await expectRedirect(createEvent('code=abc&state=state-123', cookies), '/completar-perfil');
 
     expect(cookies.set).toHaveBeenCalledWith(
       'profile_name_hint',

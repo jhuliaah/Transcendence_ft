@@ -262,6 +262,23 @@ export async function getCommunityInvitation(
   return { success: true, invitation };
 }
 
+export async function getPendingInvitationId(
+  communityId: string,
+  userId: string
+): Promise<string | null> {
+  const invitation = await getPrisma().communityInvitation.findFirst({
+    where: {
+      communityId,
+      invitedUserId: userId,
+      status: 'PENDING',
+      expiresAt: { gt: new Date() }
+    },
+    select: { id: true }
+  });
+
+  return invitation?.id ?? null;
+}
+
 export async function acceptCommunityInvitation(
   invitationId: string,
   userId: string
