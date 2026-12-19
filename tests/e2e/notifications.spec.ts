@@ -90,14 +90,14 @@ test('receives invitations, displays notifications and marks them as read', asyn
     await recipientPage.goto('/dashboard');
 
     const notificationBell = recipientPage.getByRole('link', {
-      name: 'Notificações: 2 não lidas'
+      name: 'Avisos: 2 não lidos'
     });
 
     await expect(notificationBell).toBeVisible();
 
     await notificationBell.click();
 
-    await expect(recipientPage.getByRole('heading', { name: 'Notificações' })).toBeVisible();
+    await expect(recipientPage.getByRole('heading', { name: 'Avisos' })).toBeVisible();
 
     await expect(
       recipientPage.getByRole('heading', {

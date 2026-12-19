@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  authorTone,
-  buildTimeline,
-  dayLabel,
-  listTimeLabel,
-  type TimelineMessage
-} from './timeline';
+import { buildTimeline, dayLabel, listTimeLabel, type TimelineMessage } from './timeline';
 import type { ChatEvent } from './types';
 
 const ME = 'me';
@@ -122,11 +116,5 @@ describe('buildTimeline', () => {
       'Ontem',
       'Hoje'
     ]);
-  });
-});
-
-describe('authorTone', () => {
-  it('always gives the same color to the same person', () => {
-    expect(authorTone('user-1')).toBe(authorTone('user-1'));
   });
 });

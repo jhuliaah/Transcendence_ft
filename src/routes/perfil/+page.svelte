@@ -1,14 +1,16 @@
 <script lang="ts">
   import { enhance, type SubmitFunction } from '$app/forms';
-  import { goto, invalidateAll } from '$app/navigation';
+  import { invalidateAll } from '$app/navigation';
   import { resolve } from '$app/paths';
+  import CommunitySeal from '#lib/components/community/CommunitySeal.svelte';
+  import Avatar from '#lib/components/ui/Avatar.svelte';
+  import { stableTone } from '#lib/tones.ts';
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
   let emailNotifications = $state(true);
 
   const displayName = $derived(data.user.name || data.user.email);
-  const initial = $derived(displayName.charAt(0).toUpperCase());
 
   function nameOf(person: { name: string | null }): string {
     return person.name || 'Usuário';
@@ -32,199 +34,156 @@
   <meta name="description" content="Gerencie seu perfil e suas preferências." />
 </svelte:head>
 
-<div class="page-container">
-  <header class="top-bar">
-    <button
-      class="btn-back"
-      type="button"
-      aria-label="Voltar"
-      onclick={() => goto(resolve('/dashboard'))}
-    >
-      ←
-    </button>
-    <h1 class="page-title">Seu perfil</h1>
-  </header>
+<main class="content">
+  <section class="user-info" aria-labelledby="profile-name">
+    <Avatar name={displayName} size="xl" tone={stableTone(data.user.id)} />
+    <div class="user-details">
+      <h1 id="profile-name">{displayName}</h1>
+      <p>{data.user.email}</p>
+    </div>
+  </section>
 
-  <main class="content">
-    <section class="user-info" aria-labelledby="profile-name">
-      <div class="avatar" aria-hidden="true">{initial}</div>
-      <div class="user-details">
-        <h2 id="profile-name">{displayName}</h2>
-        <p>{data.user.email}</p>
-      </div>
+  {#if data.friendRequests.length > 0}
+    <section class="section-group" aria-labelledby="friend-requests-title">
+      {#if form?.message}
+        <p class="form-error" role="alert">{form.message}</p>
+      {/if}
+      <h2 id="friend-requests-title" class="section-title">
+        Pedidos de amizade ({data.friendRequests.length})
+      </h2>
+      <ul class="card">
+        {#each data.friendRequests as person (person.id)}
+          <li class="list-item person-item">
+            <a href={resolve('/perfil/[id]', { id: person.id })} class="person-link">
+              <Avatar
+                name={nameOf(person)}
+                src={person.avatarUrl}
+                size="sm"
+                tone={stableTone(person.id)}
+              />
+              <span class="comm-name">{nameOf(person)}</span>
+            </a>
+            <form method="POST" action="?/acceptFriend" use:enhance={submit}>
+              <input type="hidden" name="userId" value={person.id} />
+              <button
+                class="small-button accept"
+                type="submit"
+                disabled={answering}
+                aria-label="Aceitar pedido de {nameOf(person)}"
+              >
+                Aceitar
+              </button>
+            </form>
+            <form method="POST" action="?/rejectFriend" use:enhance={submit}>
+              <input type="hidden" name="userId" value={person.id} />
+              <button
+                class="small-button"
+                type="submit"
+                disabled={answering}
+                aria-label="Recusar pedido de {nameOf(person)}"
+              >
+                Recusar
+              </button>
+            </form>
+          </li>
+        {/each}
+      </ul>
     </section>
+  {/if}
 
-    {#if data.friendRequests.length > 0}
-      <section class="section-group" aria-labelledby="friend-requests-title">
-        {#if form?.message}
-          <p class="form-error" role="alert">{form.message}</p>
-        {/if}
-        <h3 id="friend-requests-title" class="section-title">
-          Pedidos de amizade ({data.friendRequests.length})
-        </h3>
-        <ul class="card">
-          {#each data.friendRequests as person (person.id)}
-            <li class="list-item person-item">
-              <a href={resolve('/perfil/[id]', { id: person.id })} class="person-link">
-                <span class="comm-avatar" aria-hidden="true">
-                  {nameOf(person).charAt(0).toUpperCase()}
-                </span>
-                <span class="comm-name">{nameOf(person)}</span>
+  <section class="section-group" aria-labelledby="friends-title">
+    <h2 id="friends-title" class="section-title">Amigos ({data.friends.length})</h2>
+    <div class="card">
+      {#if data.friends.length > 0}
+        <ul>
+          {#each data.friends as friend (friend.id)}
+            <li>
+              <a
+                href={resolve('/perfil/[id]', { id: friend.id })}
+                class="list-item person-item person-link"
+              >
+                <Avatar
+                  name={nameOf(friend)}
+                  src={friend.avatarUrl}
+                  size="sm"
+                  tone={stableTone(friend.id)}
+                />
+                <span class="comm-name">{nameOf(friend)}</span>
+                <span class="arrow" aria-hidden="true">›</span>
               </a>
-              <form method="POST" action="?/acceptFriend" use:enhance={submit}>
-                <input type="hidden" name="userId" value={person.id} />
-                <button
-                  class="small-button accept"
-                  type="submit"
-                  disabled={answering}
-                  aria-label="Aceitar pedido de {nameOf(person)}"
-                >
-                  Aceitar
-                </button>
-              </form>
-              <form method="POST" action="?/rejectFriend" use:enhance={submit}>
-                <input type="hidden" name="userId" value={person.id} />
-                <button
-                  class="small-button"
-                  type="submit"
-                  disabled={answering}
-                  aria-label="Recusar pedido de {nameOf(person)}"
-                >
-                  Recusar
-                </button>
-              </form>
             </li>
           {/each}
         </ul>
-      </section>
-    {/if}
+      {:else}
+        <p class="empty-state">
+          Você ainda não tem amigos no Arenium. Abra o perfil de alguém para adicionar.
+        </p>
+      {/if}
+    </div>
+  </section>
 
-    <section class="section-group" aria-labelledby="friends-title">
-      <h3 id="friends-title" class="section-title">Amigos ({data.friends.length})</h3>
-      <div class="card">
-        {#if data.friends.length > 0}
-          <ul>
-            {#each data.friends as friend (friend.id)}
-              <li>
-                <a
-                  href={resolve('/perfil/[id]', { id: friend.id })}
-                  class="list-item person-item person-link"
-                >
-                  <span class="comm-avatar" aria-hidden="true">
-                    {nameOf(friend).charAt(0).toUpperCase()}
-                  </span>
-                  <span class="comm-name">{nameOf(friend)}</span>
-                  <span class="arrow" aria-hidden="true">›</span>
-                </a>
-              </li>
-            {/each}
-          </ul>
-        {:else}
-          <p class="empty-state">
-            Você ainda não tem amigos no Arenium. Abra o perfil de alguém para adicionar.
-          </p>
-        {/if}
-      </div>
-    </section>
+  <section class="section-group" aria-labelledby="communities-title">
+    <h2 id="communities-title" class="section-title">Suas comunidades</h2>
+    <div class="card">
+      {#if data.communities.length > 0}
+        <ul>
+          {#each data.communities as community (community.id)}
+            <li>
+              <a
+                href={resolve('/communities/[id]', { id: community.id })}
+                class="list-item community-item person-link"
+              >
+                <CommunitySeal id={community.id} name={community.name} size="sm" />
+                <span class="comm-name">{community.name}</span>
+                <span class="badge">{community.role}</span>
+              </a>
+            </li>
+          {/each}
+        </ul>
+      {:else}
+        <p class="empty-state">Você ainda não participa de nenhuma comunidade.</p>
+      {/if}
+    </div>
+  </section>
 
-    <section class="section-group" aria-labelledby="communities-title">
-      <h3 id="communities-title" class="section-title">Suas comunidades</h3>
-      <div class="card">
-        {#if data.communities.length > 0}
-          <ul>
-            {#each data.communities as community (community.id)}
-              <li>
-                <a
-                  href={resolve('/communities/[id]', { id: community.id })}
-                  class="list-item community-item person-link"
-                >
-                  <span class="comm-avatar" aria-hidden="true">{community.initial}</span>
-                  <span class="comm-name">{community.name}</span>
-                  <span class="badge">{community.role}</span>
-                </a>
-              </li>
-            {/each}
-          </ul>
-        {:else}
-          <p class="empty-state">Você ainda não participa de nenhuma comunidade.</p>
-        {/if}
-      </div>
-    </section>
+  <section class="section-group" aria-labelledby="settings-title">
+    <h2 id="settings-title" class="section-title">Configurações</h2>
+    <div class="card">
+      <button class="list-item settings-item" type="button">
+        Avisos <span class="arrow" aria-hidden="true">›</span>
+      </button>
 
-    <section class="section-group" aria-labelledby="settings-title">
-      <h3 id="settings-title" class="section-title">Configurações</h3>
-      <div class="card">
-        <button class="list-item settings-item" type="button">
-          Avisos <span class="arrow" aria-hidden="true">›</span>
-        </button>
+      <button
+        class="list-item settings-item"
+        type="button"
+        aria-pressed={emailNotifications}
+        onclick={() => (emailNotifications = !emailNotifications)}
+      >
+        Avisos por e-mail
+        <span class:active={emailNotifications} class="toggle-track" aria-hidden="true">
+          <span class="toggle-thumb"></span>
+        </span>
+      </button>
 
-        <button
-          class="list-item settings-item"
-          type="button"
-          aria-pressed={emailNotifications}
-          onclick={() => (emailNotifications = !emailNotifications)}
-        >
-          Avisos por e-mail
-          <span class:active={emailNotifications} class="toggle-track" aria-hidden="true">
-            <span class="toggle-thumb"></span>
-          </span>
-        </button>
+      <button class="list-item settings-item" type="button">
+        Privacidade e Termos <span class="arrow" aria-hidden="true">›</span>
+      </button>
+    </div>
+  </section>
 
-        <button class="list-item settings-item" type="button">
-          Privacidade e Termos <span class="arrow" aria-hidden="true">›</span>
-        </button>
-      </div>
-    </section>
-
-    <form method="POST" action="/logout">
-      <button class="btn-logout" type="submit">Sair</button>
-    </form>
-  </main>
-</div>
+  <form method="POST" action="/logout">
+    <button class="btn-logout" type="submit">Sair da conta</button>
+  </form>
+</main>
 
 <style>
-  .page-container {
-    display: flex;
-    flex-direction: column;
-    min-height: calc(100vh - 73px);
-    background-color: #f9edd7;
-    color: #001a32;
-  }
-
-  .top-bar {
-    height: 68px;
-    background-color: #001a32;
-    color: #f9edd7;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 0 14px;
-    flex-shrink: 0;
-  }
-
-  .btn-back {
-    width: 40px;
-    height: 40px;
-    border-radius: 20px;
-    border: none;
-    background-color: #092e4c;
-    color: #f9edd7;
-    font-size: 18px;
-    cursor: pointer;
-  }
-
-  .page-title {
-    font-size: 18px;
-    font-weight: 800;
-    margin: 0;
-  }
-
   .content {
     flex: 1;
-    max-width: 620px;
+    max-width: var(--container-page);
+    color: var(--color-navy-900);
     margin: 0 auto;
     width: 100%;
-    padding: 24px 16px 32px;
+    padding: 36px 20px 56px;
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
@@ -237,33 +196,14 @@
     gap: 16px;
   }
 
-  .avatar,
-  .comm-avatar {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    font-weight: 800;
-  }
-
-  .avatar {
-    width: 76px;
-    height: 76px;
-    border-radius: 50%;
-    background-color: #001a32;
-    color: #cf9612;
-    border: 3px solid #cf9612;
-    font-size: 30px;
-  }
-
   .user-details {
     display: flex;
     flex-direction: column;
     gap: 2px;
   }
 
-  .user-details h2 {
-    font-size: 24px;
+  .user-details h1 {
+    font-size: var(--text-h1);
     font-weight: 800;
     line-height: 1.1;
     margin: 0;
@@ -271,12 +211,17 @@
 
   .user-details p,
   .section-title {
-    color: #4a5c6e;
+    color: var(--color-gray-600);
   }
 
   .user-details p {
     font-size: 15px;
     margin: 0;
+  }
+
+  .section-group,
+  form:has(.btn-logout) {
+    max-width: 620px;
   }
 
   .section-group {
@@ -316,15 +261,6 @@
     padding: 10px 16px;
   }
 
-  .comm-avatar {
-    width: 36px;
-    height: 36px;
-    border-radius: 18px;
-    background-color: #cf9612;
-    color: #001a32;
-    font-size: 15px;
-  }
-
   .comm-name {
     flex: 1;
     font-size: 15px;
@@ -352,14 +288,6 @@
     gap: 12px;
     color: #001a32;
     text-decoration: none;
-  }
-
-  .person-link .comm-avatar {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-weight: 800;
-    flex-shrink: 0;
   }
 
   .small-button {
@@ -392,7 +320,7 @@
   }
 
   .empty-state {
-    color: #4a5c6e;
+    color: var(--color-gray-600);
     font-size: 14px;
     margin: 0;
     padding: 16px;
@@ -410,7 +338,7 @@
   }
 
   .arrow {
-    color: #4a5c6e;
+    color: var(--color-gray-600);
     font-size: 18px;
   }
 
@@ -454,5 +382,11 @@
 
   .btn-logout:hover {
     background-color: rgb(179 46 22 / 10%);
+  }
+
+  @media (min-width: 48rem) {
+    .content {
+      padding-inline: 24px;
+    }
   }
 </style>

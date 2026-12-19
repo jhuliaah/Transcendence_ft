@@ -32,18 +32,20 @@
 
   const variants: Record<Variant, string> = {
     primary: 'bg-navy-900 text-white font-extrabold hover:bg-navy-800',
-    accent: 'bg-gold-500 text-navy-900 font-extrabold hover:bg-gold-700 hover:text-white',
-    secondary: 'bg-white text-ink font-bold border-thin border-line hover:bg-surface-1',
+    accent: 'bg-gold-500 text-gold-900 font-extrabold hover:bg-gold-700 hover:text-white',
+    secondary:
+      'bg-transparent text-navy-900 font-extrabold border-thin border-navy-900 hover:bg-surface-1',
     success: 'bg-green-500 text-white font-extrabold hover:bg-green-700',
     danger: 'bg-white text-red-900 font-extrabold border-thin border-red-200 hover:bg-red-50',
-    ghost: 'bg-transparent text-blue-500 font-extrabold hover:text-blue-800'
+    ghost:
+      'bg-transparent text-blue-800 font-extrabold underline underline-offset-[3px] hover:text-navy-900'
   };
 
   const sizes: Record<Size, string> = {
     lg: 'h-[54px] px-6 text-body',
     md: 'h-12 px-5 text-body',
     sm: 'h-11 px-4 text-label',
-    xs: 'px-3.5 py-2 text-label'
+    xs: 'min-h-11 px-3.5 py-2 text-label'
   };
 
   const isDisabled = $derived(disabled || loading);

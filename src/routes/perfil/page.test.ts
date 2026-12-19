@@ -34,7 +34,6 @@ describe('profile page', () => {
   it('shows the authenticated user name and email', () => {
     renderProfile();
 
-    expect(screen.getByRole('heading', { name: 'Seu perfil' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Test User' })).toBeTruthy();
     expect(screen.getByText('test@example.com')).toBeTruthy();
   });

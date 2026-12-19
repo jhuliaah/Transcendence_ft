@@ -1,13 +1,25 @@
 export const colorGroups = [
   {
     name: 'Marca',
-    tokens: ['navy-900', 'navy-800', 'blue-800', 'blue-500', 'blue-200', 'blue-50']
+    tokens: [
+      'navy-900',
+      'navy-800',
+      'steel-600',
+      'blue-800',
+      'blue-500',
+      'blue-300',
+      'blue-200',
+      'blue-50'
+    ]
   },
-  { name: 'Dourado', tokens: ['gold-900', 'gold-700', 'gold-500', 'gold-300', 'gold-50'] },
+  {
+    name: 'Dourado',
+    tokens: ['gold-900', 'gold-800', 'gold-700', 'gold-500', 'gold-300', 'gold-200', 'gold-50']
+  },
   { name: 'Sucesso', tokens: ['green-700', 'green-500', 'green-200', 'green-50'] },
   {
     name: 'Perigo',
-    tokens: ['red-900', 'red-700', 'red-600', 'red-500', 'red-200', 'red-50']
+    tokens: ['red-900', 'red-800', 'red-700', 'red-600', 'red-500', 'red-200', 'red-50']
   },
   {
     name: 'Neutros',
@@ -21,12 +33,15 @@ export const colorGroups = [
       'surface-1',
       'surface',
       'page',
-      'cream'
+      'sand',
+      'slate-body',
+      'field'
     ]
   }
 ] as const;
 
 export const typeScale = [
+  { token: 'h1', className: 'text-h1 font-extrabold', usage: 'Título da página (h1)' },
   { token: 'display', className: 'text-display font-extrabold', usage: 'Título de tela (login)' },
   { token: 'title', className: 'text-title font-extrabold', usage: 'Título de etapa' },
   { token: 'heading', className: 'text-heading font-extrabold', usage: 'Cabeçalho' },

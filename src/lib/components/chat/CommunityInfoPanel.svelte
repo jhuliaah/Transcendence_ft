@@ -1,9 +1,8 @@
 <script lang="ts">
   import type { ComponentProps } from 'svelte';
-  import { authorTone } from '#lib/chat/timeline.ts';
   import CommunityJoinRequests from '#lib/components/community/CommunityJoinRequests.svelte';
   import ParticipationBadge from '#lib/components/ParticipationBadge.svelte';
-  import Avatar from '#lib/components/ui/Avatar.svelte';
+  import CommunitySeal from '#lib/components/community/CommunitySeal.svelte';
   import IconButton from '#lib/components/ui/IconButton.svelte';
   import type { CommunityDetails } from '#lib/types/community.ts';
 
@@ -36,7 +35,7 @@
   </header>
 
   <div class="flex flex-col items-center gap-2 border-b border-line px-6 py-6 text-center">
-    <Avatar name={community.name} size="lg" tone={authorTone(community.id)} />
+    <CommunitySeal id={community.id} name={community.name} size="lg" />
     <p class="mt-1 text-heading font-extrabold break-words text-navy-900">{community.name}</p>
     <p class="text-label text-gray-600">
       Comunidade · {community.memberCount === 1 ? '1 membro' : `${community.memberCount} membros`}

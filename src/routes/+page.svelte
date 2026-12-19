@@ -1,18 +1,21 @@
+<script lang="ts">
+  import { resolve } from '$app/paths';
+  import Button from '#lib/components/ui/Button.svelte';
+</script>
+
 <svelte:head>
-  <title>Transcendence</title>
+  <title>Início | Arenium</title>
   <meta name="description" content="Plataforma de gestão de comunidades e projetos." />
 </svelte:head>
 
-<main class="flex min-h-screen items-center justify-center bg-slate-950 p-8">
-  <section class="w-full max-w-lg rounded-2xl border border-slate-800 bg-slate-900 p-8 shadow-xl">
-    <h1 class="text-3xl font-bold tracking-tight text-white">ft_transcendence</h1>
+<main class="mx-auto w-full max-w-page px-5 py-16 md:px-6">
+  <h1 class="max-w-2xl text-h1 font-extrabold text-navy-900">
+    Sua comunidade decide. A burocracia, a gente resolve.
+  </h1>
 
-    <p class="mt-3 text-slate-400">Nossa plataforma de comunidades e projetos.</p>
+  <p class="mt-4 max-w-xl text-lg text-slate-body">
+    Um app gratuito em que a ideia vira projeto, o grupo vota e as pessoas assumem o trabalho.
+  </p>
 
-    <button
-      class="mt-6 rounded-lg bg-blue-600 px-5 py-3 font-medium text-white transition hover:bg-blue-500"
-    >
-      Explorar comunidades
-    </button>
-  </section>
+  <Button variant="accent" href={resolve('/communities')} class="mt-8">Explorar comunidades</Button>
 </main>

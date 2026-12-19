@@ -48,8 +48,8 @@
   <meta name="description" content="Cores, tipografia, ícones e componentes do Arenium." />
 </svelte:head>
 
-<main class="bg-cream pb-16 text-navy-900">
-  <div class="mx-auto flex max-w-5xl flex-col gap-10 px-5 py-10 md:px-6">
+<main class="pb-16 text-navy-900">
+  <div class="mx-auto flex max-w-page flex-col gap-10 px-5 py-10 md:px-6">
     <header class="flex flex-col gap-3">
       <p class="text-label font-extrabold tracking-wide text-gold-700 uppercase">Arenium</p>
       <h1 class="text-display font-extrabold">Design system</h1>
@@ -261,12 +261,12 @@
           {/snippet}
         </Card>
         <Card>
-          <div class="flex items-center gap-3">
+          <div class="flex flex-wrap items-center gap-3">
             <Avatar name="Júlia Almeida" size="xs" />
             <Avatar name="Rafael" size="sm" tone="gold" />
             <Avatar name="Ana Souza" size="md" tone="blue" />
-            <Avatar name="Bruno" size="lg" tone="green" />
-            <Avatar name="Carla Lima" size="xl" tone="red" />
+            <Avatar name="Bruno" size="lg" tone="steel" />
+            <Avatar name="Carla Lima" size="xl" tone="navy" />
           </div>
           <Divider label="ou use" />
           <Divider />

@@ -32,14 +32,14 @@ describe('Icon', () => {
 
 describe('Avatar', () => {
   it.each([
-    ['Júlia Almeida', 'JA'],
+    ['Júlia Almeida', 'J'],
     ['rafael', 'R'],
-    ['Ana Maria Souza', 'AM'],
+    ['Ana Maria Souza', 'A'],
     ['   ', '?']
-  ])('shows the initials of %j as %s', (name, initials) => {
+  ])('shows the initial of %j as %s', (name, initial) => {
     const { container } = render(Avatar, { name });
 
-    expect(container.textContent?.trim()).toBe(initials);
+    expect(container.textContent?.trim()).toBe(initial);
   });
 });
 

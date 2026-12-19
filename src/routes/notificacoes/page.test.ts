@@ -77,7 +77,7 @@ describe('notifications page', () => {
   it('displays notifications and distinguishes unread from read items', () => {
     renderPage();
 
-    expect(screen.getByRole('heading', { name: 'Notificações' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Avisos' })).toBeInTheDocument();
     expect(screen.getByText('Novo convite')).toBeInTheDocument();
     expect(screen.getByText('Comunidade atualizada')).toBeInTheDocument();
 

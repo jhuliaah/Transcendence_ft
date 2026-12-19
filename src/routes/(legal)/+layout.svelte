@@ -8,7 +8,7 @@
   Layout compartilhado por /privacidade e /termos.
   A pasta (legal) é um grupo de rotas: os parênteses não entram na URL.
 -->
-<main class="bg-page px-5 py-10 md:px-6 md:py-14">
+<main class="px-5 py-10 md:px-6 md:py-14">
   <article
     class="legal mx-auto max-w-3xl rounded-2xl border border-line bg-white p-6 text-ink md:p-10"
   >
