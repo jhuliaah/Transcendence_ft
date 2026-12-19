@@ -98,7 +98,7 @@ Status reflects the current repository and documentation. “Not verified” mea
 
 Available pages are `/` (presentation and public community search for visitors; own communities with
 unread messages for signed-in users), `/cadastro` (registration), `/login`, `/completar-perfil`,
-`/perfil`, `/perfil/<id>` (participant profile), `/communities` (community discovery),
+`/perfil`, `/perfil/editar` (change the name), `/perfil/<id>` (participant profile), `/communities` (community discovery),
 `/communities/<id>` (community details and active-member workspace),
 `/communities/<id>/projects/new` (community project draft), and `/notificacoes` (notification
 inbox). The old `/dashboard` address redirects to `/`. The profile, community creation, project creation and notifications pages require
@@ -514,7 +514,7 @@ The Prisma schema defines the models used by authentication, communities, and no
 - **Community chat:** Active members enter a community workspace that looks like a chat application. The Svelte client connects to `/ws`, joins an active community room and receives history plus live events. The production entry attaches the WebSocket server to the SvelteKit HTTP server. Server-side rules require membership, validate event structure and allowed kinds, reject oversized or malformed messages and apply rate limits.
 - **Project drafts:** Active community members can create project drafts at `/communities/<id>/projects/new`. The draft stores a title, description and author, and remains editable only by the author while its status is `DRAFT`. The edit route prevents editing by other users and rejects projects that are no longer drafts.
 - **Event history:** Community domain actions can append immutable records to `CommunityEvent` through `recordCommunityEvent()` inside the same database transaction. Updates and deletes are rejected by triggers. Chat and friendship history use the `Event` table and preserve their content independently of the domain rows.
-- **Protected profile:** `/perfil` displays the authenticated user's name, email, and profile controls.
+- **Protected profile:** `/perfil` displays the authenticated user's name, email, communities, friends and settings; `/perfil/editar` changes the name.
 - **Community creation navigation:** After creation, the server redirects to `/communities/<id>`, where the detail page displays the new community and its membership information.
 - **Migrations:** Stored in `prisma/migrations` and applied with `npm run db:deploy`; the Compose startup runs this migration job before starting the application.
 - **Development migrations:** Use `make db-migrate name=migration_name` to create and apply a migration against the development database.

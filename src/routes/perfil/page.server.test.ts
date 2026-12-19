@@ -53,8 +53,8 @@ it('returns the user, their communities, friends and friend requests', async () 
   await expect(load(createEvent(user))).resolves.toEqual({
     user,
     communities: [
-      { id: 'community-1', initial: 'H', name: 'horta comunitária', role: 'Proprietário' },
-      { id: 'community-2', initial: 'B', name: 'Biblioteca', role: 'Membro' }
+      { id: 'community-1', name: 'horta comunitária', role: 'Você criou' },
+      { id: 'community-2', name: 'Biblioteca', role: 'Membro' }
     ],
     friends,
     friendRequests,

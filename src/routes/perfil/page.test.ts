@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import Page from './+page.svelte';
 
 type Person = { id: string; name: string | null; avatarUrl: string | null; since: Date };
-type Community = { id: string; initial: string; name: string; role: string };
+type Community = { id: string; name: string; role: string };
 
 function renderProfile(
   name: string | null = 'Test User',
@@ -55,28 +55,29 @@ describe('profile page', () => {
   it('shows the saved email preference and offers the opposite', () => {
     renderProfile(undefined, { emailNotifications: false });
 
-    const toggle = screen.getByRole('switch', { name: 'Avisos por e-mail' });
+    const toggle = screen.getByRole('checkbox', { name: 'Receber avisos por e-mail' });
 
     expect(toggle).toHaveAttribute('aria-checked', 'false');
     expect(toggle.closest('form')?.querySelector('input')).toHaveValue('true');
   });
 
-  it('leads from the settings to the notifications and the legal pages', () => {
+  it('leads to the edit page and signs out', () => {
     renderProfile();
 
-    for (const [name, href] of [
-      ['Avisos', '/notificacoes'],
-      ['Política de Privacidade', '/privacidade'],
-      ['Termos de Serviço', '/termos']
-    ]) {
-      expect(screen.getByRole('link', { name })).toHaveAttribute('href', href);
-    }
+    expect(screen.getByRole('link', { name: 'Editar perfil' })).toHaveAttribute(
+      'href',
+      '/perfil/editar'
+    );
+    expect(screen.getByRole('button', { name: 'Sair da conta' }).closest('form')).toHaveAttribute(
+      'action',
+      '/logout'
+    );
   });
 
   it('shows the empty friends state and no requests section', () => {
     renderProfile();
 
-    expect(screen.getByRole('heading', { name: 'Amigos (0)' })).toBeTruthy();
+    expect(screen.getByText(/^Nenhum amigo ainda/)).toBeTruthy();
     expect(screen.queryByRole('heading', { name: /Pedidos de amizade/ })).toBeNull();
   });
 
@@ -104,12 +105,12 @@ describe('profile page', () => {
 
   it('lists the communities with the role and a link to each one', () => {
     renderProfile('Test User', {
-      communities: [{ id: 'community-1', initial: 'H', name: 'Horta', role: 'Proprietário' }]
+      communities: [{ id: 'community-1', name: 'Horta', role: 'Você criou' }]
     });
 
     const link = screen.getByRole('link', { name: /Horta/ });
     expect(link.getAttribute('href')).toBe('/communities/community-1');
-    expect(link.textContent).toContain('Proprietário');
+    expect(link.textContent).toContain('Você criou');
     expect(screen.queryByText('Você ainda não participa de nenhuma comunidade.')).toBeNull();
   });
 });

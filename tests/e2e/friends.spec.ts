@@ -39,7 +39,9 @@ test.describe('Friends E2E', () => {
     await expect(beto.page.getByRole('heading', { name: 'Pedidos de amizade (1)' })).toBeVisible();
     await beto.page.getByRole('button', { name: `Aceitar pedido de ${ana.name}` }).click();
 
-    await expect(beto.page.getByRole('heading', { name: 'Amigos (1)' })).toBeVisible();
+    await expect(
+      beto.page.getByRole('region', { name: 'Amigos', exact: true }).getByRole('link')
+    ).toBeVisible();
     await expect(beto.page.getByRole('link', { name: ana.name })).toBeVisible();
     await expect(beto.page.getByRole('heading', { name: /Pedidos de amizade/ })).toHaveCount(0);
 
@@ -72,7 +74,7 @@ test.describe('Friends E2E', () => {
     await expect(ana.page.getByRole('button', { name: 'Adicionar amigo' })).toBeVisible();
 
     await beto.page.goto('/perfil');
-    await expect(beto.page.getByRole('heading', { name: 'Amigos (0)' })).toBeVisible();
+    await expect(beto.page.getByText('Nenhum amigo ainda.')).toBeVisible();
   });
 
   test('a stale page gets a message instead of acting twice', async ({ browser }) => {
