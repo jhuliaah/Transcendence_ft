@@ -20,7 +20,9 @@ function createCookies(values: Record<string, string> = {}) {
 }
 
 function createLoadEvent(user: App.Locals['user'], cookieValues: Record<string, string> = {}) {
-  return { locals: { user }, cookies: createCookies(cookieValues) } as unknown as Parameters<
+  const url = new URL('http://localhost/completar-perfil?next=%2Fcommunities%2Fc-1');
+
+  return { locals: { user }, cookies: createCookies(cookieValues), url } as unknown as Parameters<
     typeof load
   >[0];
 }
@@ -38,6 +40,7 @@ function createActionEvent(
   return {
     request: new Request('http://localhost/completar-perfil', { method: 'POST', body: formData }),
     locals: { user },
+    url: new URL('http://localhost/completar-perfil'),
     cookies: createCookies()
   };
 }
@@ -54,10 +57,10 @@ describe('complete profile load', () => {
     });
   });
 
-  it('sends users who already have a name to the home page', async () => {
+  it('sends users who already have a name back to where they were', async () => {
     await expect(
       load(createLoadEvent({ ...userWithoutName, name: 'Júlia' }))
-    ).rejects.toMatchObject({ status: 303, location: '/' });
+    ).rejects.toMatchObject({ status: 303, location: '/communities/c-1' });
   });
 
   it('returns the user when the name is missing', async () => {

@@ -46,7 +46,11 @@
   {#if data.googleEnabled}
     <Divider label="ou" />
 
-    <a href={resolve('/login/google')} data-sveltekit-reload class="gsi-material-button">
+    <a
+      href={resolve(`/login/google${data.next}`)}
+      data-sveltekit-reload
+      class="gsi-material-button"
+    >
       <div class="gsi-material-button-state"></div>
       <div class="gsi-material-button-content-wrapper">
         <div class="gsi-material-button-icon" aria-hidden="true">
@@ -82,8 +86,9 @@
 
   <p>
     Ainda não tem conta?
-    <a href={resolve('/cadastro')} class="font-bold text-blue-800 underline underline-offset-[3px]"
-      >Criar conta</a
+    <a
+      href={resolve(`/cadastro${data.next}`)}
+      class="font-bold text-blue-800 underline underline-offset-[3px]">Criar conta</a
     >
   </p>
 </main>

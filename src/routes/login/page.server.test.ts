@@ -42,7 +42,8 @@ describe('login action', () => {
         email: 'invalid-email',
         password: ''
       }),
-      cookies
+      cookies,
+      url: new URL('http://localhost/login')
     } as never);
 
     expect(result).toMatchObject({
@@ -70,7 +71,8 @@ describe('login action', () => {
         email: 'user@example.com',
         password: 'wrong-password'
       }),
-      cookies
+      cookies,
+      url: new URL('http://localhost/login')
     } as never);
 
     expect(result).toMatchObject({
@@ -111,7 +113,8 @@ describe('login action', () => {
           email: 'user@example.com',
           password: 'password123'
         }),
-        cookies
+        cookies,
+        url: new URL('http://localhost/login')
       } as never)
     ).rejects.toMatchObject({
       status: 303,
@@ -134,6 +137,36 @@ describe('login action', () => {
   });
 });
 
+describe('login return path', () => {
+  async function signIn(next: string, name: string | null = 'Test User') {
+    authenticateUser.mockResolvedValue({
+      success: true,
+      user: { id: 'user-1', email: 'user@example.com', name }
+    });
+    createSession.mockResolvedValue({ token: 't', expiresAt: new Date(), maxAge: 1 });
+
+    return actions.default({
+      request: createRequest({ email: 'user@example.com', password: 'password123' }),
+      cookies: createCookies(),
+      url: new URL(`http://localhost/login?next=${encodeURIComponent(next)}`)
+    } as never);
+  }
+
+  it.each([
+    ['/communities/c-1', '/communities/c-1'],
+    ['//evil.example', '/'],
+    ['https://evil.example', '/']
+  ])('after %s goes to %s', async (next, location) => {
+    await expect(signIn(next)).rejects.toMatchObject({ status: 303, location });
+  });
+
+  it('asks for the missing name first, keeping the way back', async () => {
+    await expect(signIn('/communities/c-1', null)).rejects.toMatchObject({
+      location: '/completar-perfil?next=%2Fcommunities%2Fc-1'
+    });
+  });
+});
+
 describe('login load', () => {
   function createLoadEvent(query = '') {
     return {
@@ -150,6 +183,7 @@ describe('login load', () => {
     vi.stubEnv('GOOGLE_CLIENT_SECRET', '');
 
     await expect(load(createLoadEvent())).resolves.toEqual({
+      next: '',
       googleEnabled: false,
       oauthError: null
     });
@@ -160,6 +194,7 @@ describe('login load', () => {
     vi.stubEnv('GOOGLE_CLIENT_SECRET', 'client-secret');
 
     await expect(load(createLoadEvent())).resolves.toEqual({
+      next: '',
       googleEnabled: true,
       oauthError: null
     });

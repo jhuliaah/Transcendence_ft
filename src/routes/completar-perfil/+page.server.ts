@@ -2,15 +2,16 @@ import { fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { completeProfileSchema } from '../../lib/schemas/profile';
 import { completeProfile } from '../../lib/server/services/profile';
+import { safeReturnPath } from '../../lib/return-path';
 import { PROFILE_NAME_HINT_COOKIE } from '../../lib/server/oauth/cookies';
 
-export const load: PageServerLoad = async ({ locals, cookies }) => {
+export const load: PageServerLoad = async ({ locals, cookies, url }) => {
   if (!locals.user) {
     redirect(303, '/login');
   }
 
   if (locals.user.name) {
-    redirect(303, '/');
+    redirect(303, safeReturnPath(url.searchParams.get('next')));
   }
 
   return {
@@ -20,7 +21,7 @@ export const load: PageServerLoad = async ({ locals, cookies }) => {
 };
 
 export const actions: Actions = {
-  default: async ({ request, locals, cookies }) => {
+  default: async ({ request, locals, cookies, url }) => {
     if (!locals.user) {
       redirect(303, '/login');
     }
@@ -70,6 +71,6 @@ export const actions: Actions = {
 
     cookies.delete(PROFILE_NAME_HINT_COOKIE, { path: '/completar-perfil' });
 
-    redirect(303, '/');
+    redirect(303, safeReturnPath(url.searchParams.get('next')));
   }
 };

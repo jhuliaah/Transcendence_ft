@@ -81,11 +81,12 @@
   Usamos cookies essenciais. O cookie <code>session</code> mantém você conectado, não pode ser lido
   por scripts da página, expira em até 7 dias e é apagado quando você clica em “Sair”. Durante o
   login com Google, os cookies temporários <code>google_oauth_state</code> e
-  <code>google_code_verifier</code> protegem a autenticação e são apagados ao retornar do Google; se
-  necessário, <code>profile_name_hint</code> mantém por até 10 minutos uma sugestão de nome para completar
-  o perfil e é apagado após o envio do formulário. Esses cookies não são usados para análise ou publicidade.
-  Ao optar pelo Google, o serviço pode aplicar as próprias tecnologias de acordo com as configurações
-  e políticas dele.
+  <code>google_code_verifier</code> protegem a autenticação e <code>login_return_path</code> guarda
+  a página para onde você volta; os três são apagados ao retornar do Google. Se necessário,
+  <code>profile_name_hint</code> mantém por até 10 minutos uma sugestão de nome para completar o perfil
+  e é apagado após o envio do formulário. Esses cookies não são usados para análise ou publicidade. Ao
+  optar pelo Google, o serviço pode aplicar as próprias tecnologias de acordo com as configurações e políticas
+  dele.
 </p>
 
 <h2>5. Com quem compartilhamos</h2>

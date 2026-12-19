@@ -11,8 +11,10 @@ import {
   GOOGLE_STATE_COOKIE,
   GOOGLE_VERIFIER_COOKIE,
   OAUTH_COOKIE_MAX_AGE,
-  OAUTH_COOKIE_PATH
+  OAUTH_COOKIE_PATH,
+  RETURN_PATH_COOKIE
 } from '../../../lib/server/oauth/cookies';
+import { safeReturnPath } from '../../../lib/return-path';
 
 export const GET: RequestHandler = ({ url, cookies }) => {
   const config = getGoogleConfig(url.origin);
@@ -34,6 +36,7 @@ export const GET: RequestHandler = ({ url, cookies }) => {
 
   cookies.set(GOOGLE_STATE_COOKIE, state, cookieOptions);
   cookies.set(GOOGLE_VERIFIER_COOKIE, codeVerifier, cookieOptions);
+  cookies.set(RETURN_PATH_COOKIE, safeReturnPath(url.searchParams.get('next')), cookieOptions);
 
   redirect(302, createAuthorizationUrl(config, state, codeVerifier), {
     external: [GOOGLE_AUTHORIZATION_ORIGIN]

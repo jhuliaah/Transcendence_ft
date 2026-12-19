@@ -2,6 +2,7 @@ import { fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { loginSchema } from '../../lib/schemas/auth';
 import { authenticateUser, createSession } from '../../lib/server/services/auth';
+import { returnQuery, safeReturnPath } from '../../lib/return-path';
 import { isGoogleLoginEnabled } from '../../lib/server/oauth/google';
 
 const googleErrorMessages: Record<string, string> = {
@@ -15,13 +16,17 @@ export const load: PageServerLoad = async ({ url }) => {
   const error = url.searchParams.get('error');
 
   return {
+    next: returnQuery(safeReturnPath(url.searchParams.get('next'))),
     googleEnabled: isGoogleLoginEnabled(),
     oauthError: error ? (googleErrorMessages[error] ?? null) : null
   };
 };
 
 export const actions: Actions = {
-  default: async ({ request, cookies }) => {
+  default: async ({ request, cookies, url }) => {
+    const next = safeReturnPath(url.searchParams.get('next'));
+    let destination = next;
+
     const formData = await request.formData();
 
     const email = formData.get('email');
@@ -57,6 +62,8 @@ export const actions: Actions = {
         });
       }
 
+      if (!result.user.name) destination = `/completar-perfil${returnQuery(next)}`;
+
       const session = await createSession(result.user.id);
 
       cookies.set('session', session.token, {
@@ -77,6 +84,6 @@ export const actions: Actions = {
       });
     }
 
-    redirect(303, '/');
+    redirect(303, destination);
   }
 };

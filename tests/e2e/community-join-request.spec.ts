@@ -176,4 +176,77 @@ test.describe('Community Join Requests E2E', () => {
 
     expect(deleteResponse.status()).toBe(401);
   });
+
+  test('a visitor creates an account and comes back to join an open community', async ({
+    page
+  }) => {
+    const user = createTestUser();
+    const community = await createTestCommunity('OPEN');
+    const address = `/communities/${community.id}`;
+
+    await page.goto(address);
+    await page.getByRole('link', { name: 'Participar da comunidade' }).click();
+
+    await expect(page.getByTestId('registration-form')).toHaveAttribute('data-hydrated', 'true');
+    await page.getByLabel('Nome (opcional)').fill(user.name);
+    await page.getByLabel('E-mail').fill(user.email);
+    await page.getByLabel('Senha').fill(user.password);
+    await page.getByRole('button', { name: 'Criar conta' }).click();
+
+    await page.getByRole('main').getByRole('link', { name: 'Entrar' }).click();
+    await page.getByLabel('E-mail').fill(user.email);
+    await page.getByLabel('Senha').fill(user.password);
+    await page.getByRole('button', { name: 'Entrar' }).click();
+
+    await expect(page).toHaveURL(address);
+    await page.getByRole('button', { name: 'Participar da comunidade' }).click();
+    await expect(page.getByRole('textbox', { name: 'Mensagem' })).toBeVisible();
+  });
+
+  test('asks to join, cancels and asks again in an approval community', async ({ page }) => {
+    const user = createTestUser();
+    const community = await createTestCommunity('APPROVAL');
+
+    await registerUser(page, user);
+    await loginUser(page, user);
+    await page.goto(`/communities/${community.id}`);
+
+    const ask = page.getByRole('button', { name: 'Pedir para participar' });
+    await ask.click();
+    await expect(page.getByText('Pedido enviado')).toBeVisible();
+    await page.getByRole('button', { name: 'Cancelar pedido' }).click();
+    await ask.click();
+    await expect(page.getByText('Pedido enviado')).toBeVisible();
+  });
+
+  test('accepts an invitation to a private community on its page', async ({ page }) => {
+    const user = createTestUser();
+    const community = await createTestCommunity('APPROVAL');
+
+    await registerUser(page, user);
+    await loginUser(page, user);
+
+    const { id: invitedUserId } = await prisma.user.findUniqueOrThrow({
+      where: { email: user.email }
+    });
+    const owner = await prisma.communityMembership.findFirstOrThrow({
+      where: { communityId: community.id, role: 'OWNER' }
+    });
+    await prisma.community.update({
+      where: { id: community.id },
+      data: { visibility: 'PRIVATE' }
+    });
+    await prisma.communityInvitation.create({
+      data: {
+        communityId: community.id,
+        invitedUserId,
+        invitedById: owner.userId,
+        expiresAt: new Date(Date.now() + 60_000)
+      }
+    });
+
+    await page.goto(`/communities/${community.id}`);
+    await page.getByRole('button', { name: 'Aceitar convite' }).click();
+    await expect(page.getByRole('textbox', { name: 'Mensagem' })).toBeVisible();
+  });
 });

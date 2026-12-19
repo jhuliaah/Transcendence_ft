@@ -4,8 +4,14 @@ const {
   getCommunityDetails,
   getPendingCommunityJoinRequests,
   getCommunityMembers,
-  getMyCommunityDrafts
+  getMyCommunityDrafts,
+  requestCommunityJoin,
+  getPendingInvitationId,
+  acceptCommunityInvitation
 } = vi.hoisted(() => ({
+  requestCommunityJoin: vi.fn(),
+  getPendingInvitationId: vi.fn(),
+  acceptCommunityInvitation: vi.fn(),
   getCommunityDetails: vi.fn(),
   getPendingCommunityJoinRequests: vi.fn(),
   getCommunityMembers: vi.fn(),
@@ -27,14 +33,22 @@ vi.mock('../../../lib/server/services/community-listing', () => ({
 }));
 
 vi.mock('../../../lib/server/services/community-join-request', () => ({
-  getPendingCommunityJoinRequests
+  getPendingCommunityJoinRequests,
+  requestCommunityJoin,
+  cancelCommunityJoinRequest: vi.fn()
+}));
+
+vi.mock('../../../lib/server/services/community-invitation', () => ({
+  getPendingInvitationId,
+  acceptCommunityInvitation,
+  rejectCommunityInvitation: vi.fn()
 }));
 
 vi.mock('../../../lib/server/services/project', () => ({
   getMyCommunityDrafts
 }));
 
-import { load } from './+page.server';
+import { actions, load } from './+page.server';
 
 const owner = { id: 'owner-1', email: 'owner@example.com', name: 'Owner' };
 const admin = { id: 'admin-1', email: 'admin@example.com', name: 'Admin' };
@@ -216,5 +230,46 @@ describe('community details load', () => {
     expect(result).toMatchObject({
       myDrafts: drafts
     });
+  });
+});
+
+describe('participation actions', () => {
+  const event = (user: typeof owner | null) =>
+    createEvent(user) as unknown as Parameters<typeof actions.join>[0];
+
+  it('sends visitors to sign in and back to the community', async () => {
+    await expect(actions.join(event(null))).rejects.toMatchObject({
+      status: 303,
+      location: '/login?next=%2Fcommunities%2Fcommunity-1'
+    });
+    expect(requestCommunityJoin).not.toHaveBeenCalled();
+  });
+
+  it('joins as the session user', async () => {
+    requestCommunityJoin.mockResolvedValue({ success: true });
+
+    await expect(actions.join(event(member))).resolves.toBeUndefined();
+    expect(requestCommunityJoin).toHaveBeenCalledWith('community-1', 'member-1');
+  });
+
+  it.each([
+    ['ALREADY_PENDING', 409],
+    ['COMMUNITY_NOT_FOUND', 404]
+  ])('answers %s with %i', async (reason, status) => {
+    requestCommunityJoin.mockResolvedValue({ success: false, reason });
+
+    const answer = await Promise.resolve(actions.join(event(member))).catch((thrown) => thrown);
+    expect(answer).toMatchObject({ status });
+  });
+
+  it('accepts only an invitation that is still pending', async () => {
+    getPendingInvitationId.mockResolvedValue(null);
+    await expect(actions.acceptInvitation(event(member))).resolves.toMatchObject({ status: 409 });
+    expect(acceptCommunityInvitation).not.toHaveBeenCalled();
+
+    getPendingInvitationId.mockResolvedValue('invitation-1');
+    acceptCommunityInvitation.mockResolvedValue({ success: true });
+    await actions.acceptInvitation(event(member));
+    expect(acceptCommunityInvitation).toHaveBeenCalledWith('invitation-1', 'member-1');
   });
 });
