@@ -25,6 +25,7 @@ function renderDetails(participation: Participation, isAuthenticated = true) {
       isAuthenticated,
       canManageJoinRequests: false,
       chat: null,
+      myDrafts: [],
       requests: [],
       unreadNotificationCount: 0
     }

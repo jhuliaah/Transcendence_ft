@@ -38,6 +38,10 @@ enum CommunityInvitationStatus {
   REVOKED
 }
 
+enum ProjectStatus {
+  DRAFT
+}
+
 model User {
   id           String   @id @default(cuid())
   email        String   @unique
@@ -56,6 +60,7 @@ model User {
   friendshipsAsA       Friendship[]          @relation("FriendshipUserA")
   friendshipsAsB       Friendship[]          @relation("FriendshipUserB")
   friendshipsRequested Friendship[]          @relation("FriendshipRequester")
+  projects Project[]
 }
 
 model Session {
@@ -92,6 +97,7 @@ model Community {
   memberships CommunityMembership[]
   invitations CommunityInvitation[]
   events      Event[]
+  projects Project[]
 }
 
 model CommunityMembership {
@@ -209,4 +215,21 @@ model Friendship {
 
   @@unique([userAId, userBId])
   @@index([userBId, status])
+}
+
+model Project {
+  id          String        @id @default(cuid())
+  communityId String
+  authorId    String
+  title       String
+  description String
+  status      ProjectStatus @default(DRAFT)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  community Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  author    User      @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([communityId, createdAt])
+  @@index([authorId, status])
 }
