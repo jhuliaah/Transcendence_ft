@@ -8,7 +8,6 @@
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
-  let emailNotifications = $state(true);
 
   const displayName = $derived(data.user.name || data.user.email);
 
@@ -149,25 +148,42 @@
   <section class="section-group" aria-labelledby="settings-title">
     <h2 id="settings-title" class="section-title">Configurações</h2>
     <div class="card">
-      <button class="list-item settings-item" type="button">
+      <a class="list-item settings-item" href={resolve('/notificacoes')}>
         Avisos <span class="arrow" aria-hidden="true">›</span>
-      </button>
+      </a>
 
-      <button
-        class="list-item settings-item"
-        type="button"
-        aria-pressed={emailNotifications}
-        onclick={() => (emailNotifications = !emailNotifications)}
-      >
-        Avisos por e-mail
-        <span class:active={emailNotifications} class="toggle-track" aria-hidden="true">
-          <span class="toggle-thumb"></span>
-        </span>
-      </button>
+      <!-- A form with one button: it saves with or without JavaScript. -->
+      <form method="POST" action="?/emailNotifications" use:enhance>
+        <input type="hidden" name="enabled" value={String(!data.emailNotifications)} />
+        <button
+          class="list-item settings-item"
+          type="submit"
+          role="switch"
+          aria-checked={data.emailNotifications}
+          aria-label="Avisos por e-mail"
+          aria-describedby="email-notifications-hint"
+        >
+          <span>
+            Avisos por e-mail
+            <span id="email-notifications-hint" class="settings-hint">
+              O envio ainda está sendo preparado. Sua escolha já fica salva.
+            </span>
+          </span>
+          <span class:active={data.emailNotifications} class="toggle-track" aria-hidden="true">
+            <span class="toggle-thumb"></span>
+          </span>
+        </button>
+      </form>
+      {#if form && 'settingsMessage' in form}
+        <p class="form-error settings-error" role="alert">{form.settingsMessage}</p>
+      {/if}
 
-      <button class="list-item settings-item" type="button">
-        Privacidade e Termos <span class="arrow" aria-hidden="true">›</span>
-      </button>
+      <a class="list-item settings-item" href={resolve('/(legal)/privacidade')}>
+        Política de Privacidade <span class="arrow" aria-hidden="true">›</span>
+      </a>
+      <a class="list-item settings-item" href={resolve('/(legal)/termos')}>
+        Termos de Serviço <span class="arrow" aria-hidden="true">›</span>
+      </a>
     </div>
   </section>
 
@@ -333,7 +349,19 @@
     border-bottom: 1px solid rgb(0 26 50 / 8%);
   }
 
-  .settings-item:last-child {
+  .settings-hint {
+    display: block;
+    margin-top: 2px;
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--color-gray-600);
+  }
+
+  .settings-error {
+    padding: 12px 16px;
+  }
+
+  a.settings-item:last-child {
     border-bottom: none;
   }
 

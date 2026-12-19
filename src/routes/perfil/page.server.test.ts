@@ -3,7 +3,8 @@ import { expect, it, vi } from 'vitest';
 const friends = [{ id: 'friend-1', name: 'Bia', avatarUrl: null, since: new Date() }];
 const friendRequests = [{ id: 'asker-1', name: 'Caio', avatarUrl: null, since: new Date() }];
 
-const { acceptFriendRequest, rejectFriendRequest } = vi.hoisted(() => ({
+const { acceptFriendRequest, rejectFriendRequest, setEmailNotifications } = vi.hoisted(() => ({
+  setEmailNotifications: vi.fn(),
   acceptFriendRequest: vi.fn(),
   rejectFriendRequest: vi.fn()
 }));
@@ -20,6 +21,11 @@ vi.mock('../../lib/server/services/friendship', () => ({
   listReceivedRequests: vi.fn(async () => friendRequests),
   acceptFriendRequest,
   rejectFriendRequest
+}));
+
+vi.mock('../../lib/server/services/profile', () => ({
+  getEmailNotifications: vi.fn(async () => true),
+  setEmailNotifications
 }));
 
 import { actions, load } from './+page.server';
@@ -51,7 +57,8 @@ it('returns the user, their communities, friends and friend requests', async () 
       { id: 'community-2', initial: 'B', name: 'Biblioteca', role: 'Membro' }
     ],
     friends,
-    friendRequests
+    friendRequests,
+    emailNotifications: true
   });
 });
 
@@ -88,4 +95,22 @@ it('rejects a request and reports one that is no longer there', async () => {
 it('refuses an answer without the other person', async () => {
   await expect(actions.acceptFriend(actionEvent(null))).resolves.toMatchObject({ status: 400 });
   expect(acceptFriendRequest).not.toHaveBeenCalled();
+});
+
+it('saves the email preference of the session user and refuses anything else', async () => {
+  const event = (enabled: string) => {
+    const body = new FormData();
+    body.set('enabled', enabled);
+
+    return {
+      locals: { user: sessionUser },
+      request: new Request('http://localhost/perfil', { method: 'POST', body })
+    } as Parameters<typeof actions.emailNotifications>[0];
+  };
+
+  await actions.emailNotifications(event('false'));
+  expect(setEmailNotifications).toHaveBeenCalledWith('user-1', false);
+
+  await expect(actions.emailNotifications(event('maybe'))).resolves.toMatchObject({ status: 400 });
+  expect(setEmailNotifications).toHaveBeenCalledTimes(1);
 });

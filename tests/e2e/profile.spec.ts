@@ -72,4 +72,35 @@ test.describe('Complete profile E2E', () => {
 
     await expect(page).toHaveURL('/');
   });
+
+  test('every control of the profile settings works', async ({ page }) => {
+    const email = `e2e-settings-${randomUUID()}@example.com`;
+
+    await register(page, email, 'Settings User');
+    await login(page, email);
+    await expect(page).toHaveURL('/');
+    await page.goto('/perfil');
+
+    const toggle = page.getByRole('switch', { name: 'Avisos por e-mail' });
+    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await page.reload();
+    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+
+    const main = page.getByRole('main');
+    for (const [name, path] of [
+      ['Avisos', '/notificacoes'],
+      ['Política de Privacidade', '/privacidade'],
+      ['Termos de Serviço', '/termos']
+    ]) {
+      await main.getByRole('link', { name }).click();
+      await expect(page).toHaveURL(path);
+      await page.goto('/perfil');
+    }
+
+    await page.getByRole('button', { name: 'Sair da conta' }).click();
+    await expect(page).toHaveURL('/');
+    await expect(page.getByRole('banner').getByRole('link', { name: 'Entrar' })).toBeVisible();
+  });
 });

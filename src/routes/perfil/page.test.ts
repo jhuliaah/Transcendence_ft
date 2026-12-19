@@ -10,8 +10,14 @@ function renderProfile(
   {
     friends = [],
     friendRequests = [],
-    communities = []
-  }: { friends?: Person[]; friendRequests?: Person[]; communities?: Community[] } = {}
+    communities = [],
+    emailNotifications = true
+  }: {
+    friends?: Person[];
+    friendRequests?: Person[];
+    communities?: Community[];
+    emailNotifications?: boolean;
+  } = {}
 ) {
   render(Page, {
     params: {},
@@ -25,6 +31,7 @@ function renderProfile(
       communities,
       friends,
       friendRequests,
+      emailNotifications,
       unreadNotificationCount: 0
     }
   });
@@ -45,12 +52,25 @@ describe('profile page', () => {
     expect(screen.getByText('Você ainda não participa de nenhuma comunidade.')).toBeTruthy();
   });
 
-  it('renders the notification toggle with an enabled initial state', () => {
+  it('shows the saved email preference and offers the opposite', () => {
+    renderProfile(undefined, { emailNotifications: false });
+
+    const toggle = screen.getByRole('switch', { name: 'Avisos por e-mail' });
+
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    expect(toggle.closest('form')?.querySelector('input')).toHaveValue('true');
+  });
+
+  it('leads from the settings to the notifications and the legal pages', () => {
     renderProfile();
 
-    expect(
-      screen.getByRole('button', { name: 'Avisos por e-mail' }).getAttribute('aria-pressed')
-    ).toBe('true');
+    for (const [name, href] of [
+      ['Avisos', '/notificacoes'],
+      ['Política de Privacidade', '/privacidade'],
+      ['Termos de Serviço', '/termos']
+    ]) {
+      expect(screen.getByRole('link', { name })).toHaveAttribute('href', href);
+    }
   });
 
   it('shows the empty friends state and no requests section', () => {

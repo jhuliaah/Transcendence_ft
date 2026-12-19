@@ -46,3 +46,20 @@ export async function completeProfile(
     throw error;
   }
 }
+
+export async function getEmailNotifications(userId: string): Promise<boolean> {
+  const user = await getPrisma().user.findUniqueOrThrow({
+    where: { id: userId },
+    select: { emailNotifications: true }
+  });
+
+  return user.emailNotifications;
+}
+
+export async function setEmailNotifications(userId: string, enabled: boolean): Promise<void> {
+  await getPrisma().user.update({
+    where: { id: userId },
+    data: { emailNotifications: enabled },
+    select: { id: true }
+  });
+}
