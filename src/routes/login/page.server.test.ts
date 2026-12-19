@@ -53,6 +53,7 @@ describe('login action', () => {
     });
 
     expect(authenticateUser).not.toHaveBeenCalled();
+    expect(createSession).not.toHaveBeenCalled();
     expect(cookies.set).not.toHaveBeenCalled();
   });
 
@@ -135,7 +136,9 @@ describe('login action', () => {
 
 describe('login load', () => {
   function createLoadEvent(query = '') {
-    return { url: new URL(`http://localhost/login${query}`) } as Parameters<typeof load>[0];
+    return {
+      url: new URL(`http://localhost/login${query}`)
+    } as Parameters<typeof load>[0];
   }
 
   afterEach(() => {
@@ -156,7 +159,10 @@ describe('login load', () => {
     vi.stubEnv('GOOGLE_CLIENT_ID', 'client-id');
     vi.stubEnv('GOOGLE_CLIENT_SECRET', 'client-secret');
 
-    await expect(load(createLoadEvent())).resolves.toMatchObject({ googleEnabled: true });
+    await expect(load(createLoadEvent())).resolves.toEqual({
+      googleEnabled: true,
+      oauthError: null
+    });
   });
 
   it.each([
