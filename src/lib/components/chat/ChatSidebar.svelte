@@ -1,8 +1,8 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import { authorTone, listTimeLabel } from '#lib/chat/timeline.ts';
+  import { listTimeLabel } from '#lib/chat/timeline.ts';
   import type { ChatConversation } from '#lib/chat/types.ts';
-  import Avatar from '#lib/components/ui/Avatar.svelte';
+  import CommunitySeal from '#lib/components/community/CommunitySeal.svelte';
   import Icon from '#lib/components/ui/Icon.svelte';
   import SearchInput from '#lib/components/ui/SearchInput.svelte';
 
@@ -34,7 +34,7 @@
 </script>
 
 <aside class="flex h-full w-full flex-col border-r border-line bg-white">
-  <header class="flex items-center justify-between gap-2 px-4 pt-3 pb-2">
+  <header class="flex items-center justify-between gap-2 px-5 pt-3 pb-2">
     <h2 class="text-heading font-extrabold text-navy-900">Conversas</h2>
     <a
       href={resolve('/communities/new')}
@@ -46,7 +46,7 @@
     </a>
   </header>
 
-  <div class="px-3 pb-2">
+  <div class="px-5 pb-2">
     <SearchInput label="Buscar conversa" placeholder="Buscar conversa" bind:value={query} />
   </div>
 
@@ -59,11 +59,11 @@
             href={resolve('/communities/[id]', { id: conversation.id })}
             aria-current={active ? 'page' : undefined}
             class={[
-              'flex items-center gap-3 px-3 transition focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-500',
+              'flex items-center gap-3 px-5 transition focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-500',
               active ? 'bg-surface-2' : 'hover:bg-surface-1'
             ]}
           >
-            <Avatar name={conversation.name} size="md" tone={authorTone(conversation.id)} />
+            <CommunitySeal id={conversation.id} name={conversation.name} size="sm" />
             <div class="min-w-0 flex-1 border-b border-line py-3">
               <div class="flex items-baseline justify-between gap-2">
                 <span class="truncate text-body font-bold text-ink">{conversation.name}</span>
@@ -85,10 +85,10 @@
     </ul>
   </nav>
 
-  <footer class="border-t border-line px-4 py-3">
+  <footer class="border-t border-line px-5 py-3">
     <a
       href={resolve('/communities')}
-      class="inline-flex items-center gap-1.5 text-label font-bold text-blue-500 hover:text-blue-800"
+      class="inline-flex items-center gap-1.5 text-label font-bold text-blue-800 underline underline-offset-[3px] hover:text-navy-900"
     >
       <Icon name="globe" size={16} />
       Explorar comunidades

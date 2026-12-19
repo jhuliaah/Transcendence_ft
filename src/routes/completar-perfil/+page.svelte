@@ -15,7 +15,7 @@
   <meta name="description" content="Conte como a galera vai te chamar." />
 </svelte:head>
 
-<main class="min-h-[calc(100vh-61px)] bg-[#f9edd7] text-navy-900">
+<main class="text-navy-900">
   <div class="mx-auto flex max-w-md flex-col gap-6 px-6 py-12">
     <div class="flex gap-1.5" aria-hidden="true">
       <span class="h-1 flex-1 rounded-full bg-gold-500"></span>

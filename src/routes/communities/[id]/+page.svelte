@@ -3,6 +3,7 @@
   import ParticipationBadge from '#lib/components/ParticipationBadge.svelte';
   import type { PageProps } from './$types';
   import CommunityJoinRequests from '#lib/components/community/CommunityJoinRequests.svelte';
+  import CommunitySeal from '#lib/components/community/CommunitySeal.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import CommunityWorkspace from '#lib/components/chat/CommunityWorkspace.svelte';
 
@@ -42,15 +43,18 @@
     {/key}
   </main>
 {:else}
-  <main class="min-h-screen bg-page px-5 py-10 md:px-6">
-    <div class="mx-auto max-w-3xl">
+  <main class="mx-auto w-full max-w-page px-5 py-9 md:px-6">
+    <div>
       <a href={resolve('/communities')} class="text-sm font-bold text-blue-800 hover:underline">
         ← Todas as comunidades
       </a>
 
       <article class="mt-4 rounded-2xl border border-line bg-white p-6 md:p-8">
         <div class="flex flex-wrap items-center justify-between gap-3">
-          <h1 class="text-3xl font-extrabold text-navy-900">{community.name}</h1>
+          <div class="flex min-w-0 items-center gap-4">
+            <CommunitySeal id={community.id} name={community.name} size="lg" />
+            <h1 class="text-h1 font-extrabold text-navy-900">{community.name}</h1>
+          </div>
           <ParticipationBadge participation={community.participation} />
         </div>
 

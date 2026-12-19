@@ -2,12 +2,8 @@
   import { resolve } from '$app/paths';
   import Avatar from '#lib/components/ui/Avatar.svelte';
   import Icon from '#lib/components/ui/Icon.svelte';
-  import {
-    authorTone,
-    timeLabel,
-    type AuthorTone,
-    type TimelineMessage
-  } from '#lib/chat/timeline.ts';
+  import { timeLabel, type TimelineMessage } from '#lib/chat/timeline.ts';
+  import { stableTone, type Tone } from '#lib/tones.ts';
 
   interface Props {
     message: TimelineMessage;
@@ -17,14 +13,13 @@
 
   let { message, authorName, onRetry }: Props = $props();
 
-  const tone = $derived(authorTone(message.authorId));
+  const tone = $derived(stableTone(message.authorId));
 
-  const nameColors: Record<AuthorTone, string> = {
-    blue: 'text-blue-500',
-    green: 'text-green-500',
-    gold: 'text-gold-700',
-    red: 'text-red-700',
-    navy: 'text-navy-800'
+  const nameColors: Record<Tone, string> = {
+    gold: 'text-gold-800',
+    blue: 'text-blue-800',
+    navy: 'text-navy-800',
+    steel: 'text-steel-600'
   };
 </script>
 
@@ -67,7 +62,7 @@
         <p class="mb-0.5">
           <a
             href={resolve('/perfil/[id]', { id: message.authorId })}
-            class={['text-label font-extrabold hover:underline', nameColors[tone]]}
+            class={['text-label font-extrabold underline underline-offset-2', nameColors[tone]]}
             title="Ver perfil de {authorName}">{authorName}</a
           >
         </p>

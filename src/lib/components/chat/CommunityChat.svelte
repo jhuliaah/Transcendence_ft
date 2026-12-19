@@ -2,9 +2,9 @@
   import { resolve } from '$app/paths';
   import { tick } from 'svelte';
   import type { ChatStore } from '#lib/chat/chat-store.svelte.ts';
-  import { authorTone, buildTimeline } from '#lib/chat/timeline.ts';
+  import { buildTimeline } from '#lib/chat/timeline.ts';
   import Alert from '#lib/components/ui/Alert.svelte';
-  import Avatar from '#lib/components/ui/Avatar.svelte';
+  import CommunitySeal from '#lib/components/community/CommunitySeal.svelte';
   import Icon from '#lib/components/ui/Icon.svelte';
   import IconButton from '#lib/components/ui/IconButton.svelte';
   import ChatComposer from './ChatComposer.svelte';
@@ -79,7 +79,7 @@
       <Icon name="arrow-left" size={22} />
     </a>
 
-    <Avatar name={community.name} size="sm" tone={authorTone(community.id)} />
+    <CommunitySeal id={community.id} name={community.name} size="sm" />
 
     <div class="min-w-0 flex-1">
       <h1 id="chat-title" class="truncate text-subheading font-extrabold text-navy-900">

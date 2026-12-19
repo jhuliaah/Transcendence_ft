@@ -135,13 +135,3 @@ function sameGroup(
     Math.abs(bTime.getTime() - aTime.getTime()) <= GROUP_GAP_MS
   );
 }
-
-// A stable color per person, so the same author always looks the same.
-export const AUTHOR_TONES = ['blue', 'green', 'gold', 'red', 'navy'] as const;
-export type AuthorTone = (typeof AUTHOR_TONES)[number];
-
-export function authorTone(id: string): AuthorTone {
-  let hash = 0;
-  for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  return AUTHOR_TONES[hash % AUTHOR_TONES.length];
-}

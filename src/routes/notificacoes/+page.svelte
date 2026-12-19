@@ -81,14 +81,14 @@
 </script>
 
 <svelte:head>
-  <title>Notificações | Arenium</title>
+  <title>Avisos | Arenium</title>
   <meta name="description" content="Consulte suas notificações e atualizações nas comunidades." />
 </svelte:head>
 
-<main class="mx-auto max-w-5xl px-5 py-8 md:px-6">
+<main class="mx-auto w-full max-w-page px-5 py-9 md:px-6">
   <header class="mb-6 flex flex-wrap items-center justify-between gap-4">
     <div>
-      <h1 class="text-display font-extrabold text-navy-900">Notificações</h1>
+      <h1 class="text-h1 font-extrabold text-navy-900">Avisos</h1>
       <p class="mt-1 text-sm text-gray-600">Acompanhe as atividades das suas comunidades.</p>
     </div>
 

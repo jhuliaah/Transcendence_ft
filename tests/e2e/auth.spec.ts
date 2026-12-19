@@ -124,7 +124,8 @@ test.describe('Authentication E2E', () => {
     await expect(page).toHaveURL(/\/dashboard$/);
 
     // Submit the actual logout form through the browser.
-    await page.getByRole('button', { name: 'Sign out' }).click();
+    await page.goto('/perfil');
+    await page.getByRole('button', { name: 'Sair da conta' }).click();
 
     // The endpoint redirects to the home page.
     await expect(page).toHaveURL('/');
@@ -150,7 +151,6 @@ test.describe('Authentication E2E', () => {
     await page.goto('/perfil');
 
     await expect(page).toHaveURL(/\/perfil$/);
-    await expect(page.getByRole('heading', { name: 'Seu perfil' })).toBeVisible();
     await expect(page.getByRole('heading', { name: user.name })).toBeVisible();
     await expect(page.getByText(user.email)).toBeVisible();
     await expect(page.getByText('Você ainda não participa de nenhuma comunidade.')).toBeVisible();
