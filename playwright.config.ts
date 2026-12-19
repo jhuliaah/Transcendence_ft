@@ -5,7 +5,7 @@ export default defineConfig({
 
   fullyParallel: false,
 
-  workers: 2,
+  workers: 1,
 
   retries: 0,
 
