@@ -34,6 +34,7 @@
         userId={data.chat.userId}
         memberNames={data.chat.memberNames}
         conversations={data.chat.conversations}
+        myDrafts={data.myDrafts}
         canConfigure={isOwner}
         canManageJoinRequests={data.canManageJoinRequests}
         requests={data.requests}

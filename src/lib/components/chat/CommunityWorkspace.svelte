@@ -16,6 +16,7 @@
     canConfigure: boolean;
     canManageJoinRequests: boolean;
     requests: ComponentProps<typeof CommunityInfoPanel>['requests'];
+    myDrafts: CommunityDraft[];
   }
 
   let {
@@ -25,7 +26,8 @@
     conversations,
     canConfigure,
     canManageJoinRequests,
-    requests
+    requests,
+    myDrafts
   }: Props = $props();
 
   // The page remounts this component per community ({#key}), so reading the props once is fine.
@@ -73,6 +75,12 @@
     );
   });
 
+  type CommunityDraft = {
+    id: string;
+    title: string;
+    updatedAt: Date;
+  };
+
   onMount(() => chat.connectChat());
   onDestroy(() => chat.disconnectChat());
 </script>
@@ -87,6 +95,7 @@
     community={{ id: community.id, name: community.name, memberCount: community.memberCount }}
     {userId}
     {memberNames}
+    {myDrafts}
     {canConfigure}
     {infoOpen}
     onToggleInfo={toggleInfo}

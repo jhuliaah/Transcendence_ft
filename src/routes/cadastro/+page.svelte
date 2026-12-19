@@ -1,7 +1,13 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import type { PageProps } from './$types';
 
   let { form }: PageProps = $props();
+  let hydrated = $state(false);
+
+  onMount(() => {
+    hydrated = true;
+  });
 </script>
 
 <svelte:head>
@@ -23,7 +29,12 @@
       </div>
     {/if}
 
-    <form method="POST" class="space-y-4">
+    <form
+      method="POST"
+      class="space-y-4"
+      data-testid="registration-form"
+      data-hydrated={hydrated ? 'true' : 'false'}
+    >
       <div>
         <label for="name" class="mb-1 block font-medium"> Name (optional) </label>
 

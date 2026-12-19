@@ -23,6 +23,17 @@ export async function cleanupTestData({
     });
   }
 
+  if (communityNames.length > 0 || userEmails.length > 0) {
+    await prisma.communityMembership.deleteMany({
+      where: {
+        OR: [
+          { community: { name: { in: communityNames } } },
+          { user: { email: { in: userEmails } } }
+        ]
+      }
+    });
+  }
+
   if (communityNames.length > 0) {
     await prisma.community.deleteMany({
       where: {

@@ -12,12 +12,15 @@ async function signInNewUser(browser: Browser) {
   const user = createTestUser();
 
   await registerUser(page, user);
-  await loginUser(page, user);
 
   const record = await prisma.user.findUniqueOrThrow({
     where: { email: user.email },
-    select: { id: true }
+    select: { id: true, name: true }
   });
+
+  expect(record.name).toBe(user.name);
+
+  await loginUser(page, user);
 
   return { page, id: record.id };
 }

@@ -1,12 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { getCommunityDetails, getPendingCommunityJoinRequests, getCommunityMembers } = vi.hoisted(
-  () => ({
-    getCommunityDetails: vi.fn(),
-    getPendingCommunityJoinRequests: vi.fn(),
-    getCommunityMembers: vi.fn()
-  })
-);
+const {
+  getCommunityDetails,
+  getPendingCommunityJoinRequests,
+  getCommunityMembers,
+  getMyCommunityDrafts
+} = vi.hoisted(() => ({
+  getCommunityDetails: vi.fn(),
+  getPendingCommunityJoinRequests: vi.fn(),
+  getCommunityMembers: vi.fn(),
+  getMyCommunityDrafts: vi.fn()
+}));
 
 vi.mock('../../../lib/server/services/community', () => ({
   getCommunityMembers
@@ -24,6 +28,10 @@ vi.mock('../../../lib/server/services/community-listing', () => ({
 
 vi.mock('../../../lib/server/services/community-join-request', () => ({
   getPendingCommunityJoinRequests
+}));
+
+vi.mock('../../../lib/server/services/project', () => ({
+  getMyCommunityDrafts
 }));
 
 import { load } from './+page.server';
@@ -74,6 +82,7 @@ beforeEach(() => {
       { id: 'member-1', name: null }
     ]
   });
+  getMyCommunityDrafts.mockResolvedValue([]);
 });
 
 function chatFor(userId: string) {
@@ -100,6 +109,7 @@ describe('community details load', () => {
     expect(result).toEqual({
       community,
       chat: chatFor(currentUser.id),
+      myDrafts: [],
       isAuthenticated: true,
       canManageJoinRequests: true,
       requests
@@ -118,6 +128,7 @@ describe('community details load', () => {
     expect(result).toEqual({
       community,
       chat: chatFor(member.id),
+      myDrafts: [],
       isAuthenticated: true,
       canManageJoinRequests: false,
       requests: []
@@ -141,6 +152,7 @@ describe('community details load', () => {
     expect(result).toEqual({
       community,
       chat: null,
+      myDrafts: [],
       isAuthenticated: false,
       canManageJoinRequests: false,
       requests: []
@@ -183,5 +195,26 @@ describe('community details load', () => {
     });
 
     await expect(load(createEvent(owner))).rejects.toMatchObject({ status: 403 });
+  });
+  it('loads the current user community drafts', async () => {
+    const community = createCommunity('MEMBER');
+
+    const drafts = [
+      {
+        id: 'draft-1',
+        title: 'Projeto de teste',
+        updatedAt: new Date('2026-12-19T10:00:00Z')
+      }
+    ];
+
+    getCommunityDetails.mockResolvedValue({ success: true, community });
+    getMyCommunityDrafts.mockResolvedValue(drafts);
+
+    const result = await load(createEvent(member));
+
+    expect(getMyCommunityDrafts).toHaveBeenCalledWith('community-1', member.id);
+    expect(result).toMatchObject({
+      myDrafts: drafts
+    });
   });
 });

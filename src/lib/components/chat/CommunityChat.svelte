@@ -9,6 +9,7 @@
   import IconButton from '#lib/components/ui/IconButton.svelte';
   import ChatComposer from './ChatComposer.svelte';
   import MessageBubble from './MessageBubble.svelte';
+  import Button from '#lib/components/ui/Button.svelte';
 
   interface Props {
     chat: ChatStore;
@@ -19,10 +20,23 @@
     canConfigure: boolean;
     infoOpen: boolean;
     onToggleInfo: () => void;
+    myDrafts: {
+      id: string;
+      title: string;
+      updatedAt: Date;
+    }[];
   }
 
-  let { chat, community, userId, memberNames, canConfigure, infoOpen, onToggleInfo }: Props =
-    $props();
+  let {
+    chat,
+    community,
+    userId,
+    memberNames,
+    myDrafts,
+    canConfigure,
+    infoOpen,
+    onToggleInfo
+  }: Props = $props();
 
   let list: HTMLOListElement | undefined = $state();
 
@@ -91,6 +105,10 @@
       </a>
     {/if}
 
+    <Button href={resolve('/communities/[id]/projects/new', { id: community.id })} size="sm">
+      Novo projeto
+    </Button>
+
     <IconButton
       icon="info"
       label="Dados da comunidade"
@@ -100,6 +118,47 @@
       onclick={onToggleInfo}
     />
   </header>
+
+  <section
+    aria-labelledby="my-projects-title"
+    class="border-b border-line bg-white px-3 py-3 md:px-4"
+    data-testid="my-projects"
+  >
+    <div class="mb-2 flex items-center justify-between gap-2">
+      <h2 id="my-projects-title" class="text-label font-extrabold text-navy-900">Meus projetos</h2>
+
+      <span class="text-meta text-gray-500">
+        {myDrafts.length}
+        {myDrafts.length === 1 ? 'rascunho' : 'rascunhos'}
+      </span>
+    </div>
+
+    {#if myDrafts.length > 0}
+      <ul class="flex gap-2 overflow-x-auto pb-1">
+        {#each myDrafts as draft (draft.id)}
+          <li class="min-w-0 shrink-0">
+            <a
+              href={resolve('/communities/[id]/projects/[projectId]/edit', {
+                id: community.id,
+                projectId: draft.id
+              })}
+              class="block max-w-64 rounded-xl border border-line bg-surface-1 px-3 py-2 transition hover:border-gold-500 hover:bg-gold-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
+              data-testid="my-project-draft"
+            >
+              <span class="block truncate text-label font-bold text-navy-900">
+                {draft.title}
+              </span>
+              <span class="mt-1 block text-meta text-gray-600"> Rascunho · Editar </span>
+            </a>
+          </li>
+        {/each}
+      </ul>
+    {:else}
+      <p class="text-meta text-gray-600">
+        Você ainda não criou projetos nesta comunidade. Use “Novo projeto” para começar.
+      </p>
+    {/if}
+  </section>
 
   <ol
     bind:this={list}

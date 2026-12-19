@@ -4,6 +4,7 @@ import { getCommunityDetails } from '../../../lib/server/services/community-list
 import { getPendingCommunityJoinRequests } from '../../../lib/server/services/community-join-request';
 import { getCommunityMembers } from '../../../lib/server/services/community';
 import { listChatConversations } from '../../../lib/server/services/chat-overview';
+import { getMyCommunityDrafts } from '../../../lib/server/services/project';
 
 type PendingJoinRequests = Extract<
   Awaited<ReturnType<typeof getPendingCommunityJoinRequests>>,
@@ -51,11 +52,16 @@ export const load: PageServerLoad = async ({ params, locals }) => {
     conversations: Awaited<ReturnType<typeof listChatConversations>>;
   } | null = null;
 
+  let myDrafts: Awaited<ReturnType<typeof getMyCommunityDrafts>> = [];
+
   if (participation.status === 'MEMBER' && locals.user) {
-    const [members, conversations] = await Promise.all([
+    const [members, conversations, drafts] = await Promise.all([
       getCommunityMembers(params.id, locals.user.id),
-      listChatConversations(locals.user.id)
+      listChatConversations(locals.user.id),
+      getMyCommunityDrafts(params.id, locals.user.id)
     ]);
+
+    myDrafts = drafts;
 
     if (members.success) {
       chat = {
@@ -71,6 +77,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
   return {
     community: result.community,
     chat,
+    myDrafts,
     isAuthenticated: locals.user !== null,
     canManageJoinRequests,
     requests
