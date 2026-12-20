@@ -11,6 +11,21 @@ export async function cleanupTestData({
   userEmails = [],
   communityNames = []
 }: CleanupTestDataInput) {
+  // A voting restricts deleting its community, its project, its events and its voters, so it
+  // goes first, then the events.
+  if (communityNames.length > 0 || userEmails.length > 0) {
+    const proposalWhere = {
+      OR: [
+        { community: { name: { in: communityNames } } },
+        { event: { author: { email: { in: userEmails } } } },
+        { voters: { some: { user: { email: { in: userEmails } } } } }
+      ]
+    };
+
+    await prisma.proposalVoter.deleteMany({ where: { proposal: proposalWhere } });
+    await prisma.proposal.deleteMany({ where: proposalWhere });
+  }
+
   // Chat events restrict deleting their community and author, so they go first.
   if (communityNames.length > 0 || userEmails.length > 0) {
     await prisma.event.deleteMany({

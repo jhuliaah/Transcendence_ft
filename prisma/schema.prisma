@@ -40,6 +40,24 @@ enum CommunityInvitationStatus {
 
 enum ProjectStatus {
   DRAFT
+  VOTING
+  APPROVED
+  REJECTED
+  EXPIRED
+  EXECUTION
+}
+
+enum ProposalType {
+  PROJECT
+  // Reserved for changes to the community rules (#11), which reuse the same voting.
+  RULES
+}
+
+enum ProposalStatus {
+  OPEN
+  APPROVED
+  REJECTED
+  EXPIRED
 }
 
 model User {
@@ -62,6 +80,7 @@ model User {
   friendshipsAsB       Friendship[]          @relation("FriendshipUserB")
   friendshipsRequested Friendship[]          @relation("FriendshipRequester")
   projects             Project[]
+  proposalVoters       ProposalVoter[]
 }
 
 model Session {
@@ -99,6 +118,7 @@ model Community {
   invitations CommunityInvitation[]
   events      Event[]
   projects    Project[]
+  proposals   Proposal[]
 }
 
 model CommunityMembership {
@@ -192,6 +212,9 @@ model Event {
   community Community? @relation(fields: [communityId], references: [id], onDelete: Restrict)
   author    User       @relation(fields: [authorId], references: [id], onDelete: Restrict)
 
+  proposal       Proposal? @relation("ProposalEvent")
+  proposalResult Proposal? @relation("ProposalResultEvent")
+
   @@index([communityId, seq])
 }
 
@@ -233,6 +256,49 @@ model Project {
   community Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
   author    User      @relation(fields: [authorId], references: [id], onDelete: Restrict)
 
+  proposal Proposal?
+
   @@index([communityId, createdAt])
   @@index([authorId, status])
+}
+
+// A voting. It knows nothing about projects except an optional link: the same table will
+// hold rule changes. The history lives in Event (kinds 4110 and 4112); this row is the
+// current state. `rules` is the copy of the community rules used in this voting, so nothing
+// changes for a voting that is already open.
+model Proposal {
+  id            String         @id @default(cuid())
+  communityId   String
+  type          ProposalType
+  // Only for PROJECT. A rules proposal has no project: the change is in the 4110 event.
+  projectId     String?        @unique
+  // The 4110 event (the proposal) and the 4112 event (the result, once closed).
+  eventId       String         @unique
+  resultEventId String?        @unique
+  rules         Json
+  status        ProposalStatus @default(OPEN)
+  createdAt     DateTime       @default(now())
+  closesAt      DateTime
+  closedAt      DateTime?
+
+  community   Community       @relation(fields: [communityId], references: [id], onDelete: Restrict)
+  project     Project?        @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  event       Event           @relation("ProposalEvent", fields: [eventId], references: [id], onDelete: Restrict)
+  resultEvent Event?          @relation("ProposalResultEvent", fields: [resultEventId], references: [id], onDelete: Restrict)
+  voters      ProposalVoter[]
+
+  @@index([communityId, status, closesAt])
+}
+
+// Who may vote, frozen when the voting opens. Members who join later are not here; members
+// who leave stay here and still count for the quorum.
+model ProposalVoter {
+  proposalId String
+  userId     String
+
+  proposal Proposal @relation(fields: [proposalId], references: [id], onDelete: Restrict)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@id([proposalId, userId])
+  @@index([userId])
 }

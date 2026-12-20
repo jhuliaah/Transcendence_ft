@@ -62,8 +62,8 @@ export const actions: Actions = {
         error(404, 'Projeto não encontrado');
       }
 
-      if (result.reason === 'FORBIDDEN') {
-        error(403, 'Apenas o autor pode editar este projeto.');
+      if (result.reason === 'FORBIDDEN' || result.reason === 'NOT_ACTIVE_MEMBER') {
+        error(403, 'Apenas o autor, ainda membro da comunidade, pode editar este projeto.');
       }
 
       if (result.reason === 'NOT_DRAFT' || result.reason === 'CONFLICT') {
