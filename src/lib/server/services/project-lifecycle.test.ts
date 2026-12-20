@@ -315,7 +315,7 @@ describe('submitProject', () => {
     expect(result.success).toBe(false);
     if (!result.success) {
       expect(result.reason).toBe('INVALID_PROJECT');
-      expect(result.problems?.join(' ')).toContain('title');
+      expect(result.problems).toContain('Informe o título do projeto.');
     }
     expect(projectUpdateMany).not.toHaveBeenCalled();
     expect(recordCommunityEvent).not.toHaveBeenCalled();

@@ -15,7 +15,11 @@ import {
 } from '../../../../../../lib/schemas/project-task';
 import { getPrisma } from '../../../../../../lib/server/db';
 import { getCurrentRuleset } from '../../../../../../lib/server/services/current-ruleset';
-import { MAX_TASKS_PER_PROJECT, totalShare } from '../../../../../../lib/projects/tasks';
+import {
+  getDistributionProblems,
+  MAX_TASKS_PER_PROJECT,
+  totalShare
+} from '../../../../../../lib/projects/tasks';
 
 export const load: PageServerLoad = async ({ params, locals }) => {
   if (!locals.user) {
@@ -50,6 +54,12 @@ export const load: PageServerLoad = async ({ params, locals }) => {
     total: totalShare(tasks, result.project.communityShare),
     communityShare: result.project.communityShare,
     minCommunityShare: ruleset.minCommunityShare,
+    // Empty when the project can be submitted: the same rules the edit page uses.
+    problems: getDistributionProblems(
+      tasks,
+      result.project.communityShare,
+      ruleset.minCommunityShare
+    ),
     maxTasks: MAX_TASKS_PER_PROJECT
   };
 };

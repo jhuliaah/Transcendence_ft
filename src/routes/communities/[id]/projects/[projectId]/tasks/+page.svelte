@@ -12,7 +12,7 @@
   let { data, form }: PageProps = $props();
 
   const remaining = $derived(100 - data.total);
-  const complete = $derived(data.total === 100);
+  const complete = $derived(data.problems.length === 0);
   const full = $derived(data.tasks.length >= data.maxTasks);
 
   let communityShare = $derived(
@@ -81,10 +81,19 @@
           A distribuição está completa. O projeto já pode ser submetido.
         {:else if remaining > 0}
           Faltam {remaining}% para distribuir.
-        {:else}
+        {:else if remaining < 0}
           A soma passou de 100% em {-remaining}%. Reduza o percentual de alguma tarefa.
+        {:else}
+          A soma está em 100%, mas ainda falta ajustar:
         {/if}
       </p>
+      {#if !complete && remaining === 0}
+        <ul class="list-disc pl-5 text-meta text-gray-600" data-testid="distribution-problems">
+          {#each data.problems as problem (problem)}
+            <li>{problem}</li>
+          {/each}
+        </ul>
+      {/if}
     </div>
   </Card>
 
@@ -93,11 +102,9 @@
       <div class="flex flex-col gap-1">
         <h2 class="text-subheading font-bold text-navy-900">Parte da comunidade</h2>
         <p class="text-body text-gray-600">
-          Parcela do projeto que fica com a comunidade. Pode ser 0%
-          {#if data.minCommunityShare > 0}
-            , mas as regras desta comunidade pedem no mínimo {data.minCommunityShare}%
-          {/if}
-          . As tarefas e a comunidade precisam somar exatamente 100%.
+          Parcela do projeto que fica com a comunidade. {data.minCommunityShare > 0
+            ? `As regras desta comunidade pedem no mínimo ${data.minCommunityShare}%`
+            : 'Pode ser 0%'}. As tarefas e a comunidade precisam somar exatamente 100%.
         </p>
       </div>
 
