@@ -524,3 +524,70 @@ describe('the conversation history', () => {
     expect(kinds).toEqual([PROPOSAL_KIND, 1, RESULT_KIND]);
   });
 });
+
+describe('a voting that the history no longer reaches', () => {
+  it('stays on the page data after more than 50 messages', async () => {
+    await prisma.event.createMany({
+      data: Array.from({ length: 60 }, (_, index) => ({
+        communityId,
+        authorId: aId,
+        kind: 1,
+        tags: [['h', communityId]],
+        content: `Mensagem ${index}`
+      }))
+    });
+
+    // The history holds only the last 50 items: the proposal is not among them.
+    const history = await loadHistory(communityId);
+    expect(history).toHaveLength(50);
+    expect(history.some((event) => event.kind === PROPOSAL_KIND)).toBe(false);
+
+    // But the voting is still open and still listed, with the content to draw the card.
+    const views = await listProposalViews(communityId, aId);
+    const open = views.filter((view) => view.status === 'OPEN');
+
+    expect(open).toHaveLength(1);
+    expect(open[0]).toMatchObject({ proposalId, canVote: true });
+    expect(open[0].authorId).toBe(authorId);
+    expect(JSON.parse(open[0].content)).toMatchObject({ title: 'Voting project' });
+  });
+
+  it('lists every open voting, however many closed ones there are', async () => {
+    const closedAt = new Date();
+    const extras = await Promise.all(
+      Array.from({ length: 22 }, async (_, index) => {
+        const event = await prisma.event.create({
+          data: {
+            communityId,
+            authorId: authorId,
+            kind: PROPOSAL_KIND,
+            tags: [['h', communityId]],
+            content: JSON.stringify({ index })
+          }
+        });
+
+        return prisma.proposal.create({
+          data: {
+            communityId,
+            type: 'RULES',
+            eventId: event.id,
+            rules: (await proposalOf()).rules ?? {},
+            // A voting always has voters: openProposal refuses to open one without.
+            voters: { create: { userId: ownerId } },
+            status: 'REJECTED',
+            closesAt: closedAt,
+            closedAt
+          }
+        });
+      })
+    );
+
+    expect(extras).toHaveLength(22);
+
+    const views = await listProposalViews(communityId, aId);
+
+    expect(views.filter((view) => view.status === 'OPEN')).toHaveLength(1);
+    // The closed ones are limited to the latest 20.
+    expect(views.filter((view) => view.status !== 'OPEN')).toHaveLength(20);
+  });
+});

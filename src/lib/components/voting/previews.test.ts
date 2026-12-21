@@ -11,7 +11,7 @@ it.each([
   render(component);
 
   expect(screen.getByText('Site da cooperativa')).toBeTruthy();
-  expect(screen.getByText('Exemplo: a votação chega em breve')).toBeTruthy();
+  expect(screen.getByText('Exemplo ilustrativo')).toBeTruthy();
   expect(screen.queryByRole('button')).toBeNull();
   expect(screen.queryByRole('link')).toBeNull();
 });

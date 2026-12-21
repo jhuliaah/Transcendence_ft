@@ -13,6 +13,11 @@ export type ProposalView = {
   proposalId: string;
   eventId: string;
   projectId: string | null;
+  // The stored content of the 4110 event, so the card does not depend on the chat history
+  // (which only holds the last messages).
+  content: string;
+  // Who proposed it: the author of the 4110 event.
+  authorId: string;
   status: 'OPEN' | 'APPROVED' | 'REJECTED' | 'EXPIRED';
   closesAt: Date;
   closedAt: Date | null;

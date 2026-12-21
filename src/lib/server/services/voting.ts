@@ -317,29 +317,43 @@ export async function closeDueProposals(
   return written;
 }
 
-const VIEW_LIMIT = 20;
+// Every open voting is always listed (a voting that is still open must never disappear from
+// the page), plus the latest ones that already closed.
+const CLOSED_VIEW_LIMIT = 20;
+
+const VIEW_SELECT = {
+  id: true,
+  eventId: true,
+  projectId: true,
+  status: true,
+  rules: true,
+  closesAt: true,
+  closedAt: true,
+  createdAt: true,
+  voters: { select: { userId: true } },
+  event: { select: { content: true, authorId: true } },
+  _count: { select: { voters: true } }
+} as const;
 
 export async function listProposalViews(
   communityId: string,
   userId: string
 ): Promise<ProposalView[]> {
-  const proposals = await getPrisma().proposal.findMany({
-    where: { communityId },
-    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    take: VIEW_LIMIT,
-    select: {
-      id: true,
-      eventId: true,
-      projectId: true,
-      status: true,
-      rules: true,
-      closesAt: true,
-      closedAt: true,
-      voters: { select: { userId: true } },
-      event: { select: { id: true } },
-      _count: { select: { voters: true } }
-    }
-  });
+  const prisma = getPrisma();
+  const [open, closed] = await Promise.all([
+    prisma.proposal.findMany({
+      where: { communityId, status: 'OPEN' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: VIEW_SELECT
+    }),
+    prisma.proposal.findMany({
+      where: { communityId, status: { not: 'OPEN' } },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: CLOSED_VIEW_LIMIT,
+      select: VIEW_SELECT
+    })
+  ]);
+  const proposals = [...open, ...closed];
 
   const votes = await getPrisma().vote.findMany({
     where: { proposalId: { in: proposals.map((proposal) => proposal.id) } },
@@ -363,6 +377,8 @@ export async function listProposalViews(
       proposalId: proposal.id,
       eventId: proposal.eventId,
       projectId: proposal.projectId,
+      content: proposal.event.content,
+      authorId: proposal.event.authorId,
       status: proposal.status,
       closesAt: proposal.closesAt,
       closedAt: proposal.closedAt,

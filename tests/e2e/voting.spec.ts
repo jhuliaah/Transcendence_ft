@@ -140,4 +140,30 @@ test.describe('Voting E2E', () => {
     await expect(author.page.getByRole('button', { name: 'Enviar voto' })).toHaveCount(0);
     await expect(author.page.getByText('Sim', { exact: true })).toBeVisible();
   });
+
+  test('a member replies to the proposal and the message quotes it', async ({ browser }) => {
+    const author = await signInNewUser(browser);
+    const first = await signInNewUser(browser);
+    const second = await signInNewUser(browser);
+    const { communityId, projectId } = await openVoting(author.id, [first.id, second.id]);
+
+    await author.page.goto(`/communities/${communityId}/projects/${projectId}/edit`);
+    await author.page.getByRole('button', { name: 'Submeter à votação' }).click();
+    await expect(author.page).toHaveURL(new RegExp(`/communities/${communityId}$`));
+
+    await first.page.goto(`/communities/${communityId}`);
+    await expect(first.page.getByTestId('chat-status')).toHaveAttribute('data-status', 'live');
+
+    // The open voting is pinned above the messages.
+    const pinned = first.page.getByTestId('open-votings');
+    await expect(pinned.getByTestId('proposal-card')).toBeVisible();
+
+    await pinned.getByTestId('reply-to-proposal').click();
+    await expect(first.page.getByTestId('reply-banner')).toContainText('Projeto em votação E2E');
+    await first.page.getByLabel('Mensagem').fill('Tenho uma dúvida sobre o prazo.');
+    await first.page.getByRole('button', { name: 'Enviar' }).click();
+
+    await expect(first.page.getByTestId('reply-quote')).toContainText('Projeto em votação E2E');
+    await expect(first.page.getByTestId('reply-banner')).toHaveCount(0);
+  });
 });

@@ -110,7 +110,9 @@ ask to join, cancel the request or answer an invitation; visitors sign in first 
 (`?next=`, internal paths only).
 
 In the conversation, a project sent to a vote appears as a card (`ProposalCard.svelte`) where members vote
-Yes or No in two steps and the counts, the votes and the result update live. The blocks on the home page
+Yes or No in two steps and the counts, the votes and the result update live. Open votings are pinned above
+the messages, drawn from the page data and not from the history (which only holds the last 50 items), so a
+voting never disappears while it is open. Messages and cards can be replied to. The blocks on the home page
 and the public community page (`src/lib/components/voting/`) are still design only: they show a fixed
 example, marked as such, and cannot be clicked. `example.ts` says what to change when they get real data.
 
