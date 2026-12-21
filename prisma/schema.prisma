@@ -53,6 +53,18 @@ enum ProposalType {
   RULES
 }
 
+enum VoteChoice {
+  YES
+  NO
+}
+
+// What a No vote asks for: changes to the proposal, or its veto. A veto counts as a No: what
+// it means beyond that is up to the community rules.
+enum VoteObjection {
+  CHANGE
+  VETO
+}
+
 enum ProposalStatus {
   OPEN
   APPROVED
@@ -214,6 +226,7 @@ model Event {
 
   proposal       Proposal? @relation("ProposalEvent")
   proposalResult Proposal? @relation("ProposalResultEvent")
+  vote           Vote?
 
   @@index([communityId, seq])
 }
@@ -302,6 +315,7 @@ model ProposalVoter {
 
   proposal Proposal @relation(fields: [proposalId], references: [id], onDelete: Restrict)
   user     User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  vote     Vote?
 
   @@id([proposalId, userId])
   @@index([userId])
@@ -324,4 +338,26 @@ model ProjectTask {
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   @@index([projectId, createdAt])
+}
+
+// A vote. One per member and proposal, and it never changes: the history is the event (kind
+// 4111), this row is what is counted. The composite key points at the frozen list of voters,
+// so the database itself refuses a vote from anyone who was not allowed to vote.
+model Vote {
+  id         String         @id @default(cuid())
+  proposalId String
+  userId     String
+  choice     VoteChoice
+  // Only for NO.
+  objection  VoteObjection?
+  // Only for NO: the reason.
+  comment    String?
+  eventId    String         @unique
+  createdAt  DateTime       @default(now())
+
+  voter ProposalVoter @relation(fields: [proposalId, userId], references: [proposalId, userId], onDelete: Restrict)
+  event Event         @relation(fields: [eventId], references: [id], onDelete: Restrict)
+
+  // One vote per person, also when two requests arrive together.
+  @@unique([proposalId, userId])
 }

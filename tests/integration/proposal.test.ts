@@ -163,11 +163,14 @@ describe('submitting a project opens a voting', () => {
     expect(voters).toContain(memberId);
   });
 
-  it('keeps the proposal out of the chat messages and does not change the project copy later', async () => {
+  it('shows the proposal in the history as its own kind and does not change the copy later', async () => {
     const project = await createDraft();
     await submitProject(project.id, authorId);
 
-    expect(await loadHistory(communityId)).toEqual([]);
+    // The history carries the proposal (kind 4110) for the card, never as a chat message.
+    const history = await loadHistory(communityId);
+    expect(history.map((event) => event.kind)).toEqual([4110]);
+    expect(history[0].authorId).toBe(authorId);
 
     // The draft can no longer be edited, and the copy in the event is the frozen one.
     expect(
