@@ -8,6 +8,7 @@
 // the lifecycle yet.
 
 import { projectSchema } from '../schemas/project';
+import { getDistributionProblems, type TaskShare } from './tasks';
 
 export const PROJECT_STATUSES = [
   'DRAFT',
@@ -42,21 +43,30 @@ export function isEditable(status: ProjectStatus): boolean {
 export type SubmittableProject = {
   title: string;
   description: string;
+  communityShare: number;
 };
 
-// What stops a draft from being submitted to a vote. An empty list means it is ready.
-//
-// The submission rules about tasks (at least one task, valid tasks, percentages adding up
-// to exactly 100%) belong here, next to the checks below, once tasks exist.
-export function getSubmissionProblems(project: SubmittableProject): string[] {
+// What stops a draft from being submitted to a vote. An empty list means it is ready:
+// valid title and description, at least one task, a community share that respects the
+// minimum of the community rules, and tasks plus community adding up to 100%.
+export function getSubmissionProblems(
+  project: SubmittableProject,
+  tasks: readonly TaskShare[],
+  minCommunityShare = 0
+): string[] {
   const problems: string[] = [];
-  const parsed = projectSchema.safeParse(project);
+  const parsed = projectSchema.safeParse({
+    title: project.title,
+    description: project.description
+  });
 
   if (!parsed.success) {
     for (const issue of parsed.error.issues) {
-      problems.push(`${String(issue.path[0] ?? 'project')}: ${issue.message}`);
+      problems.push(issue.message);
     }
   }
+
+  problems.push(...getDistributionProblems(tasks, project.communityShare, minCommunityShare));
 
   return problems;
 }

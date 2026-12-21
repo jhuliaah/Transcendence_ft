@@ -4,7 +4,7 @@ import { projectSchema } from '../../schemas/project';
 import { canTransition, getSubmissionProblems, type ProjectStatus } from '../../projects/lifecycle';
 import { lockCommunity } from './community-lifecycle';
 import { recordCommunityEvent } from './community-event';
-import { getCurrentRuleset } from './current-ruleset';
+import { getCurrentRuleset, type Ruleset } from './current-ruleset';
 import { NoEligibleVotersError, openProposal } from './proposal';
 
 export type CreateProjectResult =
@@ -211,6 +211,7 @@ export async function getProjectForEditing(projectId: string, userId: string) {
       title: true,
       description: true,
       status: true,
+      communityShare: true,
       community: {
         select: {
           name: true,
@@ -302,6 +303,13 @@ type TransitionOptions = {
   afterUpdate?: (tx: Prisma.TransactionClient, project: TransitioningProject) => Promise<void>;
 };
 
+// Locks the project row until the end of the transaction. The submission and every change to
+// the tasks of a draft take this lock, so they never overlap: a task cannot be added while
+// the project is being submitted, and the submission always sees the final list.
+export async function lockProject(tx: Prisma.TransactionClient, projectId: string) {
+  await tx.$queryRaw`SELECT id FROM "Project" WHERE id = ${projectId} FOR UPDATE`;
+}
+
 // Moves the project inside the caller's transaction, so a failed check leaves it untouched:
 // the community is locked while it is alive, the checks are repeated in the UPDATE condition,
 // and the history event commits or rolls back together with the new status.
@@ -348,7 +356,9 @@ export async function transitionProjectInTx(
     }
   }
 
-  // Read after the lock, so a concurrent transition that already committed is seen here.
+  await lockProject(tx, projectId);
+
+  // Read after the locks, so a concurrent transition that already committed is seen here.
   const current = await tx.project.findUniqueOrThrow({
     where: { id: projectId },
     select: {
@@ -413,11 +423,32 @@ async function transitionProject(
   }
 }
 
-// DRAFT -> VOTING. Only the author, and only when the project passes every submission check.
-// It opens the voting (event 4110, proposal and frozen list of voters) in the same
-// transaction: either everything happens or the project stays a draft. From here on the
-// project can no longer be edited.
+// What the proposal copies from the draft besides its text. Read after the project row is
+// locked, so no task can change between the checks and the copy.
+async function loadDistribution(tx: Prisma.TransactionClient, projectId: string) {
+  const project = await tx.project.findUniqueOrThrow({
+    where: { id: projectId },
+    select: { communityShare: true }
+  });
+  const tasks = await tx.projectTask.findMany({
+    where: { projectId },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    select: { title: true, description: true, stack: true, capacity: true, percent: true }
+  });
+
+  return { communityShare: project.communityShare, tasks };
+}
+
+// DRAFT -> VOTING. Only the author, and only when the project passes every submission check:
+// valid text, at least one task, tasks plus community adding up to 100% and a community
+// share that respects the minimum of the community rules. It opens the voting (event 4110,
+// proposal and frozen list of voters) in the same transaction: either everything happens or
+// the project stays a draft. From here on the project can no longer be edited.
 export function submitProject(projectId: string, userId: string, communityId?: string) {
+  // The rules and the distribution read for the checks are the ones the proposal copies.
+  let ruleset: Ruleset | undefined;
+  let distribution: Awaited<ReturnType<typeof loadDistribution>> | undefined;
+
   return transitionProject(projectId, {
     communityId,
     from: 'DRAFT',
@@ -425,9 +456,20 @@ export function submitProject(projectId: string, userId: string, communityId?: s
     eventType: 'PROJECT_SUBMITTED',
     actorId: userId,
     authorOnly: true,
-    validate: async (_tx, project) => getSubmissionProblems(project),
+    validate: async (tx, project) => {
+      ruleset = await getCurrentRuleset(tx, project.communityId);
+      distribution = await loadDistribution(tx, project.id);
+
+      return getSubmissionProblems(
+        { ...project, communityShare: distribution.communityShare },
+        distribution.tasks,
+        ruleset.minCommunityShare
+      );
+    },
     afterUpdate: async (tx, project) => {
-      const ruleset = await getCurrentRuleset(tx, project.communityId);
+      if (!ruleset || !distribution) {
+        throw new Error('The submission checks must run before the voting opens');
+      }
 
       await openProposal(tx, {
         communityId: project.communityId,
@@ -439,8 +481,8 @@ export function submitProject(projectId: string, userId: string, communityId?: s
           projectId: project.id,
           title: project.title,
           description: project.description,
-          communityShare: 0,
-          tasks: []
+          communityShare: distribution.communityShare,
+          tasks: distribution.tasks.map(({ percent, ...task }) => ({ ...task, share: percent }))
         }
       });
     }

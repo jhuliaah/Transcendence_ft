@@ -49,6 +49,18 @@ async function createCommunityWithDraft(authorId: string, otherMemberId: string)
     select: { id: true }
   });
 
+  // A submittable project has tasks adding up to 100%.
+  await prisma.projectTask.createMany({
+    data: [60, 40].map((percent) => ({
+      projectId: project.id,
+      title: `Tarefa ${percent}`,
+      description: 'Descrição da tarefa.',
+      stack: 'Node',
+      capacity: 2,
+      percent
+    }))
+  });
+
   return { communityId: community.id, projectId: project.id };
 }
 

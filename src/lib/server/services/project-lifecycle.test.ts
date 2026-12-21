@@ -8,6 +8,8 @@ const {
   projectFindUniqueOrThrow,
   projectUpdateMany,
   membershipFindFirst,
+  taskFindMany,
+  queryRaw,
   lockCommunity,
   recordCommunityEvent,
   openProposal,
@@ -18,6 +20,8 @@ const {
   projectFindUniqueOrThrow: vi.fn(),
   projectUpdateMany: vi.fn(),
   membershipFindFirst: vi.fn(),
+  taskFindMany: vi.fn(),
+  queryRaw: vi.fn(),
   lockCommunity: vi.fn(),
   recordCommunityEvent: vi.fn(),
   openProposal: vi.fn(),
@@ -35,6 +39,12 @@ vi.mock('./proposal', async (importOriginal) => ({
   openProposal
 }));
 
+function task(title: string, percent: number) {
+  return { title, description: `${title} work`, stack: 'Node', capacity: 2, percent };
+}
+
+const TASKS = [task('Canteiros', 60), task('Rega', 40)];
+
 const RULESET = {
   quorumPercent: 50,
   approvalPercent: 50,
@@ -51,7 +61,9 @@ const tx = {
     findUniqueOrThrow: projectFindUniqueOrThrow,
     updateMany: projectUpdateMany
   },
-  communityMembership: { findFirst: membershipFindFirst }
+  projectTask: { findMany: taskFindMany },
+  communityMembership: { findFirst: membershipFindFirst },
+  $queryRaw: queryRaw
 };
 
 function draft(overrides: Record<string, unknown> = {}) {
@@ -62,6 +74,7 @@ function draft(overrides: Record<string, unknown> = {}) {
     status: 'DRAFT',
     title: 'Horta',
     description: 'Plantar juntos',
+    communityShare: 0,
     ...overrides
   };
 }
@@ -73,6 +86,8 @@ beforeEach(() => {
   projectFindUniqueOrThrow.mockResolvedValue(draft());
   projectUpdateMany.mockResolvedValue({ count: 1 });
   membershipFindFirst.mockResolvedValue({ id: 'membership-1' });
+  taskFindMany.mockResolvedValue(TASKS);
+  queryRaw.mockResolvedValue([]);
   lockCommunity.mockResolvedValue({ state: 'ACTIVE', id: 'community-1', name: 'Comunidade' });
   recordCommunityEvent.mockResolvedValue({});
   getCurrentRuleset.mockResolvedValue(RULESET);
@@ -125,13 +140,50 @@ describe('submitProject', () => {
         title: 'Horta',
         description: 'Plantar juntos',
         communityShare: 0,
-        tasks: []
+        tasks: [
+          {
+            title: 'Canteiros',
+            description: 'Canteiros work',
+            stack: 'Node',
+            capacity: 2,
+            share: 60
+          },
+          { title: 'Rega', description: 'Rega work', stack: 'Node', capacity: 2, share: 40 }
+        ]
       }
     });
     // The status changed first, then the voting opened: both inside the same transaction.
     expect(projectUpdateMany.mock.invocationCallOrder[0]).toBeLessThan(
       openProposal.mock.invocationCallOrder[0]
     );
+  });
+
+  it('puts the community share in the copy and counts it in the 100%', async () => {
+    projectFindUniqueOrThrow.mockResolvedValue(draft({ communityShare: 15 }));
+    taskFindMany.mockResolvedValue([task('Canteiros', 85)]);
+
+    expect((await submitProject('project-1', 'author-1')).success).toBe(true);
+    expect(openProposal).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({
+        body: expect.objectContaining({
+          communityShare: 15,
+          tasks: [expect.objectContaining({ title: 'Canteiros', share: 85 })]
+        })
+      })
+    );
+  });
+
+  it('refuses a community share below the minimum of the community rules', async () => {
+    getCurrentRuleset.mockResolvedValue({ ...RULESET, minCommunityShare: 10 });
+    projectFindUniqueOrThrow.mockResolvedValue(draft({ communityShare: 5 }));
+    taskFindMany.mockResolvedValue([task('Canteiros', 95)]);
+
+    const result = await submitProject('project-1', 'author-1');
+
+    expect(result).toMatchObject({ success: false, reason: 'INVALID_PROJECT' });
+    expect(openProposal).not.toHaveBeenCalled();
+    expect(projectUpdateMany).not.toHaveBeenCalled();
   });
 
   it('does not open a voting when a check fails', async () => {
@@ -156,6 +208,40 @@ describe('submitProject', () => {
 
     await expect(submitProject('project-1', 'author-1')).rejects.toThrow('database down');
   });
+
+  it('locks the project row before reading the tasks and moving it', async () => {
+    await submitProject('project-1', 'author-1');
+
+    expect(queryRaw).toHaveBeenCalledTimes(1);
+    expect(queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+      taskFindMany.mock.invocationCallOrder[0]
+    );
+    expect(taskFindMany.mock.invocationCallOrder[0]).toBeLessThan(
+      projectUpdateMany.mock.invocationCallOrder[0]
+    );
+  });
+
+  it('refuses a project without tasks', async () => {
+    taskFindMany.mockResolvedValue([]);
+
+    const result = await submitProject('project-1', 'author-1');
+
+    expect(result).toMatchObject({ success: false, reason: 'INVALID_PROJECT' });
+    expect(projectUpdateMany).not.toHaveBeenCalled();
+    expect(recordCommunityEvent).not.toHaveBeenCalled();
+  });
+
+  it.each([[[task('A', 99)]], [[task('A', 50), task('B', 51)]]])(
+    'refuses percentages that do not add up to 100',
+    async (tasks) => {
+      taskFindMany.mockResolvedValue(tasks);
+
+      const result = await submitProject('project-1', 'author-1');
+
+      expect(result).toMatchObject({ success: false, reason: 'INVALID_PROJECT' });
+      expect(projectUpdateMany).not.toHaveBeenCalled();
+    }
+  );
 
   it('returns PROJECT_NOT_FOUND when the project does not exist', async () => {
     projectFindUnique.mockResolvedValue(null);
@@ -229,7 +315,7 @@ describe('submitProject', () => {
     expect(result.success).toBe(false);
     if (!result.success) {
       expect(result.reason).toBe('INVALID_PROJECT');
-      expect(result.problems?.join(' ')).toContain('title');
+      expect(result.problems).toContain('Informe o título do projeto.');
     }
     expect(projectUpdateMany).not.toHaveBeenCalled();
     expect(recordCommunityEvent).not.toHaveBeenCalled();

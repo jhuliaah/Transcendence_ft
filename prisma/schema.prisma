@@ -244,17 +244,21 @@ model Friendship {
 }
 
 model Project {
-  id          String        @id @default(cuid())
-  communityId String
-  authorId    String
-  title       String
-  description String
-  status      ProjectStatus @default(DRAFT)
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
+  id             String        @id @default(cuid())
+  communityId    String
+  authorId       String
+  title          String
+  description    String
+  status         ProjectStatus @default(DRAFT)
+  // Share of future profit that goes to the community, in whole percent (0 to 100). With the
+  // percentages of the tasks it must add up to 100 before the project can be submitted.
+  communityShare Int           @default(0)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
 
-  community Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
-  author    User      @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  community Community     @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  author    User          @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  tasks     ProjectTask[]
 
   proposal Proposal?
 
@@ -301,4 +305,23 @@ model ProposalVoter {
 
   @@id([proposalId, userId])
   @@index([userId])
+}
+
+// A part of the work of a project. `percent` is an abstract share of future profit that
+// belongs to the task, not to its participants; the shares of a project add up to 100.
+model ProjectTask {
+  id          String   @id @default(cuid())
+  projectId   String
+  title       String
+  description String
+  stack       String
+  // Maximum number of participants.
+  capacity    Int
+  percent     Int
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, createdAt])
 }
