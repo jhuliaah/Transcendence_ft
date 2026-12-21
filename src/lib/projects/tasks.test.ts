@@ -34,24 +34,24 @@ describe('getDistributionProblems', () => {
   });
 
   it('requires at least one task, even when the community has everything', () => {
-    expect(getDistributionProblems([], 100)).toEqual(['tasks: add at least one task']);
+    expect(getDistributionProblems([], 100)).toEqual(['Adicione pelo menos uma tarefa.']);
   });
 
   it('refuses a total below 100 and says how much it is', () => {
     expect(getDistributionProblems(shares(40, 45), 14)).toEqual([
-      'tasks: the tasks plus the community share must add up to 100% (currently 99%)'
+      'As tarefas e a parte da comunidade precisam somar 100% (agora somam 99%).'
     ]);
   });
 
   it('refuses a total above 100', () => {
     expect(getDistributionProblems(shares(50, 40), 11)).toEqual([
-      'tasks: the tasks plus the community share must add up to 100% (currently 101%)'
+      'As tarefas e a parte da comunidade precisam somar 100% (agora somam 101%).'
     ]);
   });
 
   it('refuses a community share below the minimum of the rules', () => {
     expect(getDistributionProblems(shares(90), 10, 15)).toEqual([
-      'communityShare: the community share must be at least 15% (currently 10%)'
+      'A parte da comunidade precisa ser de pelo menos 15% (agora está em 10%).'
     ]);
     expect(getDistributionProblems(shares(85), 15, 15)).toEqual([]);
   });

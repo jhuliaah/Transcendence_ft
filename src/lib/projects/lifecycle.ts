@@ -62,7 +62,7 @@ export function getSubmissionProblems(
 
   if (!parsed.success) {
     for (const issue of parsed.error.issues) {
-      problems.push(`${String(issue.path[0] ?? 'project')}: ${issue.message}`);
+      problems.push(issue.message);
     }
   }
 

@@ -74,7 +74,7 @@ test.describe('Project tasks E2E', () => {
     await page.goto(`/communities/${communityId}/projects/${projectId}/edit`);
 
     // Without tasks the submission is blocked and the page says why.
-    await expect(page.getByText('tasks: add at least one task')).toBeVisible();
+    await expect(page.getByText('Adicione pelo menos uma tarefa.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Submeter à votação' })).toBeDisabled();
 
     await page.getByRole('link', { name: 'Gerenciar tarefas' }).click();
@@ -108,7 +108,7 @@ test.describe('Project tasks E2E', () => {
 
     // Back on the project the submission is still blocked.
     await page.getByRole('link', { name: '← Voltar para o projeto' }).click();
-    await expect(page.getByText('currently 90%')).toBeVisible();
+    await expect(page.getByText('agora somam 90%')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Submeter à votação' })).toBeDisabled();
 
     // Fixing the total releases it.
@@ -132,6 +132,28 @@ test.describe('Project tasks E2E', () => {
     // After the submission the tasks are closed.
     const response = await page.goto(`/communities/${communityId}/projects/${projectId}/tasks`);
     expect(response?.status()).toBe(409);
+  });
+
+  test('does not say the project is ready when the community has 100% and there are no tasks', async ({
+    browser
+  }) => {
+    const author = await signInNewUser(browser);
+    const other = await signInNewUser(browser);
+    const { communityId, projectId } = await createDraft(author.id, other.id);
+    const page = author.page;
+
+    await page.goto(`/communities/${communityId}/projects/${projectId}/tasks`);
+
+    const share = page.getByTestId('community-share');
+    await share.getByLabel('Percentual da comunidade (%)').fill('100');
+    await share.getByRole('button', { name: 'Salvar parte da comunidade' }).click();
+
+    const total = page.getByTestId('task-total');
+    await expect(total).toContainText('100% de 100%');
+    await expect(total).not.toContainText('já pode ser submetido');
+    await expect(page.getByTestId('distribution-problems')).toContainText(
+      'Adicione pelo menos uma tarefa.'
+    );
   });
 
   test('the author can remove a task', async ({ browser }) => {

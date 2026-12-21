@@ -63,8 +63,8 @@ describe('getSubmissionProblems', () => {
     const problems = getSubmissionProblems({ ...valid, title: '   ', description: '' }, tasks);
 
     expect(problems).toHaveLength(2);
-    expect(problems.join(' ')).toContain('title');
-    expect(problems.join(' ')).toContain('description');
+    expect(problems).toContain('Informe o título do projeto.');
+    expect(problems).toContain('Informe a descrição do projeto.');
   });
 
   it('reports values above the limits', () => {
@@ -72,22 +72,22 @@ describe('getSubmissionProblems', () => {
       getSubmissionProblems({ ...valid, title: 'a'.repeat(101), description: 'ok' }, tasks).join(
         ' '
       )
-    ).toContain('title');
+    ).toContain('título');
     expect(
       getSubmissionProblems({ ...valid, title: 'ok', description: 'a'.repeat(2001) }, tasks).join(
         ' '
       )
-    ).toContain('description');
+    ).toContain('descrição');
   });
 
   it('refuses a project without tasks', () => {
-    expect(getSubmissionProblems(valid, [])).toEqual(['tasks: add at least one task']);
+    expect(getSubmissionProblems(valid, [])).toEqual(['Adicione pelo menos uma tarefa.']);
   });
 
   it.each([[[{ percent: 99 }]], [[{ percent: 60 }, { percent: 41 }]]])(
     'refuses percentages that do not add up to 100',
     (invalid) => {
-      expect(getSubmissionProblems(valid, invalid).join(' ')).toContain('add up to 100%');
+      expect(getSubmissionProblems(valid, invalid).join(' ')).toContain('precisam somar 100%');
     }
   );
 
@@ -95,13 +95,13 @@ describe('getSubmissionProblems', () => {
     expect(getSubmissionProblems({ ...valid, communityShare: 15 }, [{ percent: 85 }])).toEqual([]);
     expect(
       getSubmissionProblems({ ...valid, communityShare: 15 }, [{ percent: 100 }]).join(' ')
-    ).toContain('add up to 100%');
+    ).toContain('precisam somar 100%');
   });
 
   it('refuses a community share below the minimum of the community rules', () => {
     expect(
       getSubmissionProblems({ ...valid, communityShare: 5 }, [{ percent: 95 }], 10).join(' ')
-    ).toContain('communityShare');
+    ).toContain('parte da comunidade precisa ser de pelo menos 10%');
     expect(getSubmissionProblems({ ...valid, communityShare: 10 }, [{ percent: 90 }], 10)).toEqual(
       []
     );

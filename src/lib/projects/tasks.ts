@@ -26,12 +26,12 @@ export function getDistributionProblems(
   const problems: string[] = [];
 
   if (tasks.length === 0) {
-    problems.push('tasks: add at least one task');
+    problems.push('Adicione pelo menos uma tarefa.');
   }
 
   if (communityShare < minCommunityShare) {
     problems.push(
-      `communityShare: the community share must be at least ${minCommunityShare}% (currently ${communityShare}%)`
+      `A parte da comunidade precisa ser de pelo menos ${minCommunityShare}% (agora está em ${communityShare}%).`
     );
   }
 
@@ -39,7 +39,7 @@ export function getDistributionProblems(
 
   if (tasks.length > 0 && total !== 100) {
     problems.push(
-      `tasks: the tasks plus the community share must add up to 100% (currently ${total}%)`
+      `As tarefas e a parte da comunidade precisam somar 100% (agora somam ${total}%).`
     );
   }
 
