@@ -9,6 +9,7 @@ import {
 
 import { getEmailNotifications, setEmailNotifications } from '../../lib/server/services/profile';
 import { listMyCommunities } from '../../lib/server/services/community-listing';
+import { emailNotificationsSchema, friendAnswerSchema } from '../../lib/schemas/profile';
 
 type ProfileCommunity = {
   id: string;
@@ -59,12 +60,14 @@ function answer(service: Answer) {
       redirect(303, '/login');
     }
 
-    const otherId = (await request.formData()).get('userId');
-    if (typeof otherId !== 'string' || otherId === '') {
+    const parsed = friendAnswerSchema.safeParse({
+      userId: (await request.formData()).get('userId')
+    });
+    if (!parsed.success) {
       return fail(400, { message: 'Pedido inválido.' });
     }
 
-    const result = await service(locals.user.id, otherId);
+    const result = await service(locals.user.id, parsed.data.userId);
     if (!result.ok) {
       return fail(409, { message: 'Este pedido não está mais disponível.' });
     }
@@ -81,11 +84,13 @@ export const actions: Actions = {
       redirect(303, '/login');
     }
 
-    const enabled = (await request.formData()).get('enabled');
-    if (enabled !== 'true' && enabled !== 'false') {
+    const parsed = emailNotificationsSchema.safeParse({
+      enabled: (await request.formData()).get('enabled')
+    });
+    if (!parsed.success) {
       return fail(400, { settingsMessage: 'Não foi possível salvar. Tente de novo.' });
     }
 
-    await setEmailNotifications(locals.user.id, enabled === 'true');
+    await setEmailNotifications(locals.user.id, parsed.data.enabled);
   }
 };
