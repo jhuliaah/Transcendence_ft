@@ -19,6 +19,14 @@ export async function handleJoin(socket: WebSocket, communityId: string): Promis
   // repeated ids, so an event that arrives both ways is shown once.
   joinRoom(communityId, socket);
 
+  // Checked again now that the connection is in the room: a removal that happened in between
+  // did not find it there to cut it, and every later one will.
+  if (!(await isActiveMember(connection.userId, communityId))) {
+    leaveRoom(communityId, socket);
+    sendError(socket, 'not_member');
+    return;
+  }
+
   let history;
 
   try {

@@ -1,6 +1,6 @@
 import { Prisma } from '../generated/prisma/client';
 import { getPrisma } from '../db';
-import { lockCommunity } from './community-lifecycle';
+import { lockCommunity, lockMembership } from './community-lifecycle';
 import { createNotifications } from './notification';
 
 type MembershipStatus = 'PENDING' | 'ACTIVE' | 'REJECTED' | 'REMOVED' | 'LEFT';
@@ -417,6 +417,7 @@ async function manageCommunityJoinRequest(
       return { success: false, reason: 'COMMUNITY_NOT_FOUND' };
     }
 
+    await lockMembership(tx, communityId, userId);
     const actorMembership = await tx.communityMembership.findUnique({
       where: {
         userId_communityId: {

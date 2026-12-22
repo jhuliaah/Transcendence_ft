@@ -40,7 +40,7 @@ const {
 vi.mock('../db', () => ({
   getPrisma: () => ({ $transaction: transaction, projectTask: { findMany: taskFindMany } })
 }));
-vi.mock('./community-lifecycle', () => ({ lockCommunity }));
+vi.mock('./community-lifecycle', () => ({ lockCommunity, lockMembership: vi.fn() }));
 
 const tx = {
   project: {

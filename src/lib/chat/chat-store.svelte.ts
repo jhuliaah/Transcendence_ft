@@ -57,6 +57,8 @@ export class ChatStore {
   pending = $state<PendingMessage[]>([]);
   error = $state<string | null>(null);
   attempts = $state(0);
+  // How many times the history finished loading: above 1, the connection dropped and came back.
+  historyLoads = $state(0);
 
   readonly communityId: string;
   readonly userId: string;
@@ -132,6 +134,7 @@ export class ChatStore {
       }
 
       case 'history_end':
+        this.historyLoads += 1;
         this.status = 'live';
         this.attempts = 0;
         this.error = null;

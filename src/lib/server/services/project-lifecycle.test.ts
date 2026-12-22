@@ -31,7 +31,7 @@ const {
 vi.mock('../db', () => ({
   getPrisma: () => ({ $transaction: transaction })
 }));
-vi.mock('./community-lifecycle', () => ({ lockCommunity }));
+vi.mock('./community-lifecycle', () => ({ lockCommunity, lockMembership: vi.fn() }));
 vi.mock('./community-event', () => ({ recordCommunityEvent }));
 vi.mock('./current-ruleset', () => ({ getCurrentRuleset }));
 vi.mock('./proposal', async (importOriginal) => ({
