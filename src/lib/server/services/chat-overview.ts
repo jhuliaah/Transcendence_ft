@@ -42,6 +42,8 @@ function findMemberships(userId: string) {
           name: true,
           createdAt: true,
           events: {
+            // The preview is the last message: votes and results are not messages.
+            where: { kind: 1 },
             orderBy: { seq: 'desc' },
             take: 1,
             select: {

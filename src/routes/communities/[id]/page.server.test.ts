@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+const PROPOSAL_ID = 'cmproposal00000000000001';
+
 const {
   getCommunityDetails,
   getPendingCommunityJoinRequests,
@@ -48,6 +50,23 @@ vi.mock('../../../lib/server/services/project', () => ({
   getMyCommunityDrafts
 }));
 
+const { castVote, announceEvents, closeDueProposals, listProposalViews } = vi.hoisted(() => ({
+  castVote: vi.fn(),
+  announceEvents: vi.fn(),
+  closeDueProposals: vi.fn(async () => []),
+  listProposalViews: vi.fn(async () => [])
+}));
+
+vi.mock('../../../lib/server/services/voting', () => ({
+  castVote,
+  closeDueProposals,
+  listProposalViews
+}));
+
+vi.mock('../../../lib/server/chat/announce', () => ({
+  announceEvents
+}));
+
 import { actions, load } from './+page.server';
 
 const owner = { id: 'owner-1', email: 'owner@example.com', name: 'Owner' };
@@ -69,7 +88,8 @@ const requests = [
 function createEvent(currentUser: typeof owner | null) {
   return {
     params: { id: 'community-1' },
-    locals: { user: currentUser }
+    locals: { user: currentUser },
+    depends: vi.fn()
   } as unknown as Parameters<typeof load>[0];
 }
 
@@ -124,6 +144,7 @@ describe('community details load', () => {
       community,
       chat: chatFor(currentUser.id),
       myDrafts: [],
+      proposals: [],
       isAuthenticated: true,
       canManageJoinRequests: true,
       requests
@@ -143,6 +164,7 @@ describe('community details load', () => {
       community,
       chat: chatFor(member.id),
       myDrafts: [],
+      proposals: [],
       isAuthenticated: true,
       canManageJoinRequests: false,
       requests: []
@@ -167,6 +189,7 @@ describe('community details load', () => {
       community,
       chat: null,
       myDrafts: [],
+      proposals: [],
       isAuthenticated: false,
       canManageJoinRequests: false,
       requests: []
@@ -271,5 +294,89 @@ describe('participation actions', () => {
     acceptCommunityInvitation.mockResolvedValue({ success: true });
     await actions.acceptInvitation(event(member));
     expect(acceptCommunityInvitation).toHaveBeenCalledWith('invitation-1', 'member-1');
+  });
+});
+
+describe('vote action', () => {
+  const voteEvent = (user: typeof owner | null, fields: Record<string, string>) =>
+    ({
+      ...createEvent(user),
+      request: { formData: async () => new URLSearchParams(fields) }
+    }) as unknown as Parameters<typeof actions.vote>[0];
+
+  it('sends visitors to sign in', async () => {
+    await expect(
+      actions.vote(voteEvent(null, { proposalId: PROPOSAL_ID, choice: 'yes' }))
+    ).rejects.toMatchObject({
+      status: 303
+    });
+    expect(castVote).not.toHaveBeenCalled();
+  });
+
+  it('answers that there is no such voting for a proposal id that is not an id', async () => {
+    const answer = await actions.vote(voteEvent(member, { proposalId: 'p1', choice: 'yes' }));
+
+    expect(answer).toMatchObject({ status: 404, data: { vote: { proposalId: 'p1' } } });
+    expect(castVote).not.toHaveBeenCalled();
+  });
+
+  it('votes as the session user and announces what was written', async () => {
+    const events = [{ id: 'e1' }];
+    castVote.mockResolvedValue({ success: true, events, closed: null });
+
+    const answer = await actions.vote(
+      voteEvent(member, { proposalId: PROPOSAL_ID, choice: 'yes' })
+    );
+
+    expect(castVote).toHaveBeenCalledWith(PROPOSAL_ID, member.id, { choice: 'yes' }, 'community-1');
+    expect(announceEvents).toHaveBeenCalledWith('community-1', events);
+    expect(answer).toMatchObject({ vote: { proposalId: PROPOSAL_ID, message: null } });
+  });
+
+  it('passes the objection and the comment of a No, and ignores a forged author', async () => {
+    castVote.mockResolvedValue({ success: true, events: [], closed: null });
+
+    await actions.vote(
+      voteEvent(member, {
+        proposalId: PROPOSAL_ID,
+        choice: 'no',
+        objection: 'veto',
+        comment: 'Não concordo.',
+        userId: 'someone-else'
+      })
+    );
+
+    expect(castVote).toHaveBeenCalledWith(
+      PROPOSAL_ID,
+      member.id,
+      { choice: 'no', objection: 'veto', comment: 'Não concordo.' },
+      'community-1'
+    );
+  });
+
+  it.each([
+    ['INVALID_INPUT', 400],
+    ['PROPOSAL_NOT_FOUND', 404],
+    ['NOT_ELIGIBLE', 403],
+    ['NOT_ACTIVE_MEMBER', 403],
+    ['ALREADY_VOTED', 409],
+    ['CLOSED', 409]
+  ])('answers %s with %i and a message', async (reason, status) => {
+    castVote.mockResolvedValue({ success: false, reason });
+
+    const answer = await actions.vote(
+      voteEvent(member, { proposalId: PROPOSAL_ID, choice: 'yes' })
+    );
+
+    expect(answer).toMatchObject({ status, data: { vote: { proposalId: PROPOSAL_ID } } });
+  });
+
+  it('announces the result written when the deadline had already passed', async () => {
+    const events = [{ id: 'result' }];
+    castVote.mockResolvedValue({ success: false, reason: 'CLOSED', events });
+
+    await actions.vote(voteEvent(member, { proposalId: PROPOSAL_ID, choice: 'yes' }));
+
+    expect(announceEvents).toHaveBeenCalledWith('community-1', events);
   });
 });

@@ -44,7 +44,7 @@ Status reflects the current repository and documentation. “Not verified” mea
 | Keep credentials in a Git-ignored `.env` and provide `.env.example` | Implemented           | `.env` is ignored, `.env.example` is tracked, and Compose reads credentials from environment variables.                                                      |
 | Clear database schema with well-defined relations                   | Implemented           | The Prisma schema defines users, sessions, OAuth accounts, communities, memberships, and community invitations with relations and constraints.               |
 | Secure basic sign-up and login with salted, hashed passwords        | Implemented           | Email/password authentication uses Argon2id password hashes and server-side sessions.                                                                        |
-| Validate all forms and user input in both frontend and backend      | Partially implemented | Forms use native HTML constraints and server actions validate with Zod; complete coverage and matching client/server validation have not been verified.      |
+| Validate all forms and user input in both frontend and backend      | Implemented           | Every form action and endpoint validates on the server; the pages repeat the limits in HTML. See [Input validation](#input-validation).                      |
 | Use HTTPS for connections to the backend                            | Partially implemented | The Compose deployment routes browser traffic through HTTPS in Nginx; local development uses HTTP, so HTTPS is not enforced in every documented environment. |
 
 ### Minimum module points
@@ -109,9 +109,12 @@ settings from the community page. Anyone else sees the public page of the commun
 ask to join, cancel the request or answer an invitation; visitors sign in first and come back to it
 (`?next=`, internal paths only).
 
-The voting blocks on the home page, the public community page and the conversation
-(`src/lib/components/voting/`) are design only: voting has no backend yet, so they show a fixed example,
-marked as such, and cannot be clicked. `example.ts` says what to change when voting exists.
+In the conversation, a project sent to a vote appears as a card (`ProposalCard.svelte`) where members vote
+Yes or No in two steps and the counts, the votes and the result update live. Open votings are pinned above
+the messages, drawn from the page data and not from the history (which only holds the last 50 items), so a
+voting never disappears while it is open. Messages and cards can be replied to. The blocks on the home page
+and the public community page (`src/lib/components/voting/`) are still design only: they show a fixed
+example, marked as such, and cannot be clicked. `example.ts` says what to change when they get real data.
 
 `POST /logout` revokes the current session, `/health` checks the
 database connection, and community and friendship workflows generate persistent notifications.
@@ -199,16 +202,16 @@ Import components with the `#lib` alias:
 
 ## Technical Stack
 
-| Area                | Technology                                                    | Usage and rationale                                                                                        |
-| ------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Frontend            | Svelte 5, SvelteKit 3, TypeScript 6, and Vite 8               | Web application and user interface.                                                                        |
-| Backend             | SvelteKit with Node.js 24 LTS (`node:24-alpine` in Docker)    | Server-side routes and authentication services, with the SvelteKit Node adapter.                           |
-| Authentication      | Zod and Argon2                                                | Validate registration and login input; store passwords as Argon2id hashes and manage server-side sessions. |
-| Database            | PostgreSQL 17 (`postgres:17-alpine` image) and Prisma 7       | Persists users, communities, memberships, invitations, notifications, and the community event log.         |
-| Infrastructure      | Docker Compose and Nginx                                      | Compose applies pending migrations, waits for app health, and serves traffic over HTTPS.                   |
-| Real-time chat      | WebSocket (`ws`), shared event types, and PostgreSQL          | Authenticated community rooms, persisted chat history and server-side validation.                          |
-| Testing and quality | Vitest, Testing Library, Playwright, ESLint, and svelte-check | Unit, integration, and browser end-to-end tests, linting, and static and type checks.                      |
-| Design system       | Tailwind CSS 4 theme tokens and Svelte 5 components           | Shared palette, typography, radii, icons and 19 accessible UI components keep screens consistent.          |
+| Area                | Technology                                                    | Usage and rationale                                                                                                  |
+| ------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Frontend            | Svelte 5, SvelteKit 3, TypeScript 6, and Vite 8               | Web application and user interface.                                                                                  |
+| Backend             | SvelteKit with Node.js 24 LTS (`node:24-alpine` in Docker)    | Server-side routes and authentication services, with the SvelteKit Node adapter.                                     |
+| Authentication      | Zod and Argon2                                                | Zod validates the input of the forms and JSON endpoints; Argon2id stores password hashes, with server-side sessions. |
+| Database            | PostgreSQL 17 (`postgres:17-alpine` image) and Prisma 7       | Persists users, communities, memberships, invitations, notifications, and the community event log.                   |
+| Infrastructure      | Docker Compose and Nginx                                      | Compose applies pending migrations, waits for app health, and serves traffic over HTTPS.                             |
+| Real-time chat      | WebSocket (`ws`), shared event types, and PostgreSQL          | Authenticated community rooms, persisted chat history and server-side validation.                                    |
+| Testing and quality | Vitest, Testing Library, Playwright, ESLint, and svelte-check | Unit, integration, and browser end-to-end tests, linting, and static and type checks.                                |
+| Design system       | Tailwind CSS 4 theme tokens and Svelte 5 components           | Shared palette, typography, radii, icons and 19 accessible UI components keep screens consistent.                    |
 
 ## Application Architecture
 
@@ -286,6 +289,25 @@ flowchart LR
     auth -->|Set or clear session cookie| browser
 ```
 
+### Input validation
+
+The server decides: every form action and endpoint validates on its own, whether or not the page sent the HTML attributes. The browser limits are only feedback and are the same as the server ones. Messages are in Portuguese; most forms show them under the field, and sign in, the vote and the profile buttons show one general message.
+
+| Input                                                                    | Server rule                                                                                                       | Browser                               |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| E-mail                                                                   | valid format, up to 254 characters                                                                                | `type=email`, `maxlength`             |
+| Password                                                                 | 8 to 128 characters on sign up, 1 to 128 on sign in                                                               | `minlength` (sign up), `maxlength`    |
+| Name of a person                                                         | 1 to 100 characters, trimmed                                                                                      | `required`, `maxlength`               |
+| Community                                                                | name 1 to 100, description up to 2000, `visibility` and `joinPolicy` from a fixed list                            | `required`, `maxlength`, selects      |
+| Project                                                                  | title 1 to 100, description 1 to 2000                                                                             | `required`, `maxlength`               |
+| Task                                                                     | title 1 to 100, description 1 to 1000, stack 1 to 200, capacity 1 to 1000 and percentage 1 to 100 (whole numbers) | `required`, `maxlength`, `min`, `max` |
+| Community share                                                          | whole number from 0 to 100                                                                                        | `required`, `min`, `max`              |
+| Vote                                                                     | a No needs the objection (`change` or `veto`) and a comment of 1 to 1000 characters                               | radios, `required`, `maxlength`       |
+| Chat message                                                             | only kind 1, checked tags, non-empty content up to the chat limit, counted in characters                          | checked again on the server           |
+| Ids sent in a form or JSON body (invitation, friend request, task, vote) | 20 to 40 lowercase letters and digits                                                                             | hidden fields                         |
+
+The schemas are in `src/lib/schemas/` and `src/lib/governance/events.ts`; the chat rules are in `src/lib/chat/validate.ts`. Ids that come in the URL are not format-checked: a wrong one ends in "not found" and nothing is written. The limits are tested at the value that passes and one past it.
+
 ## Repository Structure
 
 ```text
@@ -359,9 +381,12 @@ flowchart LR
 │   │   ├── index.ts                         # Shared library entry point.
 │   │   ├── schemas/
 │   │   │   ├── auth.ts                      # Zod schemas for registration and login.
-│   │   │   ├── auth.test.ts                 # Authentication schema tests.
-│   │   │   ├── community.ts                 # Zod schema for community creation.
-│   │   │   └── community.test.ts            # Community creation schema tests.
+│   │   │   ├── community.ts                 # Zod schemas for communities and invitations.
+│   │   │   ├── id.ts                        # Id format for the ids sent in forms.
+│   │   │   ├── profile.ts                   # Zod schemas for the profile forms.
+│   │   │   ├── project.ts                   # Zod schema for projects.
+│   │   │   ├── project-task.ts              # Zod schemas for tasks and the community share.
+│   │   │   └── *.test.ts                    # Schema and limit tests.
 │   │   ├── types/
 │   │   │   └── community.ts                 # Shared community and participation types.
 │   │   └── server/
@@ -553,6 +578,11 @@ Relationship cardinalities: a user has many sessions, linked accounts, membershi
 - **Friendships:** Participant profiles expose `Adicionar amigo`, `Cancelar pedido`, `Aceitar`, `Recusar` and `Remover amigo` according to the relationship state. Requests, acceptance and removal are enforced with the pair and current-state constraints in the database. Friendship actions are persisted as kind `4200` events and friend updates create notifications.
 - **Community chat:** Active members enter a community workspace that looks like a chat application. The Svelte client connects to `/ws`, joins an active community room and receives history plus live events. The production entry attaches the WebSocket server to the SvelteKit HTTP server. Server-side rules require membership, validate event structure and allowed kinds, reject oversized or malformed messages and apply rate limits.
 - **Project drafts:** Active community members can create project drafts at `/communities/<id>/projects/new`. The draft stores a title, description and author, and remains editable only by the author while its status is `DRAFT`. The edit route prevents editing by other users and rejects projects that are no longer drafts.
+- **Voting result rules:** `tally()` in `src/lib/voting/result.ts` is a pure function with no database, network or clock access. It receives the eligible members, the Yes and No votes, the rules that applied when the voting opened (`quorumPercent`, 1 to 100, and `approvalPercent`, 0 to 99; never the community's current rules) and whether the deadline passed, and answers `OPEN`, `APPROVED`, `REJECTED` or `EXPIRED`. The voting closes as soon as the missing votes cannot change the result, or at the deadline. Quorum alone neither closes nor approves it, a tie rejects (Yes must be strictly more than `approvalPercent` of the votes cast) and a deadline without quorum expires the proposal. All comparisons use integers, so there is no rounding.
+- **Project lifecycle:** A project moves `DRAFT → VOTING → APPROVED, REJECTED or EXPIRED` (the voting ended without quorum), and an approved project can move to `EXECUTION`; the allowed transitions live in `src/lib/projects/lifecycle.ts` (`COMPLETED` and `CANCELLED` are reserved for the end of the execution and are not used yet). The author submits a draft from the edit page (`POST /communities/<id>/projects/<projectId>/submit`). `submitProject()` runs in one transaction: it locks the community, checks that the caller is the author and still an active member, validates the project (`getSubmissionProblems()`), moves it with an `UPDATE` conditioned on the current status (so concurrent submissions produce exactly one transition) and opens the voting. Owners and admins cannot submit someone else's project. After the submission the project is no longer editable, and a rejected or expired project cannot be submitted again. A draft can only be edited by its author while they are still an active member. `startProjectExecution()` is an explicit author-only step from `APPROVED`: neither the approval nor an owner or admin starts the execution. `applyProjectResult()` is the system call, made inside the transaction that closes a voting, that records the result. Every transition appends a `PROJECT_*` record to the community event history in the same transaction.
+- **Opening a voting:** `openProposal()` (`src/lib/server/services/proposal.ts`) does not know about projects: it receives what is being voted on (a project today, rule changes later) and the rules in force. In the caller's transaction it writes the `Event` of kind 4110 (a complete copy of the proposal, signed by who proposed, validated with zod), the `Proposal` row (current state, deadline and a copy of the rules, which never change for a voting that is already open) and one `ProposalVoter` per member allowed to vote. The list of voters is frozen: members who join later do not vote and members who leave stay in it. `whoCanVote` (`ALL_MEMBERS` or `ADMINS`) and `minMemberDays` decide who is on the list (`src/lib/governance/electorate.ts`). If nobody may vote the submission is undone. Until the shared `ruleset.ts` exists (#11), the rules come from `getCurrentRuleset()` in `current-ruleset.ts`, which returns the defaults. Events signed by the system use the user "Arenium", created by a migration without a password and with an e-mail that can never receive mail; it has no profile page. The chat history carries messages (kind 1), proposals (4110, drawn as cards) and results (4112, drawn as notices); votes (4111) are live only and the conversation preview reads only kind 1.
+- **Voting:** `castVote()` (`src/lib/server/services/voting.ts`) is the only way to vote, and it runs from a form action, never from the WebSocket (which only accepts kind 1). In one transaction it locks the community (shared) and the `Proposal` row (`FOR UPDATE`), checks that the voting is open and before the deadline, that the person is on the frozen list and is still an active member, writes the event 4111 and the `Vote` row (unique per person, immutable by a database trigger), counts and asks `tally()`. When the votes still missing cannot change the result the voting closes in the same transaction: event 4112 signed by Arenium, `Proposal` updated and the project moved to `APPROVED`, `REJECTED` or `EXPIRED`. A No needs an objection (`change` or `veto`, a veto counts as a No) and a public comment. There is no scheduler: a voting whose deadline passed is closed by `closeDueProposals()` when someone opens the community or votes, and its `closedAt` is the deadline. After the commit the events are broadcast to whoever has the conversation open, and the card on the page reloads its counts.
+- **Project tasks:** While a project is a `DRAFT`, its author manages its tasks at `/communities/<id>/projects/<projectId>/tasks` (add, edit and remove through the named form actions `add`, `update` and `remove`). A task has a title, a description, a stack, a maximum number of participants (a whole number from 1 to 1000) and a percentage (a whole number from 1 to 100). The percentage is an abstract share of future profit that belongs to the task, not to its participants, and the author also sets the share of the community (a whole number from 0 to 100, which may be 0, saved through the `share` form action): the percentages of the tasks plus the share of the community must add up to exactly 100%, and the share cannot be below the minimum of the community rules (`minCommunityShare`, read when the project is submitted). `getDistributionProblems()` in `src/lib/projects/tasks.ts` checks all of it. On submission the tasks and the community share are copied into the proposal event. A project may have at most 20 tasks. Every write goes through one guard in `src/lib/server/services/project-task.ts`: the project must belong to the community in the URL, the caller must be its author and still an active member, the community must be alive and the project must still be a `DRAFT`. Owners and admins cannot manage someone else's tasks. The guard locks the project row, and the submission takes the same lock before it reads the tasks, so a task can never change while the project is being submitted and a project in `VOTING` always has the distribution that was validated. Values are validated by the same zod schema in the form action and in the service, the form adds the HTML limits, and the database also refuses a capacity below 1 or a percentage outside 1 to 100, and a community share outside 0 to 100. Participation in tasks, payments and any financial calculation are out of scope.
 - **Event history:** Community domain actions can append immutable records to `CommunityEvent` through `recordCommunityEvent()` inside the same database transaction. Updates and deletes are rejected by triggers. Chat and friendship history use the `Event` table and preserve their content independently of the domain rows.
 - **Protected profile:** `/perfil` displays the authenticated user's name, email, communities, friends and settings; `/perfil/editar` changes the name.
 - **Community creation navigation:** After creation, the server redirects to `/communities/<id>`, where the detail page displays the new community and its membership information.

@@ -178,7 +178,7 @@ describe('project integration', () => {
       reason: 'NOT_ACTIVE_MEMBER'
     });
 
-    expect(await prisma.project.count()).toBe(0);
+    expect(await prisma.project.count({ where: { communityId } })).toBe(0);
   });
 
   it('rejects invalid input without persisting a project', async () => {
@@ -196,7 +196,7 @@ describe('project integration', () => {
       reason: 'INVALID_INPUT'
     });
 
-    expect(await prisma.project.count()).toBe(0);
+    expect(await prisma.project.count({ where: { communityId } })).toBe(0);
   });
 
   it('persists title and description changes made by the author', async () => {

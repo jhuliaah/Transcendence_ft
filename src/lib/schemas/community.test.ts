@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createCommunitySchema, createCommunityInvitationSchema } from './community';
 
+const USER_ID = 'cmuser00000000000000001';
+
 describe('createCommunitySchema', () => {
   it('accepts valid community data', () => {
     const result = createCommunitySchema.safeParse({
@@ -91,7 +93,7 @@ describe('createCommunitySchema', () => {
 describe('createCommunityInvitationSchema', () => {
   it('accepts a valid invited user ID', () => {
     const result = createCommunityInvitationSchema.safeParse({
-      invitedUserId: 'user-123'
+      invitedUserId: USER_ID
     });
 
     expect(result.success).toBe(true);
@@ -99,13 +101,13 @@ describe('createCommunityInvitationSchema', () => {
 
   it('trims whitespace from the invited user ID', () => {
     const result = createCommunityInvitationSchema.safeParse({
-      invitedUserId: '  user-123  '
+      invitedUserId: `  ${USER_ID}  `
     });
 
     expect(result.success).toBe(true);
 
     if (result.success) {
-      expect(result.data.invitedUserId).toBe('user-123');
+      expect(result.data.invitedUserId).toBe(USER_ID);
     }
   });
 
@@ -120,5 +122,40 @@ describe('createCommunityInvitationSchema', () => {
   it('rejects a missing invited user ID', () => {
     const result = createCommunityInvitationSchema.safeParse({});
     expect(result.success).toBe(false);
+  });
+
+  it('rejects a value that is not an id, with a message in Portuguese', () => {
+    for (const invitedUserId of ['user-123', 'USER00000000000000000001', 'a'.repeat(19)]) {
+      const result = createCommunityInvitationSchema.safeParse({ invitedUserId });
+
+      expect(result.success).toBe(false);
+
+      if (!result.success) {
+        expect(result.error.issues[0].message).toBe('Informe um usuário válido.');
+      }
+    }
+  });
+
+  it('asks for the user when the field is empty', () => {
+    const result = createCommunityInvitationSchema.safeParse({ invitedUserId: '' });
+
+    expect(result.success).toBe(false);
+
+    if (!result.success) {
+      expect(result.error.issues[0].message).toBe('Informe o usuário que será convidado.');
+    }
+  });
+
+  it('accepts ids of 20 and 40 characters and refuses 19 and 41', () => {
+    for (const [size, ok] of [
+      [20, true],
+      [40, true],
+      [19, false],
+      [41, false]
+    ] as const) {
+      const result = createCommunityInvitationSchema.safeParse({ invitedUserId: 'a'.repeat(size) });
+
+      expect(result.success).toBe(ok);
+    }
   });
 });

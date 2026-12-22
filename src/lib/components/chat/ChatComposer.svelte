@@ -4,9 +4,12 @@
   interface Props {
     disabled: boolean;
     onSend: (text: string) => boolean;
+    // What the message answers, shown above the field until it is sent or dropped.
+    replyLabel?: string | null;
+    onCancelReply?: () => void;
   }
 
-  let { disabled, onSend }: Props = $props();
+  let { disabled, onSend, replyLabel = null, onCancelReply }: Props = $props();
 
   let text = $state('');
   const empty = $derived(text.trim() === '');
@@ -24,6 +27,22 @@
     }
   }
 </script>
+
+{#if replyLabel}
+  <div
+    data-testid="reply-banner"
+    class="flex shrink-0 items-center justify-between gap-3 border-t border-sand bg-surface-1 px-4 py-2 text-label text-gray-600 md:px-7"
+  >
+    <span class="min-w-0 truncate">Respondendo a: <strong>{replyLabel}</strong></span>
+    <button
+      type="button"
+      class="min-h-11 shrink-0 font-bold text-blue-800 underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
+      onclick={() => onCancelReply?.()}
+    >
+      Cancelar resposta
+    </button>
+  </div>
+{/if}
 
 <form
   class="flex items-end shrink-0 gap-3 border-t border-sand bg-white px-4 py-3 md:px-7 md:py-3.5"

@@ -39,6 +39,7 @@
       type="password"
       autocomplete="current-password"
       required
+      maxlength={128}
     />
     <Button type="submit" variant="accent" block>Entrar</Button>
   </form>
