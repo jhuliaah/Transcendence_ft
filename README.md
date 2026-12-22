@@ -44,7 +44,7 @@ Status reflects the current repository and documentation. “Not verified” mea
 | Keep credentials in a Git-ignored `.env` and provide `.env.example` | Implemented           | `.env` is ignored, `.env.example` is tracked, and Compose reads credentials from environment variables.                                                      |
 | Clear database schema with well-defined relations                   | Implemented           | The Prisma schema defines users, sessions, OAuth accounts, communities, memberships, and community invitations with relations and constraints.               |
 | Secure basic sign-up and login with salted, hashed passwords        | Implemented           | Email/password authentication uses Argon2id password hashes and server-side sessions.                                                                        |
-| Validate all forms and user input in both frontend and backend      | Partially implemented | Forms use native HTML constraints and server actions validate with Zod; complete coverage and matching client/server validation have not been verified.      |
+| Validate all forms and user input in both frontend and backend      | Implemented           | Every form action and endpoint validates on the server; the pages repeat the limits in HTML. See [Input validation](#input-validation).                      |
 | Use HTTPS for connections to the backend                            | Partially implemented | The Compose deployment routes browser traffic through HTTPS in Nginx; local development uses HTTP, so HTTPS is not enforced in every documented environment. |
 
 ### Minimum module points
@@ -202,16 +202,16 @@ Import components with the `#lib` alias:
 
 ## Technical Stack
 
-| Area                | Technology                                                    | Usage and rationale                                                                                        |
-| ------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Frontend            | Svelte 5, SvelteKit 3, TypeScript 6, and Vite 8               | Web application and user interface.                                                                        |
-| Backend             | SvelteKit with Node.js 24 LTS (`node:24-alpine` in Docker)    | Server-side routes and authentication services, with the SvelteKit Node adapter.                           |
-| Authentication      | Zod and Argon2                                                | Validate registration and login input; store passwords as Argon2id hashes and manage server-side sessions. |
-| Database            | PostgreSQL 17 (`postgres:17-alpine` image) and Prisma 7       | Persists users, communities, memberships, invitations, notifications, and the community event log.         |
-| Infrastructure      | Docker Compose and Nginx                                      | Compose applies pending migrations, waits for app health, and serves traffic over HTTPS.                   |
-| Real-time chat      | WebSocket (`ws`), shared event types, and PostgreSQL          | Authenticated community rooms, persisted chat history and server-side validation.                          |
-| Testing and quality | Vitest, Testing Library, Playwright, ESLint, and svelte-check | Unit, integration, and browser end-to-end tests, linting, and static and type checks.                      |
-| Design system       | Tailwind CSS 4 theme tokens and Svelte 5 components           | Shared palette, typography, radii, icons and 19 accessible UI components keep screens consistent.          |
+| Area                | Technology                                                    | Usage and rationale                                                                                                  |
+| ------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Frontend            | Svelte 5, SvelteKit 3, TypeScript 6, and Vite 8               | Web application and user interface.                                                                                  |
+| Backend             | SvelteKit with Node.js 24 LTS (`node:24-alpine` in Docker)    | Server-side routes and authentication services, with the SvelteKit Node adapter.                                     |
+| Authentication      | Zod and Argon2                                                | Zod validates the input of the forms and JSON endpoints; Argon2id stores password hashes, with server-side sessions. |
+| Database            | PostgreSQL 17 (`postgres:17-alpine` image) and Prisma 7       | Persists users, communities, memberships, invitations, notifications, and the community event log.                   |
+| Infrastructure      | Docker Compose and Nginx                                      | Compose applies pending migrations, waits for app health, and serves traffic over HTTPS.                             |
+| Real-time chat      | WebSocket (`ws`), shared event types, and PostgreSQL          | Authenticated community rooms, persisted chat history and server-side validation.                                    |
+| Testing and quality | Vitest, Testing Library, Playwright, ESLint, and svelte-check | Unit, integration, and browser end-to-end tests, linting, and static and type checks.                                |
+| Design system       | Tailwind CSS 4 theme tokens and Svelte 5 components           | Shared palette, typography, radii, icons and 19 accessible UI components keep screens consistent.                    |
 
 ## Application Architecture
 
@@ -289,6 +289,25 @@ flowchart LR
     auth -->|Set or clear session cookie| browser
 ```
 
+### Input validation
+
+The server decides: every form action and endpoint validates on its own, whether or not the page sent the HTML attributes. The browser limits are only feedback and are the same as the server ones. Messages are in Portuguese; most forms show them under the field, and sign in, the vote and the profile buttons show one general message.
+
+| Input                                                                    | Server rule                                                                                                       | Browser                               |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| E-mail                                                                   | valid format, up to 254 characters                                                                                | `type=email`, `maxlength`             |
+| Password                                                                 | 8 to 128 characters on sign up, 1 to 128 on sign in                                                               | `minlength` (sign up), `maxlength`    |
+| Name of a person                                                         | 1 to 100 characters, trimmed                                                                                      | `required`, `maxlength`               |
+| Community                                                                | name 1 to 100, description up to 2000, `visibility` and `joinPolicy` from a fixed list                            | `required`, `maxlength`, selects      |
+| Project                                                                  | title 1 to 100, description 1 to 2000                                                                             | `required`, `maxlength`               |
+| Task                                                                     | title 1 to 100, description 1 to 1000, stack 1 to 200, capacity 1 to 1000 and percentage 1 to 100 (whole numbers) | `required`, `maxlength`, `min`, `max` |
+| Community share                                                          | whole number from 0 to 100                                                                                        | `required`, `min`, `max`              |
+| Vote                                                                     | a No needs the objection (`change` or `veto`) and a comment of 1 to 1000 characters                               | radios, `required`, `maxlength`       |
+| Chat message                                                             | only kind 1, checked tags, non-empty content up to the chat limit, counted in characters                          | checked again on the server           |
+| Ids sent in a form or JSON body (invitation, friend request, task, vote) | 20 to 40 lowercase letters and digits                                                                             | hidden fields                         |
+
+The schemas are in `src/lib/schemas/` and `src/lib/governance/events.ts`; the chat rules are in `src/lib/chat/validate.ts`. Ids that come in the URL are not format-checked: a wrong one ends in "not found" and nothing is written. The limits are tested at the value that passes and one past it.
+
 ## Repository Structure
 
 ```text
@@ -362,9 +381,12 @@ flowchart LR
 │   │   ├── index.ts                         # Shared library entry point.
 │   │   ├── schemas/
 │   │   │   ├── auth.ts                      # Zod schemas for registration and login.
-│   │   │   ├── auth.test.ts                 # Authentication schema tests.
-│   │   │   ├── community.ts                 # Zod schema for community creation.
-│   │   │   └── community.test.ts            # Community creation schema tests.
+│   │   │   ├── community.ts                 # Zod schemas for communities and invitations.
+│   │   │   ├── id.ts                        # Id format for the ids sent in forms.
+│   │   │   ├── profile.ts                   # Zod schemas for the profile forms.
+│   │   │   ├── project.ts                   # Zod schema for projects.
+│   │   │   ├── project-task.ts              # Zod schemas for tasks and the community share.
+│   │   │   └── *.test.ts                    # Schema and limit tests.
 │   │   ├── types/
 │   │   │   └── community.ts                 # Shared community and participation types.
 │   │   └── server/
