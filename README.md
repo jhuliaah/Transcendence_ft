@@ -22,18 +22,18 @@ Status reflects the current repository and documentation. “Not verified” mea
 
 ### Mandatory application requirements
 
-| Requirement                                                                                              | Status                | Assessment                                                                                                                                                                                            |
-| -------------------------------------------------------------------------------------------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Web application with a frontend, backend, and database                                                   | Implemented           | SvelteKit provides the UI and server routes, with PostgreSQL persistence through Prisma.                                                                                                              |
-| Git usage, clear commits, contributions from all team members, and appropriate work distribution         | Partially implemented | The history contains meaningful feature commits and multiple author identities, but the identities do not clearly map to all four README logins; confirm each member’s contributions and attribution. |
-| Containerized deployment that runs with one command                                                      | Implemented           | After creating `.env` from `.env.example`, `make compose-up` builds and starts PostgreSQL, applies migrations automatically, waits for the app health check, and starts Nginx.                        |
-| Compatibility with the latest stable Google Chrome                                                       | Not verified          | The Chromium E2E suite passed; this does not verify the latest stable Google Chrome.                                                                                                                  |
-| No JavaScript warnings or errors in the browser console                                                  | Not verified          | E2E passed, but browser console messages are not asserted in the Playwright suite.                                                                                                                    |
-| Accessible Privacy Policy and Terms of Service pages with relevant, non-placeholder content              | Implemented           | Public `/privacidade` and `/termos` pages are linked in the footer, explain data handling and usage rules, and link to each other.                                                                    |
-| Multiple users can use the application simultaneously without conflicts                                  | Partially implemented | Simultaneous actions and two-session scenarios are tested (see [Concurrency and real time](#concurrency-and-real-time)); there is no load test.                                                       |
-| Appropriate concurrent behavior, applicable real-time updates, and no data corruption or race conditions | Implemented           | The risky flows are protected by transactions, row locks and constraints, and tested; the limits are listed in [Concurrency and real time](#concurrency-and-real-time).                               |
-| Assign the required team roles and have all members contribute to the mandatory part and modules         | Partially implemented | Main areas are listed for all four members, but the team must confirm the final role assignments and module ownership.                                                                                |
-| Ensure every team member can explain the project and their work                                          | Not verified          | The README does not record whether this has been confirmed with the team.                                                                                                                             |
+| Requirement                                                                                              | Status                | Assessment                                                                                                                                                                                             |
+| -------------------------------------------------------------------------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Web application with a frontend, backend, and database                                                   | Implemented           | SvelteKit provides the UI and server routes, with PostgreSQL persistence through Prisma.                                                                                                               |
+| Git usage, clear commits, contributions from all team members, and appropriate work distribution         | Partially implemented | The history contains meaningful feature commits and multiple author identities, but the identities do not clearly map to all four README logins; confirm each member’s contributions and attribution.  |
+| Containerized deployment that runs with one command                                                      | Implemented           | After creating `.env` from `.env.example`, `make compose-up` builds and starts PostgreSQL, applies migrations automatically, waits for the app health check, and starts Nginx.                         |
+| Compatibility with the latest stable Google Chrome                                                       | Not verified          | The Chromium E2E suite passed; this does not verify the latest stable Google Chrome.                                                                                                                   |
+| No JavaScript warnings or errors in the browser console                                                  | Not verified          | E2E passed, but browser console messages are not asserted in the Playwright suite.                                                                                                                     |
+| Accessible Privacy Policy and Terms of Service pages with relevant, non-placeholder content              | Implemented           | Public `/privacidade` and `/termos` pages are linked in the footer, explain data handling and usage rules, and link to each other.                                                                     |
+| Multiple users can use the application simultaneously without conflicts                                  | Partially implemented | Simultaneous actions, two-session scenarios and a load test with 50 users are covered (see [Concurrency and real time](#concurrency-and-real-time)); some load runs had long delays not yet explained. |
+| Appropriate concurrent behavior, applicable real-time updates, and no data corruption or race conditions | Implemented           | The risky flows are protected by transactions, row locks and constraints, and tested; the limits are listed in [Concurrency and real time](#concurrency-and-real-time).                                |
+| Assign the required team roles and have all members contribute to the mandatory part and modules         | Partially implemented | Main areas are listed for all four members, but the team must confirm the final role assignments and module ownership.                                                                                 |
+| Ensure every team member can explain the project and their work                                          | Not verified          | The README does not record whether this has been confirmed with the team.                                                                                                                              |
 
 ### Mandatory technical requirements
 
@@ -337,7 +337,19 @@ The schemas are in `src/lib/schemas/` and `src/lib/governance/events.ts`; the ch
 - A vote cast between the page load and the first chat join is only shown after the next voting event or a reload.
 - There is no scheduler: an expired voting is closed when someone loads or votes in that community.
 - Changing a member's role and taking part in tasks do not exist yet, so they are not covered.
-- No load test was run.
+- The load test ran on one machine only; it does not measure the capacity of a deployment.
+- Under load, a few runs delivered the messages many seconds late (see below). The cause is not known yet.
+
+**Load test**
+
+`make load-test` starts a separate Docker stack on port 8443, with its own database, and removes it at the end. 50 people join one community and write 200 messages in four bursts, 48 of them vote at the same moment, and the community page is loaded 200 times, 50 at a time. It is not part of `make verify`, because the times change from machine to machine.
+
+Results on an Apple M2 (8 CPUs, 4 GB for Docker), with other programs running, in 17 runs:
+
+- 16 runs passed every check: no message lost or repeated, the same order for everybody, one vote per person and no page error. One run ended with an error that was not captured.
+- Message delivery: in 14 of those runs, 95% of the messages arrived in under 1 second. In the other two, 95% took up to 12 and 37 seconds.
+
+The first runs found that messages were lost in bursts: marking the conversation as read waited for the rows held by the messages being saved, until new messages could not get a database connection. Marking as read now skips a held row.
 
 ## Repository Structure
 
