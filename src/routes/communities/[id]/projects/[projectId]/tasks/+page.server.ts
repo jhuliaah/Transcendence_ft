@@ -20,6 +20,7 @@ import {
   MAX_TASKS_PER_PROJECT,
   totalShare
 } from '../../../../../../lib/projects/tasks';
+import { idSchema } from '../../../../../../lib/schemas/id';
 
 export const load: PageServerLoad = async ({ params, locals }) => {
   if (!locals.user) {
@@ -139,6 +140,15 @@ export const actions: Actions = {
     const values = readForm(formData);
     const parsed = projectTaskSchema.safeParse(values);
 
+    if (!idSchema.safeParse(taskId).success) {
+      return fail(400, {
+        action: 'update',
+        taskId,
+        errors: { title: ['Não foi possível atualizar a tarefa. Verifique os dados.'] },
+        values
+      });
+    }
+
     if (!parsed.success) {
       return fail(400, {
         action: 'update',
@@ -215,6 +225,10 @@ export const actions: Actions = {
 
     const formData = await request.formData();
     const taskId = String(formData.get('taskId') ?? '');
+
+    if (!idSchema.safeParse(taskId).success) {
+      return fail(400, { action: 'remove' });
+    }
 
     const result = await removeProjectTask(params.projectId, taskId, locals.user.id, params.id);
 
