@@ -3,6 +3,7 @@
   import { resolve } from '$app/paths';
   import Badge, { type BadgeTone } from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
+  import VotingProgress from './VotingProgress.svelte';
   import { COMMENT_MAX_CHARS, type ProposalContent } from '#lib/governance/events.ts';
   import { closesInLabel, STATUS_LABELS, turnoutLabel } from '#lib/voting/format.ts';
   import type { ProposalView } from '#lib/voting/view.ts';
@@ -109,8 +110,14 @@
     <p class="mt-2 text-[15px] text-slate-body" data-testid="proposal-turnout">
       {turnoutLabel(view.yes + view.no, view.eligible)}
       ({view.yes} Sim, {view.no} Não).
-      {#if open}Mínimo para valer: {view.requiredVotes}.{/if}
     </p>
+    <VotingProgress
+      eligible={view.eligible}
+      yes={view.yes}
+      no={view.no}
+      requiredVotes={view.requiredVotes}
+      {open}
+    />
 
     {#if view.myVote}
       <p class="mt-1 text-[15px] font-bold text-navy-900" data-testid="my-vote">

@@ -166,4 +166,31 @@ test.describe('Voting E2E', () => {
     await expect(first.page.getByTestId('reply-quote')).toContainText('Projeto em votação E2E');
     await expect(first.page.getByTestId('reply-banner')).toHaveCount(0);
   });
+
+  test('the bars follow the votes and keep quorum apart from approval', async ({ browser }) => {
+    const author = await signInNewUser(browser);
+    const first = await signInNewUser(browser);
+    const second = await signInNewUser(browser);
+    const { communityId, projectId } = await openVoting(author.id, [first.id, second.id]);
+
+    await author.page.goto(`/communities/${communityId}/projects/${projectId}/edit`);
+    await author.page.getByRole('button', { name: 'Submeter à votação' }).click();
+    await expect(author.page).toHaveURL(new RegExp(`/communities/${communityId}$`));
+    await first.page.goto(`/communities/${communityId}`);
+
+    const watched = author.page.getByTestId('proposal-card');
+    await expect(watched.getByTestId('quorum-status')).toContainText('Faltam 2 votos');
+    await expect(watched.getByTestId('no-votes')).toBeVisible();
+
+    const card = first.page.getByTestId('proposal-card');
+    await card.getByText('Sim', { exact: true }).click();
+    await card.getByRole('button', { name: 'Enviar voto' }).click();
+
+    await expect(watched.getByTestId('quorum-status')).toContainText('1 de 2 necessários');
+    await expect(watched.getByRole('progressbar', { name: 'Votos Sim' })).toHaveAttribute(
+      'aria-valuenow',
+      '100'
+    );
+    await expect(watched.getByTestId('proposal-status')).toHaveText('Em votação');
+  });
 });
