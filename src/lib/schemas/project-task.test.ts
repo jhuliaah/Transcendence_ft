@@ -72,6 +72,19 @@ describe('projectTaskSchema', () => {
   });
 });
 
+describe('messages', () => {
+  it('are in Portuguese, also for a missing field', () => {
+    expect(errorsOf({ ...valid, title: null }).title).toEqual(['Informe o título da tarefa.']);
+    expect(errorsOf({ ...valid, stack: 'a'.repeat(201) }).stack).toEqual([
+      'A stack pode ter no máximo 200 caracteres.'
+    ]);
+    expect(errorsOf({ ...valid, percent: '101' }).percent).toEqual(['Percentual: o máximo é 100.']);
+    expect(errorsOf({ ...valid, capacity: '1.5' }).capacity).toEqual([
+      'Capacidade: use um número inteiro.'
+    ]);
+  });
+});
+
 describe('communityShareSchema', () => {
   it.each([
     ['0', 0],

@@ -203,8 +203,8 @@ test.describe('Project tasks E2E', () => {
       form.requestSubmit();
     });
 
-    await expect(page.getByText('Percent must be at most 100')).toBeVisible();
-    await expect(page.getByText('Capacity must be at least 1')).toBeVisible();
+    await expect(page.getByText('Percentual: o máximo é 100.')).toBeVisible();
+    await expect(page.getByText('Capacidade: o mínimo é 1.')).toBeVisible();
     expect(await prisma.projectTask.count({ where: { projectId } })).toBe(0);
   });
 

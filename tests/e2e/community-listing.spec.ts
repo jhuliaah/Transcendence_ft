@@ -54,10 +54,15 @@ test.describe('Community listing E2E', () => {
 
     await search.fill(publicOne.name.toUpperCase());
     await search.press('Enter');
+    // Wait for the search to reach the address before reading the result: the community is
+    // already in the unfiltered list, so the count alone passes before the form was sent, and the
+    // next fill would then be lost when the page reloads.
+    await expect(page).toHaveURL(/[?&]q=/);
     await expect(page.getByRole('link', { name: new RegExp(publicOne.name) })).toHaveCount(1);
 
     await search.fill(privateOne.name);
     await search.press('Enter');
+    await expect.poll(() => new URL(page.url()).searchParams.get('q')).toBe(privateOne.name);
     await expect(page.getByText('Nenhuma comunidade encontrada com esse nome.')).toBeVisible();
   });
 

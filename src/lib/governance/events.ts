@@ -73,7 +73,11 @@ export const voteContentSchema = z.discriminatedUnion('choice', [
   z.object({
     choice: z.literal('no'),
     objection: z.enum(['change', 'veto']),
-    comment: z.string().trim().min(1, 'Comment is required').max(COMMENT_MAX_CHARS)
+    comment: z
+      .string()
+      .trim()
+      .min(1, 'Escreva o motivo do Não.')
+      .max(COMMENT_MAX_CHARS, `O comentário pode ter no máximo ${COMMENT_MAX_CHARS} caracteres.`)
   })
 ]);
 

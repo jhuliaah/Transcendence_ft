@@ -22,6 +22,7 @@ import {
   listProposalViews
 } from '../../../lib/server/services/voting';
 import type { ProposalView } from '../../../lib/voting/view';
+import { idSchema } from '../../../lib/schemas/id';
 
 type PendingJoinRequests = Extract<
   Awaited<ReturnType<typeof getPendingCommunityJoinRequests>>,
@@ -168,6 +169,12 @@ export const actions: Actions = {
     const formData = await request.formData();
     const proposalId = String(formData.get('proposalId') ?? '');
     const choice = String(formData.get('choice') ?? '');
+
+    if (!idSchema.safeParse(proposalId).success) {
+      const [status, message] = VOTE_ERRORS.PROPOSAL_NOT_FOUND;
+
+      return fail(status, { vote: { proposalId, message } });
+    }
 
     // The author is the session user, never a form field.
     const input =
