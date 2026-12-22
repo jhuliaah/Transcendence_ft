@@ -85,15 +85,19 @@ export async function markChatRead(
   seq: number
 ): Promise<void> {
   try {
-    await getPrisma().communityMembership.updateMany({
-      where: {
-        communityId,
-        userId: { in: userIds },
-        status: 'ACTIVE',
-        lastReadSeq: { lt: seq }
-      },
-      data: { lastReadSeq: seq }
-    });
+    // A membership held by a write in progress is skipped, never waited for: waiting kept
+    // database connections busy and deadlocked with the other marks, and messages were lost
+    // in bursts. The next message, or opening the conversation again, marks it.
+    await getPrisma().$executeRaw`
+      UPDATE "CommunityMembership" SET "lastReadSeq" = ${seq}
+      WHERE "id" IN (
+        SELECT "id" FROM "CommunityMembership"
+        WHERE "communityId" = ${communityId} AND "userId" = ANY(${userIds})
+          AND "status" = 'ACTIVE' AND "lastReadSeq" < ${seq}
+        ORDER BY "id"
+        FOR NO KEY UPDATE SKIP LOCKED
+      )
+    `;
   } catch (error) {
     console.error('[chat] could not mark messages as read:', error);
   }

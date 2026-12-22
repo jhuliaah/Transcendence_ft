@@ -7,6 +7,7 @@ import { saveEvent } from '../../src/lib/server/chat/store';
 import { getPrisma } from '../../src/lib/server/db';
 import type { Prisma } from '../../src/lib/server/generated/prisma/client';
 import { registerUser } from '../../src/lib/server/services/auth';
+import { markChatRead } from '../../src/lib/server/services/chat-overview';
 import {
   createCommunityInvitation,
   revokeCommunityInvitation
@@ -296,6 +297,36 @@ describe('who acts is removed at the same time', () => {
       () => approveCommunityJoinRequest(communityId, request.id, adminId),
       adminId
     );
+  });
+});
+
+describe('marking as read while someone writes', () => {
+  const lastRead = async (userId: string) => {
+    const membership = await prisma.communityMembership.findFirstOrThrow({
+      where: { communityId, userId },
+      select: { lastReadSeq: true }
+    });
+
+    return membership.lastReadSeq;
+  };
+
+  it('does not wait for a membership held by a write, and marks the others', async () => {
+    const release = await holdLock(
+      `SELECT id FROM "CommunityMembership"
+       WHERE "communityId" = '${communityId}' AND "userId" = '${memberId}' FOR SHARE`
+    );
+    const marking = markChatRead([memberId, otherId], communityId, 5);
+    const finished = await settlesWithin(marking, 2000);
+
+    await release();
+    await marking;
+
+    expect(finished).toBe(true);
+    expect(await lastRead(otherId)).toBe(5);
+    expect(await lastRead(memberId)).toBe(0);
+
+    await markChatRead([memberId], communityId, 6);
+    expect(await lastRead(memberId)).toBe(6);
   });
 });
 
