@@ -30,8 +30,8 @@ Status reflects the current repository and documentation. “Not verified” mea
 | Compatibility with the latest stable Google Chrome                                                       | Not verified          | The Chromium E2E suite passed; this does not verify the latest stable Google Chrome.                                                                                                                  |
 | No JavaScript warnings or errors in the browser console                                                  | Not verified          | E2E passed, but browser console messages are not asserted in the Playwright suite.                                                                                                                    |
 | Accessible Privacy Policy and Terms of Service pages with relevant, non-placeholder content              | Implemented           | Public `/privacidade` and `/termos` pages are linked in the footer, explain data handling and usage rules, and link to each other.                                                                    |
-| Multiple users can use the application simultaneously without conflicts                                  | Partially implemented | Integration tests cover concurrent membership, invitations, and owner departures; broader simultaneous-use/load testing is absent.                                                                    |
-| Appropriate concurrent behavior, applicable real-time updates, and no data corruption or race conditions | Partially implemented | Integration tests cover concurrent requests, invitations, and owner departures; there is no system-wide load test or live sync.                                                                       |
+| Multiple users can use the application simultaneously without conflicts                                  | Partially implemented | Simultaneous actions and two-session scenarios are tested (see [Concurrency and real time](#concurrency-and-real-time)); there is no load test.                                                       |
+| Appropriate concurrent behavior, applicable real-time updates, and no data corruption or race conditions | Implemented           | The risky flows are protected by transactions, row locks and constraints, and tested; the limits are listed in [Concurrency and real time](#concurrency-and-real-time).                               |
 | Assign the required team roles and have all members contribute to the mandatory part and modules         | Partially implemented | Main areas are listed for all four members, but the team must confirm the final role assignments and module ownership.                                                                                |
 | Ensure every team member can explain the project and their work                                          | Not verified          | The README does not record whether this has been confirmed with the team.                                                                                                                             |
 
@@ -308,6 +308,37 @@ The server decides: every form action and endpoint validates on its own, whether
 
 The schemas are in `src/lib/schemas/` and `src/lib/governance/events.ts`; the chat rules are in `src/lib/chat/validate.ts`. Ids that come in the URL are not format-checked: a wrong one ends in "not found" and nothing is written. The limits are tested at the value that passes and one past it.
 
+### Concurrency and real time
+
+**How writes are protected.** Each write runs in a transaction. It locks the community (shared, or exclusive for the removal of the community, settings and leaving) and then, when someone acts as a member, that person's membership: a removal waits for the write to finish, and a write that waited on a removal sees it and is refused. Voting also locks the proposal, and tasks and submission lock the project. Unique indexes and conditional updates keep repeated requests from creating a second record.
+
+| Scenario                                                                                                                                                              | Result                                                        | Tests                                                |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ---------------------------------------------------- |
+| Someone is removed while voting, sending a message, approving a request, creating or revoking an invitation, adding a task, creating, editing or submitting a project | the write finishes before the removal; none is saved after it | `tests/integration/concurrency.test.ts`              |
+| An admin loses the role while removing a member                                                                                                                       | the removal is refused                                        | `tests/integration/concurrency.test.ts`              |
+| Removal while the person is joining the chat                                                                                                                          | the connection leaves the room                                | `src/lib/server/chat/join.test.ts`                   |
+| Same e-mail registered twice, two settings saves, double removal, leave and removal together, execution started twice                                                 | one valid final state, one notification or event              | `tests/integration/concurrency.test.ts`              |
+| Join requests, invitations, friend requests, notifications, votes, submission, tasks and community removal asked at the same time                                     | no duplicate and no half-done state                           | the integration tests of each service                |
+| Two sessions: removal, votes, result, reconnection and deadline                                                                                                       | the other session updates without a reload                    | `tests/e2e/chat.spec.ts`, `tests/e2e/voting.spec.ts` |
+
+**What updates without a reload**
+
+| Feature                                                                | Behavior                                          |
+| ---------------------------------------------------------------------- | ------------------------------------------------- |
+| Messages, proposals, votes and results                                 | live, and reloaded after a reconnection           |
+| Leaving, removal, community removal and logout                         | the chat is cut at once                           |
+| Voting deadline                                                        | the open page asks the server at the closing time |
+| Notifications, join requests, invitations, friendships and member list | on reload or navigation                           |
+
+**Known limits**
+
+- Chat rooms and the rate limit live in the memory of one server process; a second instance would need a shared broker.
+- Events are broadcast after they are saved; who misses one gets it when the history is loaded again.
+- A vote cast between the page load and the first chat join is only shown after the next voting event or a reload.
+- There is no scheduler: an expired voting is closed when someone loads or votes in that community.
+- Changing a member's role and taking part in tasks do not exist yet, so they are not covered.
+- No load test was run.
+
 ## Repository Structure
 
 ```text
@@ -504,6 +535,7 @@ The schemas are in `src/lib/schemas/` and `src/lib/governance/events.ts`; the ch
 │       ├── community-join-requests-admin.test.ts # Admin request decision integration tests.
 │       ├── community-leave.test.ts          # Community leave database integration tests.
 │       ├── community-deletion.test.ts       # Community removal authorization, history, and blocking tests.
+│       ├── concurrency.test.ts      # Simultaneous actions and removal of whoever acts.
 │       ├── community-deletion-concurrency.test.ts # Removal versus concurrent operations tests.
 │       ├── health.test.ts                   # Health endpoint integration tests.
 │       ├── session.test.ts                  # Persistent session integration tests.

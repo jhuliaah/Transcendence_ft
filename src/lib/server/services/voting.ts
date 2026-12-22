@@ -11,7 +11,7 @@ import type { ProposalView } from '../../voting/view';
 import { getPrisma } from '../db';
 import { Prisma } from '../generated/prisma/client';
 import { ARENIUM_USER_ID } from '../system-user';
-import { lockCommunity } from './community-lifecycle';
+import { lockCommunity, lockMembership } from './community-lifecycle';
 import { applyProjectResult } from './project';
 
 // What a caller needs to tell the people who have the chat open: every event written.
@@ -222,6 +222,7 @@ export async function castVote(
 
     // Leaving the community does not remove anyone from the list (they still count for the
     // quorum), but only a member can act on the community's behalf.
+    await lockMembership(tx, proposal.communityId, userId);
     const membership = await tx.communityMembership.findFirst({
       where: { communityId: proposal.communityId, userId, status: 'ACTIVE' },
       select: { id: true }

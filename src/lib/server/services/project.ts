@@ -2,7 +2,7 @@ import { getPrisma } from '../db';
 import type { Prisma } from '../generated/prisma/client';
 import { projectSchema } from '../../schemas/project';
 import { canTransition, getSubmissionProblems, type ProjectStatus } from '../../projects/lifecycle';
-import { lockCommunity } from './community-lifecycle';
+import { lockCommunity, lockMembership } from './community-lifecycle';
 import { recordCommunityEvent } from './community-event';
 import { getCurrentRuleset, type Ruleset } from './current-ruleset';
 import { NoEligibleVotersError, openProposal } from './proposal';
@@ -36,6 +36,8 @@ export async function createProject(
   }
 
   return getPrisma().$transaction(async (tx) => {
+    await lockCommunity(tx, communityId, 'SHARE');
+    await lockMembership(tx, communityId, authorId);
     const membership = await tx.communityMembership.findFirst({
       where: {
         communityId,
@@ -151,6 +153,7 @@ export async function updateProject(
       return { success: false, reason: 'PROJECT_NOT_FOUND' };
     }
 
+    await lockMembership(tx, existing.communityId, authorId);
     const membership = await tx.communityMembership.findFirst({
       where: { communityId: existing.communityId, userId: authorId, status: 'ACTIVE' },
       select: { id: true }
@@ -342,6 +345,7 @@ export async function transitionProjectInTx(
   }
 
   if (options.authorOnly) {
+    await lockMembership(tx, existing.communityId, existing.authorId);
     const membership = await tx.communityMembership.findFirst({
       where: {
         communityId: existing.communityId,
