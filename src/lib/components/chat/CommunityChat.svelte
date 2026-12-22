@@ -4,7 +4,10 @@
   import type { ChatStore } from '#lib/chat/chat-store.svelte.ts';
   import { buildTimeline } from '#lib/chat/timeline.ts';
   import Alert from '#lib/components/ui/Alert.svelte';
-  import VoteBar from '#lib/components/voting/VoteBar.svelte';
+  import ProposalCard from '#lib/components/voting/ProposalCard.svelte';
+  import ResultNotice from '#lib/components/voting/ResultNotice.svelte';
+  import { parseProposalContent } from '#lib/governance/events.ts';
+  import type { ProposalView } from '#lib/voting/view.ts';
   import Icon from '#lib/components/ui/Icon.svelte';
   import ChatComposer from './ChatComposer.svelte';
   import DraftsMenu from './DraftsMenu.svelte';
@@ -17,6 +20,7 @@
     userId: string;
     // userId -> display name of the active members.
     memberNames: Record<string, string>;
+    proposals: ProposalView[];
     infoOpen: boolean;
     onToggleInfo: () => void;
     myDrafts: {
@@ -26,9 +30,26 @@
     }[];
   }
 
-  let { chat, community, userId, memberNames, myDrafts, infoOpen, onToggleInfo }: Props = $props();
+  let { chat, community, userId, memberNames, myDrafts, proposals, infoOpen, onToggleInfo }: Props =
+    $props();
 
   let list: HTMLOListElement | undefined = $state();
+  let reply: { id: string; label: string } | null = $state(null);
+
+  // Votings that are still open stay pinned above the messages. They come from the page data,
+  // not from the history, which only holds the last messages.
+  const openProposals = $derived(proposals.filter((view) => view.status === 'OPEN'));
+
+  function startReply(id: string, label: string) {
+    reply = { id, label };
+  }
+
+  function send(text: string): boolean {
+    const sent = chat.sendChatMessage(text, reply?.id).ok;
+    if (sent) reply = null;
+
+    return sent;
+  }
 
   const timeline = $derived(buildTimeline(chat.events, chat.pending, userId, new Date()));
 
@@ -48,6 +69,23 @@
   function authorName(authorId: string): string {
     // Unknown: left the community, or joined after this page loaded.
     return memberNames[authorId] ?? 'Membro';
+  }
+
+  function proposalOf(content: string) {
+    try {
+      return parseProposalContent(content);
+    } catch {
+      return null;
+    }
+  }
+
+  // The title of a proposal, for the notice of its result.
+  function titleOf(eventId: string | null): string | null {
+    const content =
+      chat.events.find((candidate) => candidate.id === eventId)?.content ??
+      proposals.find((view) => view.eventId === eventId)?.content;
+
+    return content ? (proposalOf(content)?.title ?? null) : null;
   }
 
   // Keep the newest message in view, like any chat.
@@ -111,7 +149,28 @@
     </div>
   </header>
 
-  <VoteBar />
+  {#if openProposals.length > 0}
+    <section
+      aria-label="Votações abertas"
+      data-testid="open-votings"
+      class="max-h-[45vh] shrink-0 space-y-3 overflow-y-auto border-b border-gold-200 bg-gold-50/60 px-4 py-3 md:px-7"
+    >
+      {#each openProposals as view (view.proposalId)}
+        <div class="flex justify-center">
+          <ProposalCard
+            communityId={community.id}
+            eventId={view.eventId}
+            authorName={authorName(view.authorId)}
+            proposal={proposalOf(view.content)}
+            {view}
+            {memberNames}
+            now={new Date()}
+            onReply={startReply}
+          />
+        </div>
+      {/each}
+    </section>
+  {/if}
 
   <ol
     bind:this={list}
@@ -126,11 +185,40 @@
             {item.label}
           </span>
         </li>
+      {:else if item.type === 'proposal'}
+        {@const view = proposals.find((candidate) => candidate.eventId === item.eventId) ?? null}
+        <li class="mt-4 flex justify-center">
+          {#if view?.status === 'OPEN'}
+            <!-- The open voting is pinned above; this keeps its place in the conversation. -->
+            <p
+              data-testid="proposal-notice"
+              class="rounded-item bg-white px-4 py-2 text-center text-label font-bold text-navy-900 shadow-sm"
+            >
+              {authorName(item.authorId)} enviou “{item.proposal?.title ?? 'um projeto'}” para
+              votação. A votação está fixada no topo.
+            </p>
+          {:else}
+            <ProposalCard
+              communityId={community.id}
+              eventId={item.eventId}
+              authorName={authorName(item.authorId)}
+              proposal={item.proposal}
+              {view}
+              {memberNames}
+              now={new Date()}
+              onReply={startReply}
+            />
+          {/if}
+        </li>
+      {:else if item.type === 'result'}
+        <ResultNotice result={item.result} title={titleOf(item.proposalEventId)} />
       {:else}
         <MessageBubble
           message={item}
           authorName={authorName(item.authorId)}
           onRetry={(ref) => chat.retry(ref)}
+          replyAuthorName={item.replyTo?.authorId ? authorName(item.replyTo.authorId) : null}
+          onReply={startReply}
         />
       {/if}
     {/each}
@@ -154,6 +242,8 @@
 
   <ChatComposer
     disabled={chat.status !== 'live'}
-    onSend={(text) => chat.sendChatMessage(text).ok}
+    onSend={send}
+    replyLabel={reply?.label ?? null}
+    onCancelReply={() => (reply = null)}
   />
 </section>

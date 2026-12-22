@@ -9,9 +9,12 @@
     message: TimelineMessage;
     authorName: string;
     onRetry?: (ref: string) => void;
+    // Name of whoever wrote the quoted message, when it is known.
+    replyAuthorName?: string | null;
+    onReply?: (eventId: string, label: string) => void;
   }
 
-  let { message, authorName, onRetry }: Props = $props();
+  let { message, authorName, onRetry, replyAuthorName = null, onReply }: Props = $props();
 
   const tone = $derived(stableTone(message.authorId));
 
@@ -71,6 +74,23 @@
         </p>
       {/if}
 
+      {#if message.replyTo}
+        <blockquote
+          data-testid="reply-quote"
+          class={[
+            'mb-1 rounded-sub border-l-4 px-2.5 py-1 text-meta',
+            message.mine
+              ? 'border-blue-200 bg-blue-900/40 text-blue-100'
+              : 'border-gold-500 bg-surface-1 text-gray-600'
+          ]}
+        >
+          <span class="font-bold">
+            {message.replyTo.isProposal ? 'Votação' : (replyAuthorName ?? 'Mensagem')}:
+          </span>
+          {message.replyTo.text}
+        </blockquote>
+      {/if}
+
       <!-- Always as text, never {@html}: this is what blocks XSS. -->
       <p class="text-body break-words whitespace-pre-wrap">{message.content}</p>
       <p
@@ -89,6 +109,20 @@
         {/if}
       </p>
     </div>
+
+    {#if message.status === 'sent' && onReply}
+      <button
+        type="button"
+        data-testid="reply-to-message"
+        class={[
+          'mt-0.5 min-h-8 text-meta font-bold text-blue-800 underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500',
+          message.mine && 'self-end'
+        ]}
+        onclick={() => onReply(message.key, message.content.slice(0, 80))}
+      >
+        Responder
+      </button>
+    {/if}
 
     {#if message.status === 'failed' && message.ref}
       <button
