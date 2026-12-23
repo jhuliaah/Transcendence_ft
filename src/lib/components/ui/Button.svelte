@@ -35,7 +35,7 @@
     accent: 'bg-gold-500 text-gold-900 font-extrabold hover:bg-gold-700 hover:text-white',
     secondary:
       'bg-transparent text-navy-900 font-extrabold border-thin border-navy-900 hover:bg-surface-1',
-    success: 'bg-green-500 text-white font-extrabold hover:bg-green-700',
+    success: 'bg-green-600 text-white font-extrabold hover:bg-green-700',
     danger: 'bg-white text-red-900 font-extrabold border-thin border-red-200 hover:bg-red-50',
     ghost:
       'bg-transparent text-blue-800 font-extrabold underline underline-offset-[3px] hover:text-navy-900'
