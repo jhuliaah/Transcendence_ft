@@ -1,0 +1,11 @@
+# The stack of the load test: same images as compose.yml, on another port and with its own
+# database (run with its own project name), so it never touches the data of `make compose-up`.
+services:
+  nginx:
+    ports: !override
+      - '8443:443'
+
+  app:
+    environment:
+      ORIGIN: https://localhost:8443
+      CHAT_ALLOWED_ORIGINS: https://localhost:8443

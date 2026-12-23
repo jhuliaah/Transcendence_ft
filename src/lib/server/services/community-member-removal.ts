@@ -1,8 +1,11 @@
 import { getPrisma } from '../db';
 import type { Prisma } from '../generated/prisma/client';
 import { authorizeCommunityAction, type AuthorizationResult } from './community-access';
-import { lockCommunity } from './community-lifecycle';
+import { lockCommunity, lockMembership } from './community-lifecycle';
 import { createNotifications } from './notification';
+import { can, canManageMember, type CommunityRole } from '../permissions/community-permissions';
+
+const ROLES: readonly CommunityRole[] = ['OWNER', 'ADMIN', 'MEMBER'];
 
 export type RemoveCommunityMemberResult =
   | { success: true }
@@ -47,16 +50,28 @@ export async function removeCommunityMember({
       return { success: false, reason: 'NOT_MEMBER' } as const;
     }
 
+    // The permission is checked again on the locked membership of who removes: the check
+    // above ran before the transaction, and that person may have been removed since.
+    const actor = await lockMembership(tx, communityId, actorId);
+
+    if (!actor) {
+      return { success: false, reason: 'NOT_MEMBER' } as const;
+    }
+
+    if (!can(actor.role, 'member:remove')) {
+      return { success: false, reason: 'FORBIDDEN' } as const;
+    }
+
     // The membership row is kept with status REMOVED instead of being deleted, so there is a
     // record of the removal. The join date is cleared, as when a member leaves.
-    // Only an ACTIVE, non-owner membership can be updated, which also guards against the
-    // target changing between the permission check and this update.
+    // Only an ACTIVE membership that this actor may manage can be updated, which also guards
+    // against the target changing between the permission check and this update.
     const updated = await tx.communityMembership.updateMany({
       where: {
         userId: targetUserId,
         communityId,
         status: 'ACTIVE',
-        role: { not: 'OWNER' }
+        role: { in: ROLES.filter((role) => canManageMember(actor.role, role)) }
       },
       data: { status: 'REMOVED', joinedAt: null }
     });

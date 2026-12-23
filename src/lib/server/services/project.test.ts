@@ -28,7 +28,7 @@ const {
   lockCommunity: vi.fn()
 }));
 
-vi.mock('./community-lifecycle', () => ({ lockCommunity }));
+vi.mock('./community-lifecycle', () => ({ lockCommunity, lockMembership: vi.fn() }));
 
 vi.mock('../db', () => ({
   getPrisma: () => ({

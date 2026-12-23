@@ -2,7 +2,7 @@ import { HISTORY_LIMIT, HISTORY_KINDS } from '../../chat/limits';
 import type { ChatEvent, EventDraft, Result } from '../../chat/types';
 import { getPrisma } from '../db';
 import type { Prisma } from '../generated/prisma/client';
-import { lockCommunity } from '../services/community-lifecycle';
+import { lockCommunity, lockMembership } from '../services/community-lifecycle';
 
 type EventRow = {
   id: string;
@@ -61,6 +61,7 @@ export async function saveEvent(
       return { ok: false, error: 'not_member' } as const;
     }
 
+    await lockMembership(tx, communityId, authorId);
     const membership = await tx.communityMembership.findFirst({
       where: { userId: authorId, communityId, status: 'ACTIVE' },
       select: { id: true }

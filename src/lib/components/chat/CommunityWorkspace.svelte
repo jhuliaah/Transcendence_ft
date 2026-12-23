@@ -6,6 +6,7 @@
   import type { ChatConversation } from '#lib/chat/types.ts';
   import type { CommunityDetails } from '#lib/types/community.ts';
   import { GOVERNANCE_KINDS } from '#lib/governance/events.ts';
+  import { refreshDelay } from '#lib/voting/deadline.ts';
   import type { ProposalView } from '#lib/voting/view.ts';
   import ChatSidebar from './ChatSidebar.svelte';
   import CommunityChat from './CommunityChat.svelte';
@@ -96,6 +97,23 @@
       governanceSeen = count;
       void invalidate('chat:votes');
     }
+  });
+
+  // The history sent after a reconnection does not carry the votes, so whatever was cast while
+  // the connection was down only comes from the server.
+  $effect(() => {
+    if (chat.historyLoads > 1) void invalidate('chat:votes');
+  });
+
+  // Nothing is broadcast when a deadline passes: the voting closes when someone loads it. The
+  // open page asks at that moment, so the card does not keep offering a vote that is over.
+  // Runs again with every new answer of the server, which sets the next wait.
+  $effect(() => {
+    const delay = refreshDelay(proposals, Date.now());
+    if (delay === null) return;
+
+    const timer = setTimeout(() => void invalidate('chat:votes'), delay);
+    return () => clearTimeout(timer);
   });
 
   onMount(() => chat.connectChat());

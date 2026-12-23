@@ -1,3 +1,4 @@
+import type { CommunityRole } from '../permissions/community-permissions';
 import { Prisma } from '../generated/prisma/client';
 
 export type LockedCommunity =
@@ -40,4 +41,23 @@ export async function lockCommunity(
   }
 
   return { state: 'ACTIVE', id: community.id, name: community.name };
+}
+
+// Locks the membership of whoever is acting, until the end of the transaction, and returns its
+// role (null when it is not active). A removal of this person waits for the write to finish,
+// and a write that waited on a removal sees it here. Without the lock, the membership could be
+// read as active and the write saved after the removal. Lock the community first.
+export async function lockMembership(
+  tx: Prisma.TransactionClient,
+  communityId: string,
+  userId: string
+): Promise<{ role: CommunityRole } | null> {
+  const rows = await tx.$queryRaw<Array<{ role: CommunityRole }>>`
+    SELECT role
+    FROM "CommunityMembership"
+    WHERE "communityId" = ${communityId} AND "userId" = ${userId} AND status = 'ACTIVE'
+    FOR SHARE
+  `;
+
+  return rows?.[0] ?? null;
 }

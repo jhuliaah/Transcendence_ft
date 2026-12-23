@@ -2,7 +2,7 @@ import { getPrisma } from '../db';
 import type { Prisma } from '../generated/prisma/client';
 import { communityShareSchema, projectTaskSchema } from '../../schemas/project-task';
 import { MAX_TASKS_PER_PROJECT } from '../../projects/tasks';
-import { lockCommunity } from './community-lifecycle';
+import { lockCommunity, lockMembership } from './community-lifecycle';
 import { lockProject } from './project';
 
 export type ProjectTaskView = {
@@ -71,6 +71,7 @@ async function withEditableProject<T>(
 
     await lockProject(tx, projectId);
 
+    await lockMembership(tx, project.communityId, authorId);
     const membership = await tx.communityMembership.findFirst({
       where: { communityId: project.communityId, userId: authorId, status: 'ACTIVE' },
       select: { id: true }
