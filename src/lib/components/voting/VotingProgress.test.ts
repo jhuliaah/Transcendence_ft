@@ -11,7 +11,7 @@ describe('VotingProgress', () => {
   it('shows an empty quorum and no distribution without votes', () => {
     render(VotingProgress, props);
 
-    expect(status()).toBe('Faltam 5 votos para o quórum: 0 de 5 necessários');
+    expect(status()).toBe('Faltam 5 votos para o quórum: 0 de 10 membros já votaram');
     expect(bar('Progresso do quórum').getAttribute('aria-valuenow')).toBe('0');
     expect(screen.getByTestId('no-votes').textContent?.trim()).toBe('Nenhum voto ainda.');
     expect(screen.queryByTestId('vote-distribution')).toBeNull();
@@ -29,14 +29,14 @@ describe('VotingProgress', () => {
   it('says that reaching the quorum does not approve', () => {
     render(VotingProgress, { ...props, no: 5 });
 
-    expect(status()).toContain('Quórum atingido');
+    expect(status()).toBe('Quórum atingido: 5 de 10 membros já votaram');
     expect(screen.getByText(/O quórum não aprova a proposta/)).toBeTruthy();
   });
 
   it('describes a voting that closed without quorum', () => {
     render(VotingProgress, { ...props, yes: 1, open: false });
 
-    expect(status()).toContain('Quórum não atingido');
+    expect(status()).toBe('Quórum não atingido (mínimo: 5): 1 de 10 membros já votou');
     expect(screen.queryByText(/O quórum não aprova/)).toBeNull();
   });
 });

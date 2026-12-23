@@ -5,7 +5,7 @@
   import Button from '#lib/components/ui/Button.svelte';
   import VotingProgress from './VotingProgress.svelte';
   import { COMMENT_MAX_CHARS, type ProposalContent } from '#lib/governance/events.ts';
-  import { closesInLabel, STATUS_LABELS, turnoutLabel } from '#lib/voting/format.ts';
+  import { closesInLabel, STATUS_LABELS } from '#lib/voting/format.ts';
   import type { ProposalView } from '#lib/voting/view.ts';
 
   interface Props {
@@ -107,10 +107,6 @@
   {/if}
 
   {#if view}
-    <p class="mt-2 text-[15px] text-slate-body" data-testid="proposal-turnout">
-      {turnoutLabel(view.yes + view.no, view.eligible)}
-      ({view.yes} Sim, {view.no} Não).
-    </p>
     <VotingProgress
       eligible={view.eligible}
       yes={view.yes}

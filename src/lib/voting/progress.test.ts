@@ -27,6 +27,12 @@ describe('votingProgress', () => {
     });
   });
 
+  it('does not fill the quorum bar while a vote is still missing', () => {
+    const progress = votingProgress({ eligible: 400, requiredVotes: 200, yes: 199, no: 0 });
+
+    expect(progress).toMatchObject({ quorumPercent: 99, quorumReached: false });
+  });
+
   it('reaches the quorum even when every vote is a No', () => {
     expect(votingProgress({ ...base, yes: 0, no: 5 })).toMatchObject({
       quorumReached: true,

@@ -20,8 +20,8 @@ export type VotingProgressData = {
   noPercent: number;
 };
 
-function percent(part: number, total: number): number {
-  return total > 0 ? Math.min(100, Math.max(0, Math.round((part / total) * 100))) : 0;
+function percent(part: number, total: number, round = Math.round): number {
+  return total > 0 ? Math.min(100, Math.max(0, round((part / total) * 100))) : 0;
 }
 
 export function votingProgress({
@@ -35,7 +35,8 @@ export function votingProgress({
 
   return {
     votes,
-    quorumPercent: percent(votes, requiredVotes),
+    // Rounded down, so the bar is only full when the quorum is reached.
+    quorumPercent: percent(votes, requiredVotes, Math.floor),
     quorumReached: requiredVotes > 0 && votes >= requiredVotes,
     missingForQuorum: Math.max(0, requiredVotes - votes),
     yesPercent,
