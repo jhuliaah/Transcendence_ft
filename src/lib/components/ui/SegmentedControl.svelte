@@ -11,7 +11,7 @@
 
   let { label, options, value = $bindable(''), class: className, onchange }: Props = $props();
 
-  const buttons: HTMLButtonElement[] = [];
+  const buttons: HTMLButtonElement[] = $state([]);
 
   function select(next: string) {
     value = next;
