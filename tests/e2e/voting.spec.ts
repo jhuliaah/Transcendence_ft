@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { test, expect, type Browser } from '@playwright/test';
+import { test, expect, type Browser, type Page } from '@playwright/test';
 
 import { getPrisma } from '../../src/lib/server/db';
 import { createTestUser, loginUser, registerUser } from './helpers/auth';
@@ -165,6 +165,96 @@ test.describe('Voting E2E', () => {
 
     await expect(first.page.getByTestId('reply-quote')).toContainText('Projeto em votação E2E');
     await expect(first.page.getByTestId('reply-banner')).toHaveCount(0);
+  });
+
+  test('the card closes by itself when the deadline passes, without a reload', async ({
+    browser
+  }) => {
+    const author = await signInNewUser(browser);
+    const first = await signInNewUser(browser);
+    const { communityId, projectId } = await openVoting(author.id, [first.id]);
+
+    await author.page.goto(`/communities/${communityId}/projects/${projectId}/edit`);
+    await author.page.getByRole('button', { name: 'Submeter à votação' }).click();
+    await expect(author.page).toHaveURL(new RegExp(`/communities/${communityId}$`));
+
+    // The deadline is brought close, before the other member opens the conversation.
+    await prisma.proposal.updateMany({
+      where: { projectId },
+      data: { closesAt: new Date(Date.now() + 6000) }
+    });
+
+    await first.page.goto(`/communities/${communityId}`);
+    const status = first.page.getByTestId('proposal-card').getByTestId('proposal-status');
+    await expect(status).toHaveText('Em votação');
+
+    await expect(status).toHaveText('Expirado, sem quórum', { timeout: 15_000 });
+  });
+
+  async function submit(page: Page, communityId: string, projectId: string) {
+    await page.goto(`/communities/${communityId}/projects/${projectId}/edit`);
+    await page.getByRole('button', { name: 'Submeter à votação' }).click();
+    await expect(page).toHaveURL(new RegExp(`/communities/${communityId}$`));
+  }
+
+  async function voteYes(page: Page) {
+    const card = page.getByTestId('proposal-card');
+    await card.getByText('Sim', { exact: true }).click();
+    await card.getByRole('button', { name: 'Enviar voto' }).click();
+  }
+
+  test('a vote and then the result reach the other open session', async ({ browser }) => {
+    const author = await signInNewUser(browser);
+    const first = await signInNewUser(browser);
+    const second = await signInNewUser(browser);
+    const { communityId, projectId } = await openVoting(author.id, [first.id, second.id]);
+    await submit(author.page, communityId, projectId);
+
+    await first.page.goto(`/communities/${communityId}`);
+    await second.page.goto(`/communities/${communityId}`);
+    await expect(second.page.getByTestId('chat-status')).toHaveAttribute('data-status', 'live');
+    const watched = second.page.getByTestId('proposal-card');
+
+    await voteYes(first.page);
+    await expect(watched).toContainText('1 Sim, 0 Não');
+
+    await voteYes(author.page);
+    await expect(watched.getByTestId('proposal-status')).toHaveText('Aprovado');
+  });
+
+  test('votes cast while the connection was down appear after it comes back', async ({
+    browser
+  }) => {
+    const author = await signInNewUser(browser);
+    const first = await signInNewUser(browser);
+    const second = await signInNewUser(browser);
+    const { communityId, projectId } = await openVoting(author.id, [first.id, second.id]);
+    await submit(author.page, communityId, projectId);
+
+    // The chat of the second member goes through the test, which can drop it.
+    let down = false;
+    let drop = () => {};
+    await second.page.routeWebSocket(/\/ws$/, (socket) => {
+      if (down) return void socket.close();
+      socket.connectToServer();
+      drop = () => void socket.close();
+    });
+
+    await second.page.goto(`/communities/${communityId}`);
+    const status = second.page.getByTestId('chat-status');
+    await expect(status).toHaveAttribute('data-status', 'live');
+
+    down = true;
+    drop();
+    await expect(status).not.toHaveAttribute('data-status', 'live');
+
+    await first.page.goto(`/communities/${communityId}`);
+    await voteYes(first.page);
+    await expect(first.page.getByTestId('proposal-card')).toContainText('1 Sim, 0 Não');
+
+    down = false;
+    await expect(status).toHaveAttribute('data-status', 'live', { timeout: 20_000 });
+    await expect(second.page.getByTestId('proposal-card')).toContainText('1 Sim, 0 Não');
   });
 
   test('the bars follow the votes and keep quorum apart from approval', async ({ browser }) => {

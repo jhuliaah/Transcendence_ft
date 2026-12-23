@@ -17,6 +17,7 @@ const {
 }));
 
 const lockCommunity = vi.fn();
+const lockMembership = vi.fn();
 
 const tx = {
   communityMembership: {
@@ -30,7 +31,8 @@ const tx = {
 vi.mock('./community-access', () => ({ authorizeCommunityAction }));
 vi.mock('./notification', () => ({ createNotifications }));
 vi.mock('./community-lifecycle', () => ({
-  lockCommunity: (...args: unknown[]) => lockCommunity(...args)
+  lockCommunity: (...args: unknown[]) => lockCommunity(...args),
+  lockMembership: (...args: unknown[]) => lockMembership(...args)
 }));
 vi.mock('../db', () => ({
   getPrisma: () => ({
@@ -50,6 +52,7 @@ beforeEach(() => {
   findUniqueOrThrowMembership.mockResolvedValue({ id: 'm1', updatedAt: removedAt });
   findUniqueOrThrowCommunity.mockResolvedValue({ name: 'Arena' });
   findManyMemberships.mockResolvedValue([{ userId: 'owner' }, { userId: 'other-admin' }]);
+  lockMembership.mockResolvedValue({ role: 'ADMIN' });
 });
 
 describe('removeCommunityMember', () => {
@@ -93,7 +96,19 @@ describe('removeCommunityMember', () => {
     }
   );
 
-  it('marks only an active, non-owner membership as REMOVED and clears the join date', async () => {
+  it.each([
+    [null, 'NOT_MEMBER'],
+    [{ role: 'MEMBER' }, 'FORBIDDEN']
+  ])('refuses an actor whose locked membership is %j', async (actor, reason) => {
+    authorizeCommunityAction.mockResolvedValueOnce({ allowed: true, role: 'ADMIN' });
+    lockMembership.mockResolvedValueOnce(actor);
+
+    expect(await removeCommunityMember(params)).toEqual({ success: false, reason });
+    expect(updateMany).not.toHaveBeenCalled();
+    expect(createNotifications).not.toHaveBeenCalled();
+  });
+
+  it('marks only an active membership the actor may manage as REMOVED and clears the join date', async () => {
     authorizeCommunityAction.mockResolvedValueOnce({ allowed: true, role: 'ADMIN' });
     updateMany.mockResolvedValueOnce({ count: 1 });
 
@@ -103,7 +118,7 @@ describe('removeCommunityMember', () => {
         userId: 'target',
         communityId: 'c1',
         status: 'ACTIVE',
-        role: { not: 'OWNER' }
+        role: { in: ['MEMBER'] }
       },
       data: { status: 'REMOVED', joinedAt: null }
     });
