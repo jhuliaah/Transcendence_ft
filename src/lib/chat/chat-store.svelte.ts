@@ -1,4 +1,4 @@
-import { COMMUNITY_TAG, RECONNECT_BASE_MS, RECONNECT_MAX_MS } from './limits';
+import { COMMUNITY_TAG, RECONNECT_BASE_MS, RECONNECT_MAX_MS, REPLY_TAG } from './limits';
 import { CLOSE_CODES, type ChatEvent, type ErrorCode, type ServerMessage } from './types';
 import { validateEventShape } from './validate';
 
@@ -7,6 +7,8 @@ export type ChatStatus = 'idle' | 'connecting' | 'loading_history' | 'live' | 'o
 export type PendingMessage = {
   ref: string;
   content: string;
+  // The id of the event this message answers, when it is a reply.
+  replyTo?: string;
   status: 'sending' | 'failed';
 };
 
@@ -55,6 +57,8 @@ export class ChatStore {
   pending = $state<PendingMessage[]>([]);
   error = $state<string | null>(null);
   attempts = $state(0);
+  // How many times the history finished loading: above 1, the connection dropped and came back.
+  historyLoads = $state(0);
 
   readonly communityId: string;
   readonly userId: string;
@@ -121,7 +125,8 @@ export class ChatStore {
 
         if (event.authorId === this.userId) {
           const index = this.pending.findIndex(
-            (item) => item.status === 'sending' && item.content === event.content
+            (item) =>
+              event.kind === 1 && item.status === 'sending' && item.content === event.content
           );
           if (index !== -1) this.pending.splice(index, 1);
         }
@@ -129,6 +134,7 @@ export class ChatStore {
       }
 
       case 'history_end':
+        this.historyLoads += 1;
         this.status = 'live';
         this.attempts = 0;
         this.error = null;
@@ -164,10 +170,10 @@ export class ChatStore {
     this.events = [...this.events, event].sort(compareEvents);
   }
 
-  sendChatMessage(text: string): SendResult {
+  sendChatMessage(text: string, replyTo?: string): SendResult {
     const draft = validateEventShape({
       kind: 1,
-      tags: [[COMMUNITY_TAG, this.communityId]],
+      tags: [[COMMUNITY_TAG, this.communityId], ...(replyTo ? [[REPLY_TAG, replyTo]] : [])],
       content: text.trim()
     });
 
@@ -182,7 +188,7 @@ export class ChatStore {
     }
 
     const ref = this.#environment.randomId();
-    this.pending.push({ ref, content: draft.value.content, status: 'sending' });
+    this.pending.push({ ref, content: draft.value.content, replyTo, status: 'sending' });
     this.#socket.send(JSON.stringify({ type: 'event', event: draft.value, ref }));
     this.error = null;
 
@@ -195,7 +201,7 @@ export class ChatStore {
     if (index === -1) return { ok: false, error: 'Mensagem não encontrada.' };
 
     const [item] = this.pending.splice(index, 1);
-    return this.sendChatMessage(item.content);
+    return this.sendChatMessage(item.content, item.replyTo);
   }
 
   scheduleReconnect(code: number): void {

@@ -245,7 +245,7 @@ test.describe('Community Invitations E2E', () => {
     const response = await page.request.post(`/communities/${fixture.community.id}/invitations`, {
       ...requestOptions,
       data: {
-        invitedUserId: 'nonexistent-user-id'
+        invitedUserId: 'cmnonexistent0000000000'
       }
     });
 
@@ -254,6 +254,30 @@ test.describe('Community Invitations E2E', () => {
     const body = await response.json();
 
     expect(body.error).toBe('USER_NOT_FOUND');
+  });
+
+  test('refuses an invited user id that is not an id before looking for the user', async ({
+    page
+  }) => {
+    const actor = createTestUser();
+
+    await registerUser(page, actor);
+    await loginUser(page, actor);
+
+    const fixture = await createInvitationFixture(actor, 'OWNER');
+
+    const response = await page.request.post(`/communities/${fixture.community.id}/invitations`, {
+      ...requestOptions,
+      data: {
+        invitedUserId: 'nonexistent-user-id'
+      }
+    });
+
+    expect(response.status()).toBe(400);
+
+    const body = await response.json();
+
+    expect(body.error).toBe('VALIDATION_ERROR');
   });
 
   test('rejects duplicate pending invitations', async ({ page }) => {

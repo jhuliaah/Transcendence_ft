@@ -72,21 +72,22 @@ function actionEvent(userId: string | null, user: App.Locals['user'] = sessionUs
   } as Parameters<typeof actions.acceptFriend>[0];
 }
 
+const ASKER_ID = 'cmasker0000000000000001';
 const sessionUser = { id: 'user-1', email: 'test@example.com', name: 'Test User' };
 
 it('accepts a request as the session user, for the person named in the form', async () => {
   acceptFriendRequest.mockResolvedValue({ ok: true, relation: 'friends' });
 
-  await expect(actions.acceptFriend(actionEvent('asker-1'))).resolves.toEqual({
+  await expect(actions.acceptFriend(actionEvent(ASKER_ID))).resolves.toEqual({
     relation: 'friends'
   });
-  expect(acceptFriendRequest).toHaveBeenCalledWith('user-1', 'asker-1');
+  expect(acceptFriendRequest).toHaveBeenCalledWith('user-1', ASKER_ID);
 });
 
 it('rejects a request and reports one that is no longer there', async () => {
   rejectFriendRequest.mockResolvedValue({ ok: false, error: 'not_allowed' });
 
-  await expect(actions.rejectFriend(actionEvent('asker-1'))).resolves.toMatchObject({
+  await expect(actions.rejectFriend(actionEvent(ASKER_ID))).resolves.toMatchObject({
     status: 409,
     data: { message: 'Este pedido não está mais disponível.' }
   });
@@ -94,6 +95,13 @@ it('rejects a request and reports one that is no longer there', async () => {
 
 it('refuses an answer without the other person', async () => {
   await expect(actions.acceptFriend(actionEvent(null))).resolves.toMatchObject({ status: 400 });
+  expect(acceptFriendRequest).not.toHaveBeenCalled();
+});
+
+it('refuses an answer for a user id that is not an id', async () => {
+  for (const userId of ['', '   ', 'asker-1', 'ASKERID00000000000000001', 'a'.repeat(19)]) {
+    await expect(actions.acceptFriend(actionEvent(userId))).resolves.toMatchObject({ status: 400 });
+  }
   expect(acceptFriendRequest).not.toHaveBeenCalled();
 });
 

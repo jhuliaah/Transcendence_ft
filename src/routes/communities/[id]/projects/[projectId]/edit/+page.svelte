@@ -2,6 +2,7 @@
   import { resolve } from '$app/paths';
   import type { PageProps } from './$types';
   import Alert from '#lib/components/ui/Alert.svelte';
+  import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import Card from '#lib/components/ui/Card.svelte';
   import TextArea from '#lib/components/ui/TextArea.svelte';
@@ -85,6 +86,73 @@
 
       <div class="flex justify-end">
         <Button type="submit">Salvar alterações</Button>
+      </div>
+    </form>
+  </Card>
+
+  <Card>
+    <div class="flex flex-col gap-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-subheading font-bold text-navy-900">Tarefas e percentuais</h2>
+        <Badge tone={data.taskTotal === 100 ? 'success' : 'warning'}>
+          {data.taskCount} tarefa(s) · {data.taskTotal}% de 100%
+        </Badge>
+      </div>
+
+      <p class="text-body text-gray-600">
+        Divida o trabalho em tarefas e defina a parte da comunidade. Tudo precisa somar exatamente
+        100% para o projeto poder ser submetido.
+      </p>
+
+      <div class="flex justify-end">
+        <a
+          href={resolve('/communities/[id]/projects/[projectId]/tasks', {
+            id: data.project.communityId,
+            projectId: data.project.id
+          })}
+          class="text-label font-bold text-blue-600 hover:underline"
+        >
+          Gerenciar tarefas e percentuais →
+        </a>
+      </div>
+    </div>
+  </Card>
+
+  <Card>
+    <form
+      method="POST"
+      action={resolve('/communities/[id]/projects/[projectId]/submit', {
+        id: data.project.communityId,
+        projectId: data.project.id
+      })}
+      class="flex flex-col gap-4"
+    >
+      <div class="flex flex-col gap-1">
+        <h2 class="text-subheading font-bold text-navy-900">Submeter à votação</h2>
+        <p class="text-body text-gray-600">
+          Depois de submeter, o projeto vai para votação e não poderá mais ser editado. Salve as
+          alterações antes de continuar.
+        </p>
+      </div>
+
+      {#if data.submissionProblems.length > 0}
+        <div
+          class="flex flex-col gap-1 rounded-sub border-thin border-gold-300 bg-gold-50 p-3.5 text-gold-700"
+          data-testid="submission-problems"
+        >
+          <p class="text-label font-bold">O projeto ainda não pode ser submetido</p>
+          <ul class="list-disc pl-5 text-meta">
+            {#each data.submissionProblems as problem (problem)}
+              <li>{problem}</li>
+            {/each}
+          </ul>
+        </div>
+      {/if}
+
+      <div class="flex justify-end">
+        <Button type="submit" variant="secondary" disabled={data.submissionProblems.length > 0}>
+          Submeter à votação
+        </Button>
       </div>
     </form>
   </Card>
