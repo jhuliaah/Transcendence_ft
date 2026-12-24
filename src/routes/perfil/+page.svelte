@@ -188,6 +188,7 @@
         {#if form && 'settingsMessage' in form}
           <div class="p-4"><Alert tone="danger">{form.settingsMessage}</Alert></div>
         {/if}
+        <a href={resolve('/perfil/dados')} class={action}>Exportar e importar dados</a>
         <form method="POST" action="/logout">
           <button type="submit" class={action}>Sair da conta</button>
         </form>
