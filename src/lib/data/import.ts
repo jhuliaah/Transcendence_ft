@@ -1,0 +1,173 @@
+import { projectSchema } from '../schemas/project';
+import { communityShareSchema, projectTaskSchema } from '../schemas/project-task';
+import { MAX_TASKS_PER_PROJECT } from '../projects/tasks';
+import { parseCsv } from './csv';
+
+export const MAX_IMPORT_BYTES = 256 * 1024;
+export const MAX_IMPORT_PROJECTS = 50;
+const MAX_ERRORS = 20;
+
+// One row per task; a project without tasks is one row with the task columns empty. The export
+// writes these same columns.
+export const PROJECT_COLUMNS = [
+  'projectTitle',
+  'projectDescription',
+  'communityShare',
+  'taskTitle',
+  'taskDescription',
+  'stack',
+  'capacity',
+  'percent'
+] as const;
+
+export type ImportedTask = {
+  title: string;
+  description: string;
+  stack: string;
+  capacity: number;
+  percent: number;
+};
+
+export type ImportedProject = {
+  title: string;
+  description: string;
+  communityShare: number;
+  tasks: ImportedTask[];
+};
+
+export type ParsedImport =
+  { ok: true; projects: ImportedProject[] } | { ok: false; errors: string[] };
+
+// A project as written in the file, before validation; `where` names it in the messages.
+type Draft = {
+  where: string;
+  project: Record<string, unknown>;
+  tasks: { where: string; task: Record<string, unknown> }[];
+};
+
+const asText = (value: unknown) => (typeof value === 'number' ? String(value) : value);
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+function fail(...errors: string[]): ParsedImport {
+  return { ok: false, errors: errors.slice(0, MAX_ERRORS) };
+}
+
+function draftsFromJson(text: string): Draft[] | string {
+  let data: unknown;
+
+  try {
+    data = JSON.parse(text.replace(/^\uFEFF/, ''));
+  } catch {
+    return 'O arquivo não é um JSON válido.';
+  }
+
+  if (!isRecord(data) || !Array.isArray(data.projects)) {
+    return 'O JSON precisa ter uma lista "projects".';
+  }
+
+  return data.projects.map((entry: unknown, index) => {
+    const project = isRecord(entry) ? entry : {};
+    const tasks = Array.isArray(project.tasks) ? project.tasks : [];
+
+    return {
+      where: `Projeto ${index + 1}`,
+      project,
+      tasks: tasks.map((task: unknown, position) => ({
+        where: `Projeto ${index + 1}, tarefa ${position + 1}`,
+        task: isRecord(task) ? task : {}
+      }))
+    };
+  });
+}
+
+function draftsFromCsv(text: string): Draft[] | string {
+  const rows = parseCsv(text);
+  if (!rows || rows.length === 0) return 'O arquivo não é um CSV válido.';
+
+  const [header, ...lines] = rows;
+  const missing = PROJECT_COLUMNS.filter((column) => !header.includes(column));
+  if (missing.length > 0) return `Faltam colunas no CSV: ${missing.join(', ')}.`;
+
+  const drafts = new Map<string, Draft>();
+
+  lines.forEach((line, index) => {
+    const cell = (column: (typeof PROJECT_COLUMNS)[number]) => line[header.indexOf(column)] ?? '';
+    const where = `Linha ${index + 2}`;
+    const key = JSON.stringify([cell('projectTitle'), cell('projectDescription')]);
+    let draft = drafts.get(key);
+
+    if (!draft) {
+      draft = {
+        where,
+        project: {
+          title: cell('projectTitle'),
+          description: cell('projectDescription'),
+          communityShare: cell('communityShare') || '0'
+        },
+        tasks: []
+      };
+      drafts.set(key, draft);
+    }
+
+    const task = {
+      title: cell('taskTitle'),
+      description: cell('taskDescription'),
+      stack: cell('stack'),
+      capacity: cell('capacity'),
+      percent: cell('percent')
+    };
+    if (Object.values(task).some((value) => value !== '')) draft.tasks.push({ where, task });
+  });
+
+  return [...drafts.values()];
+}
+
+// Validates the whole file before anything is written: either every line is right, or nothing
+// is imported and the person sees what to fix.
+export function parseImport(text: string, format: 'json' | 'csv'): ParsedImport {
+  const drafts = format === 'json' ? draftsFromJson(text) : draftsFromCsv(text);
+
+  if (typeof drafts === 'string') return fail(drafts);
+  if (drafts.length === 0) return fail('O arquivo não tem nenhum projeto.');
+  if (drafts.length > MAX_IMPORT_PROJECTS) {
+    return fail(`Importe no máximo ${MAX_IMPORT_PROJECTS} projetos por vez.`);
+  }
+
+  const errors: string[] = [];
+  const projects: ImportedProject[] = [];
+
+  for (const draft of drafts) {
+    const project = projectSchema.safeParse(draft.project);
+    const share = communityShareSchema.safeParse({
+      communityShare: asText(draft.project.communityShare ?? 0)
+    });
+
+    for (const issue of [...(project.error?.issues ?? []), ...(share.error?.issues ?? [])]) {
+      errors.push(`${draft.where}: ${issue.message}`);
+    }
+
+    if (draft.tasks.length > MAX_TASKS_PER_PROJECT) {
+      errors.push(`${draft.where}: no máximo ${MAX_TASKS_PER_PROJECT} tarefas por projeto.`);
+      continue;
+    }
+
+    const tasks: ImportedTask[] = [];
+    for (const { where, task } of draft.tasks) {
+      const parsed = projectTaskSchema.safeParse({
+        ...task,
+        capacity: asText(task.capacity),
+        percent: asText(task.percent)
+      });
+
+      if (parsed.success) tasks.push(parsed.data);
+      else errors.push(`${where}: ${parsed.error.issues[0].message}`);
+    }
+
+    if (project.success && share.success) {
+      projects.push({ ...project.data, communityShare: share.data.communityShare, tasks });
+    }
+  }
+
+  return errors.length > 0 ? fail(...errors) : { ok: true, projects };
+}
