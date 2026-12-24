@@ -39,6 +39,7 @@
     <div data-sveltekit-reload class="flex flex-col items-start gap-3">
       <Button href={exportAll}>Baixar tudo em JSON</Button>
       <ul class="flex flex-wrap gap-x-5">
+        <li><a class={link} href="{exportPath}?format=xml">Tudo em XML</a></li>
         <li><a class={link} href="{exportPath}?format=csv&data=projects">Projetos (CSV)</a></li>
         <li>
           <a class={link} href="{exportPath}?format=csv&data=communities">Comunidades (CSV)</a>
@@ -105,13 +106,13 @@
             id="import-file"
             type="file"
             name="file"
-            accept=".json,.csv"
+            accept=".json,.csv,.xml"
             required
             aria-describedby="import-hint"
             class="w-full max-w-full rounded-item border-thin border-field bg-white p-1.5 text-label text-navy-900 file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-full file:border-0 file:bg-blue-50 file:px-4 file:font-bold file:text-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
           />
           <p id="import-hint" class="text-meta break-words text-gray-600">
-            JSON ou CSV, até 256 KB. Colunas do CSV: {PROJECT_COLUMNS.join(', ')}.
+            JSON, CSV ou XML, até 256 KB. Colunas do CSV: {PROJECT_COLUMNS.join(', ')}.
           </p>
         </div>
         <Button type="submit" disabled={sending}>Importar</Button>

@@ -37,6 +37,47 @@ describe('parseImport', () => {
     });
   });
 
+  it('reads and validates projects and tasks from XML', () => {
+    expect(
+      parseImport(
+        `<?xml version="1.0" encoding="UTF-8"?>
+          <arenium><projects><project>
+            <title>P</title><description>D</description><communityShare>60</communityShare>
+            <tasks><task><title>T</title><description>Desc</description><stack>S</stack><capacity>2</capacity><percent>20</percent></task></tasks>
+          </project></projects></arenium>`,
+        'xml'
+      )
+    ).toEqual({
+      ok: true,
+      projects: [
+        {
+          title: 'P',
+          description: 'D',
+          communityShare: 60,
+          tasks: [{ title: 'T', description: 'Desc', stack: 'S', capacity: 2, percent: 20 }]
+        }
+      ]
+    });
+
+    expect(
+      parseImport(
+        '<arenium><projects><project><title></title><description>D</description><communityShare>60</communityShare><tasks/></project></projects></arenium>',
+        'xml'
+      )
+    ).toMatchObject({ ok: false });
+  });
+
+  it('refuses XML entities and files without a projects list', () => {
+    expect(
+      parseImport('<!DOCTYPE arenium [<!ENTITY x "D">]><arenium><projects/></arenium>', 'xml')
+    ).toMatchObject({ ok: false });
+    expect(
+      parseImport('<arenium><profile><name>A</name></profile></arenium>', 'xml')
+    ).toMatchObject({
+      ok: false
+    });
+  });
+
   it('groups the CSV rows of the same project in legacy files without projectId', () => {
     const result = csv('P,D,60,T1,d,s,1,20', 'P,D,60,T2,d,s,1,20', 'Q,D,,,,,,');
 

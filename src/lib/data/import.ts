@@ -199,10 +199,101 @@ function draftsFromCsv(text: string): Draft[] | string {
   return drafts;
 }
 
+function stripXmlDeclaration(text: string): string {
+  return text
+    .replace(/^\uFEFF/, '')
+    .replace(/^\s*<\?xml[^>]*>\s*/i, '')
+    .trim();
+}
+
+function decodeXml(value: string): string {
+  return value
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => codePointFromXml(Number.parseInt(hex, 16)))
+    .replace(/&#([0-9]+);/g, (_, decimal: string) => codePointFromXml(Number.parseInt(decimal, 10)))
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&gt;/g, '>')
+    .replace(/&lt;/g, '<')
+    .replace(/&amp;/g, '&');
+}
+
+function codePointFromXml(codePoint: number): string {
+  try {
+    return String.fromCodePoint(codePoint);
+  } catch {
+    return '\uFFFD';
+  }
+}
+
+function xmlTagContent(text: string, tag: string): string | null {
+  const match = text.match(new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${tag}>`, 'i'));
+  return match ? decodeXml(match[1].trim()) : null;
+}
+
+function xmlTagBlocks(text: string, tag: string): string[] {
+  return [...text.matchAll(new RegExp(`<${tag}(?:\\s[^>]*)?>[\\s\\S]*?<\\/${tag}>`, 'gi'))].map(
+    (match) => match[0]
+  );
+}
+
+function draftsFromXml(text: string): Draft[] | string {
+  const xml = stripXmlDeclaration(text);
+
+  if (!xml) return 'O arquivo não é um XML válido.';
+  if (/<!DOCTYPE/i.test(xml) || /<!ENTITY/i.test(xml)) {
+    return 'O arquivo XML não pode declarar entidades ou DTD.';
+  }
+  const root = /^<([\w:-]+)(?:\s[^>]*)?>[\s\S]*<\/([\w:-]+)>$/u.exec(xml);
+  if (!root || root[1] !== root[2]) {
+    return 'O arquivo não é um XML válido.';
+  }
+
+  let projectsXml = xmlTagContent(xml, 'projects');
+  if (projectsXml === null) {
+    const directProjects = xmlTagBlocks(xml, 'project');
+    if (directProjects.length > 0) projectsXml = directProjects.join('');
+  }
+  if (projectsXml === null) return 'O XML precisa ter uma lista "projects".';
+
+  const projects = xmlTagBlocks(projectsXml, 'project');
+  if (projects.length === 0) return 'O XML não tem nenhum projeto.';
+
+  return projects.map((projectXml, index) => {
+    const project: Record<string, unknown> = {
+      title: xmlTagContent(projectXml, 'title') ?? '',
+      description: xmlTagContent(projectXml, 'description') ?? '',
+      communityShare: xmlTagContent(projectXml, 'communityShare') ?? '0'
+    };
+    const tasksXml = xmlTagContent(projectXml, 'tasks') ?? '';
+    const tasks = xmlTagBlocks(tasksXml, 'task');
+
+    return {
+      where: `Projeto ${index + 1}`,
+      project,
+      tasks: tasks.map((taskXml, position) => ({
+        where: `Projeto ${index + 1}, tarefa ${position + 1}`,
+        task: {
+          title: xmlTagContent(taskXml, 'title') ?? '',
+          description: xmlTagContent(taskXml, 'description') ?? '',
+          stack: xmlTagContent(taskXml, 'stack') ?? '',
+          capacity: xmlTagContent(taskXml, 'capacity') ?? '',
+          percent: xmlTagContent(taskXml, 'percent') ?? ''
+        }
+      }))
+    };
+  });
+}
+
 // Validates the whole file before anything is written: either every line is right, or nothing
 // is imported and the person sees what to fix.
-export function parseImport(text: string, format: 'json' | 'csv'): ParsedImport {
-  const drafts = format === 'json' ? draftsFromJson(text) : draftsFromCsv(text);
+export function parseImport(text: string, format: 'json' | 'csv' | 'xml'): ParsedImport {
+  const drafts =
+    format === 'json'
+      ? draftsFromJson(text)
+      : format === 'csv'
+        ? draftsFromCsv(text)
+        : draftsFromXml(text);
 
   if (typeof drafts === 'string') return fail(drafts);
   if (drafts.length === 0) return fail('O arquivo não tem nenhum projeto.');

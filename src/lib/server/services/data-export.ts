@@ -69,6 +69,45 @@ export type CsvDataset = (typeof CSV_DATASETS)[number];
 
 const iso = (date: Date | null) => date?.toISOString() ?? null;
 
+function escapeXml(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  return String(value)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&apos;');
+}
+
+export function toUserXml(data: UserData): string {
+  const profile = data.profile;
+  const communities = data.communities
+    .map(
+      (community) =>
+        `    <community><name>${escapeXml(community.name)}</name><role>${escapeXml(community.role)}</role><status>${escapeXml(community.status)}</status><joinedAt>${escapeXml(iso(community.joinedAt))}</joinedAt></community>`
+    )
+    .join('\n');
+  const messages = data.messages
+    .map(
+      (message) =>
+        `    <message><community>${escapeXml(message.community)}</community><createdAt>${escapeXml(iso(message.createdAt))}</createdAt><content>${escapeXml(message.content)}</content></message>`
+    )
+    .join('\n');
+  const projects = data.projects
+    .map((project) => {
+      const tasks = project.tasks
+        .map(
+          (task) =>
+            `        <task><title>${escapeXml(task.title)}</title><description>${escapeXml(task.description)}</description><stack>${escapeXml(task.stack)}</stack><capacity>${escapeXml(task.capacity)}</capacity><percent>${escapeXml(task.percent)}</percent></task>`
+        )
+        .join('\n');
+      return `    <project><projectId>${escapeXml(project.id)}</projectId><title>${escapeXml(project.title)}</title><description>${escapeXml(project.description)}</description><community>${escapeXml(project.community)}</community><status>${escapeXml(project.status)}</status><communityShare>${escapeXml(project.communityShare)}</communityShare><createdAt>${escapeXml(iso(project.createdAt))}</createdAt><tasks>\n${tasks}\n      </tasks></project>`;
+    })
+    .join('\n');
+
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<arenium>\n  <profile><name>${escapeXml(profile.name)}</name><email>${escapeXml(profile.email)}</email><createdAt>${escapeXml(iso(profile.createdAt))}</createdAt></profile>\n  <communities>\n${communities}\n  </communities>\n  <messages>\n${messages}\n  </messages>\n  <projects>\n${projects}\n  </projects>\n</arenium>\n`;
+}
+
 // A CSV is one table, so each kind of data is its own file.
 export function toDatasetCsv(data: UserData, dataset: CsvDataset): string {
   switch (dataset) {

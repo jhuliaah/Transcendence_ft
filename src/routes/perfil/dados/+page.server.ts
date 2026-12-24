@@ -40,8 +40,8 @@ export const actions: Actions = {
     }
 
     const extension = file.name.toLowerCase().split('.').pop();
-    if (extension !== 'json' && extension !== 'csv') {
-      return refuse(400, 'Envie um arquivo .json ou .csv.');
+    if (extension !== 'json' && extension !== 'csv' && extension !== 'xml') {
+      return refuse(400, 'Envie um arquivo .json, .csv ou .xml.');
     }
 
     const parsed = parseImport(await file.text(), extension);
