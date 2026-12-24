@@ -1,12 +1,14 @@
 import type { ImportedProject } from '../../data/import';
 import { getPrisma } from '../db';
 import { lockCommunity, lockMembership } from './community-lifecycle';
+import { recordCommunityEvent } from './community-event';
+import { createNotifications } from './notification';
 
 export type ImportResult =
   { ok: true; projects: number; tasks: number } | { ok: false; error: 'not_member' };
 
 // Creates drafts of the person who imports, in a community where they could create them by
-// hand. All in one transaction: a failure leaves nothing behind.
+// hand. Projects, event history and notifications are committed in the same transaction.
 export async function importProjects(
   userId: string,
   communityId: string,
@@ -16,9 +18,18 @@ export async function importProjects(
     async (tx) => {
       await lockCommunity(tx, communityId, 'SHARE');
       await lockMembership(tx, communityId, userId);
+
       const membership = await tx.communityMembership.findFirst({
-        where: { communityId, userId, status: 'ACTIVE', community: { deletedAt: null } },
-        select: { id: true }
+        where: {
+          communityId,
+          userId,
+          status: 'ACTIVE',
+          community: { deletedAt: null }
+        },
+        select: {
+          id: true,
+          community: { select: { name: true } }
+        }
       });
 
       if (!membership) return { ok: false, error: 'not_member' } as const;
@@ -26,9 +37,10 @@ export async function importProjects(
       // One millisecond apart, so the lists keep the order of the file.
       const start = Date.now();
       let tasks = 0;
+      const createdProjectIds: string[] = [];
 
       for (const [index, project] of projects.entries()) {
-        await tx.project.create({
+        const created = await tx.project.create({
           data: {
             communityId,
             authorId: userId,
@@ -42,12 +54,56 @@ export async function importProjects(
                 createdAt: new Date(start + position)
               }))
             }
-          }
+          },
+          select: { id: true }
         });
+
+        createdProjectIds.push(created.id);
         tasks += project.tasks.length;
       }
 
-      return { ok: true, projects: projects.length, tasks } as const;
+      if (createdProjectIds.length > 0) {
+        const event = await recordCommunityEvent(tx, {
+          communityId,
+          actorId: userId,
+          type: 'PROJECTS_IMPORTED',
+          entityType: 'PROJECT',
+          entityId: createdProjectIds[0],
+          payload: {
+            projectCount: createdProjectIds.length,
+            taskCount: tasks,
+            projectIds: createdProjectIds
+          }
+        });
+
+        const recipients = await tx.communityMembership.findMany({
+          where: {
+            communityId,
+            status: 'ACTIVE',
+            userId: { not: userId }
+          },
+          select: { userId: true }
+        });
+
+        const projectWord = createdProjectIds.length === 1 ? 'projeto' : 'projetos';
+        const message = `${createdProjectIds.length} ${projectWord} foram importados para a comunidade "${membership.community.name}".`;
+
+        await createNotifications(tx, {
+          userIds: recipients.map((recipient) => recipient.userId),
+          type: 'PROJECTS_IMPORTED',
+          title: 'Projetos importados',
+          message,
+          eventKey: `community-event:${event.id}`,
+          resourceType: 'community',
+          resourceId: communityId
+        });
+      }
+
+      return {
+        ok: true,
+        projects: projects.length,
+        tasks
+      } as const;
     },
     { timeout: 20_000 }
   );

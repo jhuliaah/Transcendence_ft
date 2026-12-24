@@ -30,6 +30,7 @@ export async function exportUserData(userId: string) {
       where: { authorId: userId },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       select: {
+        id: true,
         title: true,
         description: true,
         status: true,
@@ -88,7 +89,7 @@ export function toDatasetCsv(data: UserData, dataset: CsvDataset): string {
       );
     case 'projects':
       return toCsv(
-        [...PROJECT_COLUMNS, 'community', 'status'],
+        [...PROJECT_COLUMNS, 'projectId', 'community', 'status'],
         data.projects.flatMap((p) =>
           (p.tasks.length > 0 ? p.tasks : [null]).map((task) => [
             p.title,
@@ -99,6 +100,7 @@ export function toDatasetCsv(data: UserData, dataset: CsvDataset): string {
             task?.stack ?? '',
             task?.capacity ?? '',
             task?.percent ?? '',
+            p.id,
             p.community,
             p.status
           ])

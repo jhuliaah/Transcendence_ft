@@ -20,6 +20,8 @@ export const PROJECT_COLUMNS = [
   'percent'
 ] as const;
 
+const PROJECT_ID_COLUMN = 'projectId';
+
 export type ImportedTask = {
   title: string;
   description: string;
@@ -85,29 +87,100 @@ function draftsFromCsv(text: string): Draft[] | string {
   const rows = parseCsv(text);
   if (!rows || rows.length === 0) return 'O arquivo não é um CSV válido.';
 
-  const [header, ...lines] = rows;
+  const [rawHeader, ...lines] = rows;
+
+  const header = rawHeader.map((column) => column.trim());
+
+  if (header.some((column) => column.length === 0)) {
+    return 'O cabeçalho do CSV contém uma coluna sem nome.';
+  }
+
+  if (new Set(header).size !== header.length) {
+    return 'O cabeçalho do CSV contém colunas duplicadas.';
+  }
+
   const missing = PROJECT_COLUMNS.filter((column) => !header.includes(column));
   if (missing.length > 0) return `Faltam colunas no CSV: ${missing.join(', ')}.`;
 
-  const drafts = new Map<string, Draft>();
+  // New exports include projectId, which distinguishes projects even when their content is equal.
+  // Older CSV files without this column remain supported using consecutive matching rows.
+  const hasProjectId = header.includes(PROJECT_ID_COLUMN);
+  const projectIdIndex = header.indexOf(PROJECT_ID_COLUMN);
 
-  lines.forEach((line, index) => {
-    const cell = (column: (typeof PROJECT_COLUMNS)[number]) => line[header.indexOf(column)] ?? '';
+  const drafts: Draft[] = [];
+  const draftsById = new Map<string, Draft>();
+
+  let previousLegacyKey: string | null = null;
+  let previousLegacyDraft: Draft | null = null;
+
+  for (const [index, line] of lines.entries()) {
     const where = `Linha ${index + 2}`;
-    const key = JSON.stringify([cell('projectTitle'), cell('projectDescription')]);
-    let draft = drafts.get(key);
 
-    if (!draft) {
-      draft = {
-        where,
-        project: {
-          title: cell('projectTitle'),
-          description: cell('projectDescription'),
-          communityShare: cell('communityShare') || '0'
-        },
-        tasks: []
-      };
-      drafts.set(key, draft);
+    if (line.length !== header.length) {
+      return `${where}: a linha contém ${line.length} coluna(s), mas o cabeçalho contém ${header.length}.`;
+    }
+
+    const cell = (column: string) => line[header.indexOf(column)] ?? '';
+
+    const title = cell('projectTitle');
+    const description = cell('projectDescription');
+    const communityShare = cell('communityShare') || '0';
+
+    let draft: Draft | undefined;
+
+    if (hasProjectId) {
+      const projectId = line[projectIdIndex];
+
+      if (!projectId) {
+        return `${where}: informe o identificador do projeto (projectId).`;
+      }
+
+      draft = draftsById.get(projectId);
+
+      if (draft) {
+        const sameProject =
+          draft.project.title === title &&
+          draft.project.description === description &&
+          draft.project.communityShare === communityShare;
+
+        if (!sameProject) {
+          return `${where}: os dados do projeto não correspondem às outras linhas com o mesmo projectId.`;
+        }
+      } else {
+        draft = {
+          where,
+          project: {
+            title,
+            description,
+            communityShare
+          },
+          tasks: []
+        };
+
+        draftsById.set(projectId, draft);
+        drafts.push(draft);
+      }
+    } else {
+      const legacyKey = JSON.stringify([title, description, communityShare]);
+
+      if (legacyKey === previousLegacyKey && previousLegacyDraft) {
+        draft = previousLegacyDraft;
+      } else {
+        draft = {
+          where,
+          project: {
+            title,
+            description,
+            communityShare
+          },
+          tasks: []
+        };
+
+        drafts.push(draft);
+      }
+
+      previousLegacyKey = legacyKey;
+      previousLegacyDraft = draft;
     }
 
     const task = {
@@ -117,10 +190,13 @@ function draftsFromCsv(text: string): Draft[] | string {
       capacity: cell('capacity'),
       percent: cell('percent')
     };
-    if (Object.values(task).some((value) => value !== '')) draft.tasks.push({ where, task });
-  });
 
-  return [...drafts.values()];
+    if (Object.values(task).some((value) => value !== '')) {
+      draft.tasks.push({ where, task });
+    }
+  }
+
+  return drafts;
 }
 
 // Validates the whole file before anything is written: either every line is right, or nothing
