@@ -1,5 +1,8 @@
 import { getPrisma } from '../db';
 
+import type { Prisma } from '../generated/prisma/client';
+import { PAGE_SIZE, type CommunitySearch } from '../../schemas/community-search';
+
 import type {
   CommunityDetails,
   CommunityListItem,
@@ -57,8 +60,6 @@ export async function listPublicCommunities(
   viewerId: string | null,
   query = ''
 ): Promise<CommunityListItem[]> {
-  const now = new Date();
-
   const communities = await getPrisma().community.findMany({
     where: {
       visibility: 'PUBLIC',
@@ -66,30 +67,118 @@ export async function listPublicCommunities(
       ...(query && { name: { contains: query, mode: 'insensitive' as const } })
     },
     orderBy: { createdAt: 'desc' },
-    select: {
-      id: true,
-      name: true,
-      description: true,
-      ...activeMemberCount,
-      // Sem login, o filtro por um id vazio não encontra nada: viewerId null → listas vazias.
-      memberships: {
-        where: { userId: viewerId ?? '' },
-        select: { status: true, role: true }
-      },
-      invitations: {
-        where: { invitedUserId: viewerId ?? '', status: 'PENDING', expiresAt: { gt: now } },
-        select: { id: true }
-      }
-    }
+    select: listSelect(viewerId)
   });
 
-  return communities.map((community) => ({
+  return communities.map(toListItem);
+}
+
+function listSelect(viewerId: string | null) {
+  return {
+    id: true,
+    name: true,
+    description: true,
+    ...activeMemberCount,
+    // Sem login, o filtro por um id vazio não encontra nada: viewerId null → listas vazias.
+    memberships: {
+      where: { userId: viewerId ?? '' },
+      select: { status: true, role: true }
+    },
+    invitations: {
+      where: { invitedUserId: viewerId ?? '', status: 'PENDING', expiresAt: { gt: new Date() } },
+      select: { id: true }
+    }
+  } satisfies Prisma.CommunitySelect;
+}
+
+type ListRow = Prisma.CommunityGetPayload<{ select: ReturnType<typeof listSelect> }>;
+
+function toListItem(community: ListRow): CommunityListItem {
+  return {
     id: community.id,
     name: community.name,
     description: community.description,
     memberCount: community._count.memberships,
     participation: toParticipation(community.memberships[0], community.invitations.length > 0)
-  }));
+  };
+}
+
+export type CommunitySearchResult = {
+  communities: CommunityListItem[];
+  total: number;
+  page: number;
+  pageCount: number;
+};
+
+function searchWhere(viewerId: string | null, search: CommunitySearch): Prisma.CommunityWhereInput {
+  const contains = { contains: search.q, mode: 'insensitive' as const };
+  const activeViewer = { userId: viewerId ?? '', status: 'ACTIVE' as const };
+
+  return {
+    // Private and removed communities never appear, whatever the filters.
+    visibility: 'PUBLIC',
+    deletedAt: null,
+    ...(search.q && { OR: [{ name: contains }, { description: contains }] }),
+    ...(search.entry !== 'all' && { joinPolicy: search.entry === 'open' ? 'OPEN' : 'APPROVAL' }),
+    // Visitors take part in nothing, so the filter only applies to who is logged in.
+    ...(viewerId && search.mine === 'member' && { memberships: { some: activeViewer } }),
+    ...(viewerId && search.mine === 'other' && { memberships: { none: activeViewer } })
+  };
+}
+
+// The ids of one page, by number of active members. Prisma cannot order by a filtered count,
+// so the matching ids and their counts are read and ordered here.
+async function idsByMembers(where: Prisma.CommunityWhereInput, skip: number): Promise<string[]> {
+  const rows = await getPrisma().community.findMany({
+    where,
+    select: { id: true, name: true, ...activeMemberCount }
+  });
+
+  return rows
+    .sort(
+      (a, b) =>
+        b._count.memberships - a._count.memberships ||
+        a.name.localeCompare(b.name, 'pt-BR') ||
+        a.id.localeCompare(b.id)
+    )
+    .slice(skip, skip + PAGE_SIZE)
+    .map((row) => row.id);
+}
+
+export async function searchPublicCommunities(
+  viewerId: string | null,
+  search: CommunitySearch
+): Promise<CommunitySearchResult> {
+  const prisma = getPrisma();
+  const where = searchWhere(viewerId, search);
+  const total = await prisma.community.count({ where });
+  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  // A page past the end shows the last one.
+  const page = Math.min(search.page, pageCount);
+  const skip = (page - 1) * PAGE_SIZE;
+  const select = listSelect(viewerId);
+
+  let rows: ListRow[];
+
+  if (search.sort === 'members') {
+    const ids = await idsByMembers(where, skip);
+    const found = await prisma.community.findMany({ where: { id: { in: ids } }, select });
+    rows = ids.flatMap((id) => found.filter((row) => row.id === id));
+  } else {
+    rows = await prisma.community.findMany({
+      where,
+      // The id breaks ties, so a community never appears on two pages.
+      orderBy:
+        search.sort === 'name'
+          ? [{ name: 'asc' }, { id: 'asc' }]
+          : [{ createdAt: 'desc' }, { id: 'asc' }],
+      skip,
+      take: PAGE_SIZE,
+      select
+    });
+  }
+
+  return { communities: rows.map(toListItem), total, page, pageCount };
 }
 
 export async function getCommunityDetails(
