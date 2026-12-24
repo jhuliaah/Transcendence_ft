@@ -187,6 +187,15 @@ function otherPerson<T>(userId: string, row: { userAId: string; userA: T; userB:
   return row.userAId === userId ? row.userB : row.userA;
 }
 
+export async function listFriendIds(userId: string): Promise<string[]> {
+  const rows = await getPrisma().friendship.findMany({
+    where: { status: 'ACCEPTED', OR: [{ userAId: userId }, { userBId: userId }] },
+    select: { userAId: true, userBId: true }
+  });
+
+  return rows.map((row) => (row.userAId === userId ? row.userBId : row.userAId));
+}
+
 export async function listFriends(userId: string): Promise<FriendSummary[]> {
   const rows = await getPrisma().friendship.findMany({
     where: { status: 'ACCEPTED', OR: [{ userAId: userId }, { userBId: userId }] },

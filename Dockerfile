@@ -25,6 +25,8 @@ RUN npm ci --omit=dev --omit=optional --ignore-scripts
 FROM node:24-alpine AS production
 
 ENV NODE_ENV=production
+# adapter-node refuses bodies above 512 KB by default; a profile photo may have 2 MB.
+ENV BODY_SIZE_LIMIT=3M
 
 WORKDIR /app
 

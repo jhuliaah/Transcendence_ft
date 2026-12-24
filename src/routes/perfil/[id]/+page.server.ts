@@ -12,6 +12,7 @@ import {
   type FriendshipError,
   type FriendshipResult
 } from '../../../lib/server/services/friendship';
+import { refreshPresenceBetween } from '../../../lib/server/chat/presence';
 
 export const load: PageServerLoad = async ({ locals, params }) => {
   if (!locals.user) {
@@ -69,6 +70,7 @@ function action(service: Service) {
       return fail(status, { message: ERROR_MESSAGES[result.error] });
     }
 
+    refreshPresenceBetween(locals.user.id, params.id ?? '', result.relation === 'friends');
     return { relation: result.relation };
   };
 }

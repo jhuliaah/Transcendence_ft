@@ -8,6 +8,8 @@ export type ConnectionState = {
   sessionExpiresAt: Date;
   // Communities this connection joined.
   rooms: Set<string>;
+  // True once the connection asked to be told about its friends.
+  watchesPresence?: boolean;
   // Set to false before each ping; a pong sets it back to true.
   isAlive: boolean;
 };
