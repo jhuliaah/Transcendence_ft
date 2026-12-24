@@ -3,8 +3,31 @@ import { PROJECT_COLUMNS, parseImport } from './import';
 
 const task = { title: 'T', description: 'D', stack: 'S', capacity: 2, percent: 40 };
 const json = (...projects: unknown[]) => parseImport(JSON.stringify({ projects }), 'json');
+
 const csv = (...lines: string[]) =>
   parseImport([PROJECT_COLUMNS.join(','), ...lines].join('\n'), 'csv');
+
+const csvWithProjectId = (...lines: string[]) =>
+  parseImport([[...PROJECT_COLUMNS, 'projectId'].join(','), ...lines].join('\n'), 'csv');
+
+const projectRow = (
+  title: string,
+  description: string,
+  share: number,
+  taskTitle: string,
+  projectId: string
+) =>
+  [
+    title,
+    description,
+    String(share),
+    taskTitle,
+    taskTitle ? 'Descrição da tarefa' : '',
+    taskTitle ? 'Stack' : '',
+    taskTitle ? '2' : '',
+    taskTitle ? '20' : '',
+    projectId
+  ].join(',');
 
 describe('parseImport', () => {
   it('reads projects and tasks from JSON', () => {
@@ -14,7 +37,7 @@ describe('parseImport', () => {
     });
   });
 
-  it('groups the CSV rows of the same project', () => {
+  it('groups the CSV rows of the same project in legacy files without projectId', () => {
     const result = csv('P,D,60,T1,d,s,1,20', 'P,D,60,T2,d,s,1,20', 'Q,D,,,,,,');
 
     expect(result).toMatchObject({
@@ -26,10 +49,89 @@ describe('parseImport', () => {
     });
   });
 
-  it('refuses the whole file and says where each problem is', () => {
+  it('keeps distinct projects with the same title and description when their IDs differ', () => {
+    const result = csvWithProjectId(
+      projectRow('P', 'D', 60, 'T1', 'project-1'),
+      projectRow('P', 'D', 60, 'T2', 'project-2')
+    );
+
+    expect(result).toMatchObject({
+      ok: true,
+      projects: [
+        { title: 'P', description: 'D', tasks: [{ title: 'T1' }] },
+        { title: 'P', description: 'D', tasks: [{ title: 'T2' }] }
+      ]
+    });
+  });
+
+  it('groups rows with the same project ID into one project', () => {
+    const result = csvWithProjectId(
+      projectRow('P', 'D', 60, 'T1', 'project-1'),
+      projectRow('P', 'D', 60, 'T2', 'project-1')
+    );
+
+    expect(result).toMatchObject({
+      ok: true,
+      projects: [{ title: 'P', tasks: [{ title: 'T1' }, { title: 'T2' }] }]
+    });
+  });
+
+  it('refuses rows with the same project ID but inconsistent project data', () => {
+    const result = csvWithProjectId(
+      projectRow('P', 'D', 60, 'T1', 'project-1'),
+      projectRow('Outro título', 'D', 60, 'T2', 'project-1')
+    );
+
+    expect(result).toMatchObject({ ok: false });
+    expect(!result.ok && result.errors[0]).toMatch(/Linha 3:.*mesmo projectId/);
+  });
+
+  it('requires a project ID when the column is present', () => {
+    const result = csvWithProjectId(projectRow('P', 'D', 60, 'T1', ''));
+
+    expect(result).toMatchObject({ ok: false });
+    expect(!result.ok && result.errors[0]).toMatch(/projectId/);
+  });
+
+  it('refuses duplicate CSV headers', () => {
+    const result = parseImport(
+      [...PROJECT_COLUMNS, 'projectTitle'].join(',') + '\n' + 'P,D,60,T,d,s,1,20,P',
+      'csv'
+    );
+
+    expect(result).toMatchObject({ ok: false });
+    expect(!result.ok && result.errors[0]).toMatch(/colunas duplicadas/);
+  });
+
+  it('refuses blank CSV headers', () => {
+    const result = parseImport(
+      ['projectTitle', '', ...PROJECT_COLUMNS.slice(1)].join(',') + '\n' + 'P,,D,60,T,d,s,1,20',
+      'csv'
+    );
+
+    expect(result).toMatchObject({ ok: false });
+    expect(!result.ok && result.errors[0]).toMatch(/coluna sem nome/);
+  });
+
+  it('refuses rows with fewer columns than the header', () => {
+    const result = csv('P,D,60,T,d,s,1');
+
+    expect(result).toMatchObject({ ok: false });
+    expect(!result.ok && result.errors[0]).toMatch(/Linha 2:.*cabeçalho contém 8/);
+  });
+
+  it('refuses rows with more columns than the header', () => {
+    const result = csv('P,D,60,T,d,s,1,20,extra');
+
+    expect(result).toMatchObject({ ok: false });
+    expect(!result.ok && result.errors[0]).toMatch(/Linha 2:.*cabeçalho contém 8/);
+  });
+
+  it('refuses the whole file and says where each validation problem is', () => {
     const result = csv('P,D,60,T1,d,s,1,20', 'P,D,60,T2,d,s,muitos,20', ',D,,,,,,');
 
     expect(result.ok).toBe(false);
+
     expect(!result.ok && result.errors).toEqual([
       expect.stringMatching(/^Linha 3: Capacidade/),
       expect.stringMatching(/^Linha 4: Informe o título/)
