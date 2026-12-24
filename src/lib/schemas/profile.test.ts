@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { completeProfileSchema } from './profile';
+import { completeProfileSchema, emailNotificationsSchema, friendAnswerSchema } from './profile';
 
 describe('completeProfileSchema', () => {
   it('accepts a name and trims it', () => {
@@ -34,6 +34,37 @@ describe('completeProfileSchema', () => {
 
     if (result.success) {
       expect(result.data).toEqual({ name: 'Júlia' });
+    }
+  });
+});
+
+describe('friendAnswerSchema', () => {
+  it('accepts an id and trims it', () => {
+    const result = friendAnswerSchema.safeParse({ userId: '  cmuser00000000000000001 ' });
+
+    expect(result.success).toBe(true);
+
+    if (result.success) {
+      expect(result.data.userId).toBe('cmuser00000000000000001');
+    }
+  });
+
+  it('refuses a missing value, an empty one and something that is not an id', () => {
+    for (const userId of [null, undefined, '', '   ', 'user-1', 'a'.repeat(19), 'a'.repeat(41)]) {
+      expect(friendAnswerSchema.safeParse({ userId }).success).toBe(false);
+    }
+  });
+});
+
+describe('emailNotificationsSchema', () => {
+  it('turns the text of the switch into a boolean', () => {
+    expect(emailNotificationsSchema.parse({ enabled: 'true' })).toEqual({ enabled: true });
+    expect(emailNotificationsSchema.parse({ enabled: 'false' })).toEqual({ enabled: false });
+  });
+
+  it('refuses any other value', () => {
+    for (const enabled of [null, undefined, '', 'maybe', 'TRUE', '1', true]) {
+      expect(emailNotificationsSchema.safeParse({ enabled }).success).toBe(false);
     }
   });
 });

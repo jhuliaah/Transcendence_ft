@@ -1,0 +1,5 @@
+-- AlterEnum
+ALTER TYPE "ProjectStatus" ADD VALUE 'VOTING';
+ALTER TYPE "ProjectStatus" ADD VALUE 'APPROVED';
+ALTER TYPE "ProjectStatus" ADD VALUE 'REJECTED';
+ALTER TYPE "ProjectStatus" ADD VALUE 'EXECUTION';

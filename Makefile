@@ -16,7 +16,7 @@ TEST_DATABASE_URL := postgresql://test:test@localhost:5434/transcendence_test?sc
 .PHONY: test test-integration test-watch test-e2e test-all verify test-e2e-verify
 
 # Compose and database targets
-.PHONY: compose-up compose-down compose-logs db-migrate prisma-generate
+.PHONY: load-test compose-up compose-down compose-logs db-migrate prisma-generate
 
 help: ## List available commands
 	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z0-9_-]+:.*##/ {printf "  make %-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -74,6 +74,9 @@ clean: ## Remove generated build and framework output
 
 clean-deps: ## Remove installed npm dependencies
 	rm -rf node_modules
+
+load-test: ## Run the load test against a separate Docker stack
+	./scripts/load-test.sh
 
 compose-up: ## Build and start app, Nginx, and PostgreSQL
 	$(COMPOSE) up --build -d --wait

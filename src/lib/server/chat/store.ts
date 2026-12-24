@@ -1,8 +1,8 @@
-import { HISTORY_LIMIT } from '../../chat/limits';
+import { HISTORY_LIMIT, HISTORY_KINDS } from '../../chat/limits';
 import type { ChatEvent, EventDraft, Result } from '../../chat/types';
 import { getPrisma } from '../db';
 import type { Prisma } from '../generated/prisma/client';
-import { lockCommunity } from '../services/community-lifecycle';
+import { lockCommunity, lockMembership } from '../services/community-lifecycle';
 
 type EventRow = {
   id: string;
@@ -14,7 +14,7 @@ type EventRow = {
   createdAt: Date;
 };
 
-function toChatEvent(row: EventRow): ChatEvent {
+export function toChatEvent(row: EventRow): ChatEvent {
   return {
     id: row.id,
     seq: row.seq,
@@ -27,13 +27,15 @@ function toChatEvent(row: EventRow): ChatEvent {
   };
 }
 
-// The latest events of a community, oldest first.
+// The latest events of a community that the conversation shows, oldest first: the messages,
+// the proposals (drawn as cards) and the results (drawn as notices). The votes are left out of
+// the history: they would push messages out of the 50, and the card already shows them.
 export async function loadHistory(
   communityId: string,
   limit: number = HISTORY_LIMIT
 ): Promise<ChatEvent[]> {
   const rows = await getPrisma().event.findMany({
-    where: { communityId },
+    where: { communityId, kind: { in: [...HISTORY_KINDS] } },
     orderBy: { seq: 'desc' },
     take: limit
   });
@@ -59,6 +61,7 @@ export async function saveEvent(
       return { ok: false, error: 'not_member' } as const;
     }
 
+    await lockMembership(tx, communityId, authorId);
     const membership = await tx.communityMembership.findFirst({
       where: { userId: authorId, communityId, status: 'ACTIVE' },
       select: { id: true }

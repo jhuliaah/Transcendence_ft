@@ -126,6 +126,29 @@ test.describe('Community chat E2E', () => {
     expect(await alice.page.evaluate(() => (window as { __xss?: boolean }).__xss)).toBeUndefined();
   });
 
+  test('a member removed while the chat is open stops receiving it', async ({ browser }) => {
+    const owner = await signInNewUser(browser);
+    const member = await signInNewUser(browser);
+    const community = await createCommunity([owner.id, member.id]);
+
+    await openChat(owner.page, community.id);
+    await openChat(member.page, community.id);
+
+    await send(owner.page, 'Antes da remoção');
+    await expect(member.page.getByTestId('chat-message')).toContainText(['Antes da remoção']);
+
+    const removal = await owner.page.request.delete(
+      `/communities/${community.id}/members/${member.id}`,
+      { headers: { origin: new URL(owner.page.url()).origin } }
+    );
+    expect(removal.ok()).toBe(true);
+    await expect(member.page.getByTestId('chat-status')).not.toHaveAttribute('data-status', 'live');
+
+    await send(owner.page, 'Depois da remoção');
+    await expect(owner.page.getByTestId('chat-message')).toContainText(['Depois da remoção']);
+    await expect(member.page.getByText('Depois da remoção')).toHaveCount(0);
+  });
+
   test('is not shown to someone who is not a member', async ({ browser }) => {
     const owner = await signInNewUser(browser);
     const outsider = await signInNewUser(browser);

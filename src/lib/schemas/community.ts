@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ID_PATTERN } from '../chat/validate';
 
 export const createCommunitySchema = z.object({
   name: z
@@ -22,7 +23,11 @@ export const updateCommunitySettingsSchema = createCommunitySchema;
 
 export type UpdateCommunitySettingsInput = z.infer<typeof updateCommunitySettingsSchema>;
 export const createCommunityInvitationSchema = z.object({
-  invitedUserId: z.string().trim().min(1, 'Invited user ID is required')
+  invitedUserId: z
+    .string()
+    .trim()
+    .min(1, 'Informe o usuário que será convidado.')
+    .regex(ID_PATTERN, 'Informe um usuário válido.')
 });
 
 export type CreateCommunityInvitationInput = z.infer<typeof createCommunityInvitationSchema>;

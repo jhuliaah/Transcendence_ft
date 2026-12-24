@@ -1,6 +1,6 @@
 import { Prisma } from '../generated/prisma/client';
 import { getPrisma } from '../db';
-import { lockCommunity } from './community-lifecycle';
+import { lockCommunity, lockMembership } from './community-lifecycle';
 import { createNotifications } from './notification';
 
 const INVITATION_VALIDITY_DAYS = 7;
@@ -127,6 +127,7 @@ export async function createCommunityInvitation(
         return { success: false, reason: 'COMMUNITY_NOT_FOUND' };
       }
 
+      await lockMembership(tx, communityId, actorId);
       const actorMembership = await tx.communityMembership.findUnique({
         where: {
           userId_communityId: { userId: actorId, communityId }
@@ -509,6 +510,7 @@ export async function revokeCommunityInvitation(
       return { success: false, reason: 'INVITATION_NOT_FOUND' };
     }
 
+    await lockMembership(tx, invitation.communityId, actorId);
     const actorMembership = await tx.communityMembership.findUnique({
       where: {
         userId_communityId: {
