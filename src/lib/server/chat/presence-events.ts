@@ -8,13 +8,28 @@ import { getConnection } from './state';
 
 export async function handlePresence(socket: WebSocket): Promise<void> {
   const connection = getConnection(socket);
-  // Once per connection, so repeating the message cannot be used to load the database.
-  if (!connection || connection.watchesPresence) return;
 
-  connection.watchesPresence = true;
-  const friends = await listFriendIds(connection.userId);
+  // Ignore duplicate subscriptions and concurrent requests on the same connection.
+  if (!connection || connection.watchesPresence || connection.presenceLoading) return;
 
-  sendToClient(socket, { type: 'presence_snapshot', online: friends.filter(isOnline) });
+  connection.presenceLoading = true;
+
+  try {
+    const friends = await listFriendIds(connection.userId);
+
+    // The connection may have closed while the database query was running.
+    if (getConnection(socket) !== connection) return;
+
+    connection.watchesPresence = true;
+
+    sendToClient(socket, {
+      type: 'presence_snapshot',
+      online: friends.filter(isOnline)
+    });
+  } finally {
+    // A failed query leaves the subscription eligible for another attempt.
+    connection.presenceLoading = false;
+  }
 }
 
 // Called when a connection opens or closes. The status is read after the query, so two quick

@@ -18,10 +18,10 @@ FROM node:24-alpine AS production-deps
 WORKDIR /app
 
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev --omit=optional --ignore-scripts
+RUN npm ci --omit=dev --ignore-scripts
 
 
-#stage 3: Run the application
+# Stage 3: Run the application
 FROM node:24-alpine AS production
 
 ENV NODE_ENV=production

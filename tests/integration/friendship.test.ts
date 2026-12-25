@@ -45,6 +45,15 @@ function friendshipEvents() {
   });
 }
 
+async function countEvents(content: string): Promise<number> {
+  const events = await friendshipEvents();
+  return events.filter((event) => event.content === content).length;
+}
+
+async function countNotifications(userId: string, type: string): Promise<number> {
+  return prisma.notification.count({ where: { userId, type } });
+}
+
 describe('friendship', () => {
   it('goes from request to friends, with one event per action and notifications', async () => {
     expect(await sendFriendRequest(ana.id, beto.id)).toEqual({ ok: true, relation: 'sent' });
@@ -69,6 +78,7 @@ describe('friendship', () => {
       where: { userId: { in: [ana.id, beto.id] } },
       select: { userId: true, type: true, resourceType: true, resourceId: true }
     });
+
     expect(notifications).toEqual(
       expect.arrayContaining([
         { userId: beto.id, type: 'FRIEND_REQUEST', resourceType: 'USER', resourceId: ana.id },
@@ -92,10 +102,12 @@ describe('friendship', () => {
       ok: false,
       error: 'already_received'
     });
+
     expect(await sendFriendRequest(beto.id, ana.id)).toEqual({
       ok: false,
       error: 'already_exists'
     });
+
     expect(
       await prisma.friendship.count({ where: { requesterId: { in: [ana.id, beto.id] } } })
     ).toBe(1);
@@ -109,25 +121,159 @@ describe('friendship', () => {
     ]);
 
     expect(results.filter((result) => result.ok)).toHaveLength(1);
+
     expect(
       await prisma.friendship.count({ where: { requesterId: { in: [ana.id, beto.id] } } })
     ).toBe(1);
-    // The failed attempts left no event behind.
-    expect((await friendshipEvents()).filter((event) => event.content === 'request')).toHaveLength(
-      1
-    );
+
+    expect(await countEvents('request')).toBe(1);
+
+    const notifications = await prisma.notification.findMany({
+      where: { type: 'FRIEND_REQUEST', userId: { in: [ana.id, beto.id] } }
+    });
+
+    expect(notifications).toHaveLength(1);
+  });
+
+  it('allows only one of two simultaneous acceptances', async () => {
+    await sendFriendRequest(ana.id, beto.id);
+
+    const results = await Promise.all([
+      acceptFriendRequest(beto.id, ana.id),
+      acceptFriendRequest(beto.id, ana.id)
+    ]);
+
+    expect(results.filter((result) => result.ok)).toHaveLength(1);
+    expect(results.filter((result) => !result.ok)).toHaveLength(1);
+    expect(results.filter((result) => !result.ok)).toEqual([{ ok: false, error: 'not_allowed' }]);
+
+    expect(await getRelation(ana.id, beto.id)).toBe('friends');
+    expect(await countEvents('accept')).toBe(1);
+    expect(await countNotifications(ana.id, 'FRIEND_ACCEPTED')).toBe(1);
+
+    expect(
+      await prisma.friendship.count({
+        where: {
+          userAId: { in: [ana.id, beto.id] },
+          userBId: { in: [ana.id, beto.id] },
+          status: 'ACCEPTED'
+        }
+      })
+    ).toBe(1);
+  });
+
+  it('allows only one of simultaneous acceptance and cancellation', async () => {
+    await sendFriendRequest(ana.id, beto.id);
+
+    const results = await Promise.all([
+      acceptFriendRequest(beto.id, ana.id),
+      cancelFriendRequest(ana.id, beto.id)
+    ]);
+
+    expect(results.filter((result) => result.ok)).toHaveLength(1);
+    expect(results.filter((result) => !result.ok)).toEqual([{ ok: false, error: 'not_allowed' }]);
+
+    const relation = await getRelation(ana.id, beto.id);
+
+    if (relation === 'friends') {
+      expect(await countEvents('accept')).toBe(1);
+      expect(await countEvents('cancel')).toBe(0);
+      expect(await countNotifications(ana.id, 'FRIEND_ACCEPTED')).toBe(1);
+    } else {
+      expect(relation).toBe('none');
+      expect(await countEvents('accept')).toBe(0);
+      expect(await countEvents('cancel')).toBe(1);
+      expect(await countNotifications(ana.id, 'FRIEND_ACCEPTED')).toBe(0);
+    }
+
+    expect(await countEvents('request')).toBe(1);
+    expect(await countNotifications(beto.id, 'FRIEND_REQUEST')).toBe(1);
+  });
+
+  it('allows only one of simultaneous acceptance and rejection', async () => {
+    await sendFriendRequest(ana.id, beto.id);
+
+    const results = await Promise.all([
+      acceptFriendRequest(beto.id, ana.id),
+      rejectFriendRequest(beto.id, ana.id)
+    ]);
+
+    expect(results.filter((result) => result.ok)).toHaveLength(1);
+    expect(results.filter((result) => !result.ok)).toEqual([{ ok: false, error: 'not_allowed' }]);
+
+    const relation = await getRelation(ana.id, beto.id);
+
+    if (relation === 'friends') {
+      expect(await countEvents('accept')).toBe(1);
+      expect(await countEvents('reject')).toBe(0);
+      expect(await countNotifications(ana.id, 'FRIEND_ACCEPTED')).toBe(1);
+    } else {
+      expect(relation).toBe('none');
+      expect(await countEvents('accept')).toBe(0);
+      expect(await countEvents('reject')).toBe(1);
+      expect(await countNotifications(ana.id, 'FRIEND_ACCEPTED')).toBe(0);
+    }
+
+    expect(await countEvents('request')).toBe(1);
+    expect(await countNotifications(beto.id, 'FRIEND_REQUEST')).toBe(1);
+  });
+
+  it('allows only one of two simultaneous removals', async () => {
+    await sendFriendRequest(ana.id, beto.id);
+    await acceptFriendRequest(beto.id, ana.id);
+
+    const results = await Promise.all([
+      removeFriend(ana.id, beto.id),
+      removeFriend(ana.id, beto.id)
+    ]);
+
+    expect(results.filter((result) => result.ok)).toHaveLength(1);
+    expect(results.filter((result) => !result.ok)).toEqual([{ ok: false, error: 'not_allowed' }]);
+
+    expect(await getRelation(ana.id, beto.id)).toBe('none');
+    expect(await countEvents('remove')).toBe(1);
+    expect(await countEvents('accept')).toBe(1);
+    expect(await countNotifications(ana.id, 'FRIEND_ACCEPTED')).toBe(1);
+
+    expect(
+      await prisma.friendship.count({
+        where: {
+          userAId: { in: [ana.id, beto.id] },
+          userBId: { in: [ana.id, beto.id] }
+        }
+      })
+    ).toBe(0);
   });
 
   it('lets only the right person accept, reject, cancel or remove', async () => {
     await sendFriendRequest(ana.id, beto.id);
 
     // Ana asked: she cannot accept or reject her own request, and Caio has nothing to do with it.
-    expect(await acceptFriendRequest(ana.id, beto.id)).toEqual({ ok: false, error: 'not_allowed' });
-    expect(await rejectFriendRequest(ana.id, beto.id)).toEqual({ ok: false, error: 'not_allowed' });
-    expect(await acceptFriendRequest(caio.id, ana.id)).toEqual({ ok: false, error: 'not_allowed' });
+    expect(await acceptFriendRequest(ana.id, beto.id)).toEqual({
+      ok: false,
+      error: 'not_allowed'
+    });
+
+    expect(await rejectFriendRequest(ana.id, beto.id)).toEqual({
+      ok: false,
+      error: 'not_allowed'
+    });
+
+    expect(await acceptFriendRequest(caio.id, ana.id)).toEqual({
+      ok: false,
+      error: 'not_allowed'
+    });
+
     // Beto received it: he cannot cancel it, and nobody can remove a friendship that does not exist.
-    expect(await cancelFriendRequest(beto.id, ana.id)).toEqual({ ok: false, error: 'not_allowed' });
-    expect(await removeFriend(beto.id, ana.id)).toEqual({ ok: false, error: 'not_allowed' });
+    expect(await cancelFriendRequest(beto.id, ana.id)).toEqual({
+      ok: false,
+      error: 'not_allowed'
+    });
+
+    expect(await removeFriend(beto.id, ana.id)).toEqual({
+      ok: false,
+      error: 'not_allowed'
+    });
 
     expect(await getRelation(ana.id, beto.id)).toBe('sent');
   });
@@ -161,9 +307,7 @@ describe('friendship', () => {
     await cancelFriendRequest(ana.id, beto.id);
     await sendFriendRequest(ana.id, beto.id);
 
-    expect(
-      await prisma.notification.count({ where: { userId: beto.id, type: 'FRIEND_REQUEST' } })
-    ).toBe(2);
+    expect(await countNotifications(beto.id, 'FRIEND_REQUEST')).toBe(2);
   });
 
   it('is refused by the database when the pair is out of order', async () => {
