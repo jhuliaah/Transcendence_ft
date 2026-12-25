@@ -93,6 +93,17 @@ model User {
   friendshipsRequested Friendship[]          @relation("FriendshipRequester")
   projects             Project[]
   proposalVoters       ProposalVoter[]
+  avatar               UserAvatar?
+}
+
+// The uploaded photo, apart from User so that reading a person never loads the file. It lives in
+// the database, so it survives rebuilding the containers without another volume.
+model UserAvatar {
+  userId   String @id
+  mimeType String
+  data     Bytes
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model Session {

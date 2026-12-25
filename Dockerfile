@@ -18,13 +18,15 @@ FROM node:24-alpine AS production-deps
 WORKDIR /app
 
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev --omit=optional --ignore-scripts
+RUN npm ci --omit=dev --ignore-scripts
 
 
-#stage 3: Run the application
+# Stage 3: Run the application
 FROM node:24-alpine AS production
 
 ENV NODE_ENV=production
+# adapter-node refuses bodies above 512 KB by default; a profile photo may have 2 MB.
+ENV BODY_SIZE_LIMIT=3M
 
 WORKDIR /app
 

@@ -1,6 +1,8 @@
 import type { RawData, WebSocket } from 'ws';
 import { handleJoin } from './join';
 import { parseClientMessage } from './parse';
+import { isOnline } from './presence';
+import { announcePresence, handlePresence } from './presence-events';
 import { handlePublish } from './publish';
 import { leaveAllRooms } from './rooms';
 import { sendError } from './send';
@@ -14,6 +16,8 @@ export function onConnection(
   user: AuthenticatedUser,
   session: ConnectionSession
 ): void {
+  const wasOnline = isOnline(user.id);
+
   chatState().connections.set(socket, {
     userId: user.id,
     sessionId: session.id,
@@ -21,6 +25,9 @@ export function onConnection(
     rooms: new Set(),
     isAlive: true
   });
+
+  // Only the first connection changes anything: other tabs find the person already online.
+  if (!wasOnline) void announcePresence(user.id);
 
   socket.on('message', (data, isBinary) => {
     void onClientMessage(socket, data, isBinary);
@@ -55,6 +62,8 @@ export async function onClientMessage(
 
     if (message.type === 'join') {
       await handleJoin(socket, message.communityId);
+    } else if (message.type === 'presence') {
+      await handlePresence(socket);
     } else {
       ref = message.ref;
       await handlePublish(socket, message.event, message.ref);
@@ -71,8 +80,9 @@ export function onClose(socket: WebSocket): void {
   leaveAllRooms(socket);
   state.connections.delete(socket);
 
-  // Forget the rate limit of a user with no connection left.
-  if (connection && ![...state.connections.values()].some((c) => c.userId === connection.userId)) {
+  // With no connection left, the user is offline: tell the friends and forget the rate limit.
+  if (connection && !isOnline(connection.userId)) {
     state.recentPublishes.delete(connection.userId);
+    void announcePresence(connection.userId);
   }
 }
