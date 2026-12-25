@@ -139,6 +139,7 @@ test.describe('UI audit E2E', () => {
         '/notificacoes',
         '/perfil',
         '/perfil/editar',
+        '/perfil/dados',
         `/perfil/${friend.id}`
       ];
 
