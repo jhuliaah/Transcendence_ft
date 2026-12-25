@@ -38,12 +38,18 @@ export type ErrorCode =
 
 // Client -> server. `ref` is a random text the client invents to match an error to a message.
 export type ClientMessage =
-  { type: 'join'; communityId: string } | { type: 'event'; event: EventDraft; ref?: string };
+  | { type: 'join'; communityId: string }
+  | { type: 'event'; event: EventDraft; ref?: string }
+  // Asks who among the friends is online and to be told when that changes.
+  | { type: 'presence' };
 
 // Server -> client.
 export type ServerMessage =
   | { type: 'event'; event: ChatEvent }
   | { type: 'history_end'; communityId: string }
+  // Which friends are online now, then one message for each change.
+  | { type: 'presence_snapshot'; online: string[] }
+  | { type: 'presence'; userId: string; online: boolean }
   | { type: 'error'; code: ErrorCode; message: string; ref?: string };
 
 export type Result<T, E = ErrorCode> = { ok: true; value: T } | { ok: false; error: E };

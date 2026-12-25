@@ -6,6 +6,7 @@ import {
   listReceivedRequests,
   rejectFriendRequest
 } from '../../lib/server/services/friendship';
+import { refreshPresenceBetween } from '../../lib/server/chat/presence';
 
 import { getEmailNotifications, setEmailNotifications } from '../../lib/server/services/profile';
 import { listMyCommunities } from '../../lib/server/services/community-listing';
@@ -72,6 +73,7 @@ function answer(service: Answer) {
       return fail(409, { message: 'Este pedido não está mais disponível.' });
     }
 
+    refreshPresenceBetween(locals.user.id, parsed.data.userId, result.relation === 'friends');
     return { relation: result.relation };
   };
 }

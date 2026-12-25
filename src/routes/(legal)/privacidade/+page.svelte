@@ -36,6 +36,16 @@
     da sua foto de perfil.
   </li>
   <li>
+    <strong>Foto de perfil (opcional):</strong> a imagem que você enviar fica guardada no banco de dados
+    e é vista por quem está conectado ao Arenium. Envie apenas o que aceita mostrar: o arquivo é guardado
+    como veio, inclusive informações que a câmera tenha gravado nele, como o local. Você pode removê-la
+    quando quiser em “Editar perfil”.
+  </li>
+  <li>
+    <strong>Status online:</strong> enquanto você está com o Arenium aberto, os seus amigos veem que você
+    está online. Esse status não é gravado no banco.
+  </li>
+  <li>
     <strong>Login com e-mail e senha:</strong> você pode criar uma conta e entrar usando seu e-mail e
     uma senha. Nunca guardamos a senha original; armazenamos apenas o hash gerado com Argon2id, que não
     permite recuperar essa senha.

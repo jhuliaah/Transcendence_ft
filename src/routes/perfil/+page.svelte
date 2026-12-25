@@ -3,6 +3,7 @@
   import { invalidateAll } from '$app/navigation';
   import { resolve } from '$app/paths';
   import CommunitySeal from '#lib/components/community/CommunitySeal.svelte';
+  import OnlineStatus from '#lib/components/profile/OnlineStatus.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Avatar from '#lib/components/ui/Avatar.svelte';
   import Button from '#lib/components/ui/Button.svelte';
@@ -50,7 +51,7 @@
 <main class="mx-auto flex w-full max-w-page flex-col gap-8 px-5 pt-9 pb-14 md:px-6">
   <header class="flex flex-wrap items-center justify-between gap-5">
     <div class="flex max-w-full min-w-0 items-center gap-5.5">
-      <Avatar name={displayName} size="xl" tone="light" />
+      <Avatar name={displayName} src={data.user.avatarUrl} size="xl" tone="light" />
       <div class="min-w-0">
         <h1 class="text-h1 font-extrabold break-words text-navy-900">{displayName}</h1>
         <p class="break-words text-slate-body">{data.user.email}</p>
@@ -137,6 +138,7 @@
               <li>
                 <a href={resolve('/perfil/[id]', { id: friend.id })} class={action}>
                   {@render person(friend)}
+                  <span class="ml-auto shrink-0"><OnlineStatus userId={friend.id} /></span>
                 </a>
               </li>
             {/each}
