@@ -134,7 +134,8 @@ export async function validateSession(token: string) {
         select: {
           id: true,
           email: true,
-          name: true
+          name: true,
+          avatarUrl: true
         }
       }
     }

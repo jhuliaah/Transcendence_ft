@@ -8,8 +8,20 @@
   import type { LayoutProps } from './$types';
   import NotificationsLink from '../lib/components/notifications/NotificationsLink.svelte';
   import Avatar from '../lib/components/ui/Avatar.svelte';
+  import { presence } from '../lib/presence/presence-store.svelte';
 
   let { children, data }: LayoutProps = $props();
+
+  // Being on any page while logged in counts as online. The id, not the object, so that
+  // reloading the page data does not reconnect.
+  const userId = $derived(data.user?.id);
+
+  $effect(() => {
+    if (!userId) return;
+
+    presence.connect();
+    return () => presence.disconnect();
+  });
 
   // The conversation fills the window: full-width header and no footer.
   const isChat = $derived(page.route.id === '/communities/[id]' && Boolean(page.data.chat));
@@ -76,7 +88,7 @@
             class={[navLink, state(onProfile), 'min-w-0 gap-2 text-white']}
           >
             <!-- Always light: some of the stable tones would vanish on the navy header. -->
-            <Avatar {name} size="2xs" tone="light" />
+            <Avatar {name} src={data.user.avatarUrl} size="2xs" tone="light" />
             <span class="max-w-28 truncate sm:max-w-48">{name}</span>
           </a>
         {:else}

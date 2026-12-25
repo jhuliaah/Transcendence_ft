@@ -11,7 +11,11 @@ function renderList(communities: CommunityListItem[], isAuthenticated = true) {
       user: null,
       communities,
       unreadNotificationCount: 0,
-      isAuthenticated
+      isAuthenticated,
+      total: communities.length,
+      page: 1,
+      pageCount: 1,
+      search: { q: '', entry: 'all', mine: 'all', sort: 'recent', page: 1 }
     }
   });
 }

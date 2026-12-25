@@ -100,7 +100,7 @@ test.describe('Voting E2E', () => {
     await expect(firstCard.getByRole('button', { name: 'Enviar voto' })).toHaveCount(0);
 
     // The vote reaches the other open conversation.
-    await expect(secondCard.getByTestId('proposal-turnout')).toContainText('1 Sim');
+    await expect(secondCard.getByTestId('vote-distribution')).toContainText('Sim: 1');
 
     // The second Yes closes the voting and everyone sees the result.
     await secondCard.getByText('Sim', { exact: true }).click();
@@ -216,7 +216,7 @@ test.describe('Voting E2E', () => {
     const watched = second.page.getByTestId('proposal-card');
 
     await voteYes(first.page);
-    await expect(watched).toContainText('1 Sim, 0 Não');
+    await expect(watched).toContainText('Sim: 1 (100%)');
 
     await voteYes(author.page);
     await expect(watched.getByTestId('proposal-status')).toHaveText('Aprovado');
@@ -231,13 +231,14 @@ test.describe('Voting E2E', () => {
     const { communityId, projectId } = await openVoting(author.id, [first.id, second.id]);
     await submit(author.page, communityId, projectId);
 
-    // The chat of the second member goes through the test, which can drop it.
+    // The connections of the second member (chat and presence) go through the test, which
+    // drops them all, as a network failure would.
     let down = false;
-    let drop = () => {};
+    const drops: (() => void)[] = [];
     await second.page.routeWebSocket(/\/ws$/, (socket) => {
       if (down) return void socket.close();
       socket.connectToServer();
-      drop = () => void socket.close();
+      drops.push(() => void socket.close());
     });
 
     await second.page.goto(`/communities/${communityId}`);
@@ -245,15 +246,42 @@ test.describe('Voting E2E', () => {
     await expect(status).toHaveAttribute('data-status', 'live');
 
     down = true;
-    drop();
+    for (const drop of drops) drop();
     await expect(status).not.toHaveAttribute('data-status', 'live');
 
     await first.page.goto(`/communities/${communityId}`);
     await voteYes(first.page);
-    await expect(first.page.getByTestId('proposal-card')).toContainText('1 Sim, 0 Não');
+    await expect(first.page.getByTestId('proposal-card')).toContainText('Sim: 1 (100%)');
 
     down = false;
     await expect(status).toHaveAttribute('data-status', 'live', { timeout: 20_000 });
-    await expect(second.page.getByTestId('proposal-card')).toContainText('1 Sim, 0 Não');
+    await expect(second.page.getByTestId('proposal-card')).toContainText('Sim: 1 (100%)');
+  });
+
+  test('the bars follow the votes and keep quorum apart from approval', async ({ browser }) => {
+    const author = await signInNewUser(browser);
+    const first = await signInNewUser(browser);
+    const second = await signInNewUser(browser);
+    const { communityId, projectId } = await openVoting(author.id, [first.id, second.id]);
+
+    await author.page.goto(`/communities/${communityId}/projects/${projectId}/edit`);
+    await author.page.getByRole('button', { name: 'Submeter à votação' }).click();
+    await expect(author.page).toHaveURL(new RegExp(`/communities/${communityId}$`));
+    await first.page.goto(`/communities/${communityId}`);
+
+    const watched = author.page.getByTestId('proposal-card');
+    await expect(watched.getByTestId('quorum-status')).toContainText('Faltam 2 votos');
+    await expect(watched.getByTestId('no-votes')).toBeVisible();
+
+    const card = first.page.getByTestId('proposal-card');
+    await card.getByText('Sim', { exact: true }).click();
+    await card.getByRole('button', { name: 'Enviar voto' }).click();
+
+    await expect(watched.getByTestId('quorum-status')).toContainText('1 de 3 membros já votou');
+    await expect(watched.getByRole('progressbar', { name: 'Votos Sim' })).toHaveAttribute(
+      'aria-valuenow',
+      '100'
+    );
+    await expect(watched.getByTestId('proposal-status')).toHaveText('Em votação');
   });
 });
