@@ -1,10 +1,12 @@
 generator client {
-  provider = "prisma-client"
-  output   = "../src/lib/server/generated/prisma"
+  provider        = "prisma-client"
+  output          = "../src/lib/server/generated/prisma"
+  previewFeatures = ["postgresqlExtensions", "partialIndexes"]
 }
 
 datasource db {
-  provider = "postgresql"
+  provider   = "postgresql"
+  extensions = [pg_trgm]
 }
 
 enum CommunityVisibility {
@@ -49,7 +51,6 @@ enum ProjectStatus {
 
 enum ProposalType {
   PROJECT
-  // Reserved for changes to the community rules (#11), which reuse the same voting.
   RULES
 }
 
@@ -58,8 +59,6 @@ enum VoteChoice {
   NO
 }
 
-// What a No vote asks for: changes to the proposal, or its veto. A veto counts as a No: what
-// it means beyond that is up to the community rules.
 enum VoteObjection {
   CHANGE
   VETO
@@ -70,6 +69,11 @@ enum ProposalStatus {
   APPROVED
   REJECTED
   EXPIRED
+}
+
+enum FriendshipStatus {
+  PENDING
+  ACCEPTED
 }
 
 model User {
@@ -96,8 +100,6 @@ model User {
   avatar               UserAvatar?
 }
 
-// The uploaded photo, apart from User so that reading a person never loads the file. It lives in
-// the database, so it survives rebuilding the containers without another volume.
 model UserAvatar {
   userId   String @id
   mimeType String
@@ -134,7 +136,6 @@ model Community {
   joinPolicy  CommunityJoinPolicy @default(OPEN)
   createdAt   DateTime            @default(now())
   updatedAt   DateTime            @updatedAt
-  // Soft delete: a removed community keeps all of its rows, only this timestamp is set.
   deletedAt   DateTime?
 
   memberships CommunityMembership[]
@@ -142,6 +143,12 @@ model Community {
   events      Event[]
   projects    Project[]
   proposals   Proposal[]
+
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "Community_name_trgm_idx")
+  @@index([description(ops: raw("gin_trgm_ops"))], type: Gin, map: "Community_description_trgm_idx")
+  @@index([createdAt(sort: Desc), id], where: { visibility: "PUBLIC", deletedAt: null }, map: "Community_public_recent_idx")
+  @@index([name, id], where: { visibility: "PUBLIC", deletedAt: null }, map: "Community_public_name_idx")
+  @@index([joinPolicy, createdAt(sort: Desc), id], where: { visibility: "PUBLIC", deletedAt: null }, map: "Community_public_join_recent_idx")
 }
 
 model CommunityMembership {
@@ -151,7 +158,6 @@ model CommunityMembership {
   role        CommunityRole    @default(MEMBER)
   status      MembershipStatus @default(PENDING)
   joinedAt    DateTime?
-  // The last chat event (Event.seq) this member has seen; later ones are unread.
   lastReadSeq Int              @default(0)
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
@@ -161,6 +167,7 @@ model CommunityMembership {
 
   @@unique([userId, communityId])
   @@index([communityId, status])
+  @@index([communityId], where: { status: "ACTIVE" }, map: "CommunityMembership_active_community_idx")
 }
 
 model CommunityInvitation {
@@ -177,6 +184,7 @@ model CommunityInvitation {
   invitedBy   User      @relation("InvitationSender", fields: [invitedById], references: [id], onDelete: Restrict)
   invitedUser User      @relation("InvitationRecipient", fields: [invitedUserId], references: [id], onDelete: Restrict)
 
+  @@unique([communityId, invitedUserId], where: { status: "PENDING" }, map: "CommunityInvitation_pending_unique")
   @@index([communityId, status])
   @@index([invitedUserId, status])
   @@index([invitedById])
@@ -201,10 +209,6 @@ model Notification {
   @@index([userId, readAt, createdAt])
 }
 
-// Append-only history of what happened in a community. Rows are written in the same
-// transaction as the domain change and are never updated or deleted (a database trigger
-// enforces it). There are no foreign keys on purpose: the history must outlive the rows it
-// describes, and a cascade would be a delete.
 model CommunityEvent {
   id          String   @id @default(cuid())
   communityId String
@@ -218,13 +222,9 @@ model CommunityEvent {
   @@index([communityId, createdAt, id])
 }
 
-// Chat event (Nostr-like): kind 1 is a text message. Rows are never changed or deleted by the
-// app; a removed community or user keeps its history, hence Restrict.
 model Event {
   id          String   @id @default(cuid())
-  // Arrival order: cuid is not sortable, seq is.
   seq         Int      @unique @default(autoincrement())
-  // Null for events that belong to no community, such as friendship (kind 4200).
   communityId String?
   authorId    String
   kind        Int
@@ -242,14 +242,6 @@ model Event {
   @@index([communityId, seq])
 }
 
-enum FriendshipStatus {
-  PENDING
-  ACCEPTED
-}
-
-// Current state of a friendship: one row per pair of people, whatever the direction.
-// userAId is always the smaller id, so "A asks B" and "B asks A" fall on the same row and the
-// unique index refuses the second. The history of every action lives in Event (kind 4200).
 model Friendship {
   id          String           @id @default(cuid())
   userAId     String
@@ -274,8 +266,6 @@ model Project {
   title          String
   description    String
   status         ProjectStatus @default(DRAFT)
-  // Share of future profit that goes to the community, in whole percent (0 to 100). With the
-  // percentages of the tasks it must add up to 100 before the project can be submitted.
   communityShare Int           @default(0)
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
@@ -283,24 +273,17 @@ model Project {
   community Community     @relation(fields: [communityId], references: [id], onDelete: Cascade)
   author    User          @relation(fields: [authorId], references: [id], onDelete: Restrict)
   tasks     ProjectTask[]
-
-  proposal Proposal?
+  proposal  Proposal?
 
   @@index([communityId, createdAt])
   @@index([authorId, status])
 }
 
-// A voting. It knows nothing about projects except an optional link: the same table will
-// hold rule changes. The history lives in Event (kinds 4110 and 4112); this row is the
-// current state. `rules` is the copy of the community rules used in this voting, so nothing
-// changes for a voting that is already open.
 model Proposal {
   id            String         @id @default(cuid())
   communityId   String
   type          ProposalType
-  // Only for PROJECT. A rules proposal has no project: the change is in the 4110 event.
   projectId     String?        @unique
-  // The 4110 event (the proposal) and the 4112 event (the result, once closed).
   eventId       String         @unique
   resultEventId String?        @unique
   rules         Json
@@ -318,8 +301,6 @@ model Proposal {
   @@index([communityId, status, closesAt])
 }
 
-// Who may vote, frozen when the voting opens. Members who join later are not here; members
-// who leave stay here and still count for the quorum.
 model ProposalVoter {
   proposalId String
   userId     String
@@ -332,15 +313,12 @@ model ProposalVoter {
   @@index([userId])
 }
 
-// A part of the work of a project. `percent` is an abstract share of future profit that
-// belongs to the task, not to its participants; the shares of a project add up to 100.
 model ProjectTask {
   id          String   @id @default(cuid())
   projectId   String
   title       String
   description String
   stack       String
-  // Maximum number of participants.
   capacity    Int
   percent     Int
   createdAt   DateTime @default(now())
@@ -351,17 +329,12 @@ model ProjectTask {
   @@index([projectId, createdAt])
 }
 
-// A vote. One per member and proposal, and it never changes: the history is the event (kind
-// 4111), this row is what is counted. The composite key points at the frozen list of voters,
-// so the database itself refuses a vote from anyone who was not allowed to vote.
 model Vote {
   id         String         @id @default(cuid())
   proposalId String
   userId     String
   choice     VoteChoice
-  // Only for NO.
   objection  VoteObjection?
-  // Only for NO: the reason.
   comment    String?
   eventId    String         @unique
   createdAt  DateTime       @default(now())
@@ -369,6 +342,5 @@ model Vote {
   voter ProposalVoter @relation(fields: [proposalId, userId], references: [proposalId, userId], onDelete: Restrict)
   event Event         @relation(fields: [eventId], references: [id], onDelete: Restrict)
 
-  // One vote per person, also when two requests arrive together.
   @@unique([proposalId, userId])
 }

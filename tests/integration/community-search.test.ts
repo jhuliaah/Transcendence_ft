@@ -12,6 +12,10 @@ import { createTestCommunity, createTestMembership } from './helpers/communities
 const marker = `busca-${randomUUID().slice(0, 8)}`;
 const names = Array.from({ length: 12 }, (_, i) => `${marker} ${String(i + 1).padStart(2, '0')}`);
 const hidden = [`${marker} private`, `${marker} removed`];
+const concurrentNames = Array.from(
+  { length: 10 },
+  (_, i) => `${marker} concorrente ${String(i + 1).padStart(2, '0')}`
+);
 const emails = [`${marker}-a@example.com`, `${marker}-b@example.com`];
 let viewer = '';
 
@@ -51,7 +55,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await cleanupTestData({ communityNames: [...names, ...hidden] });
+  await cleanupTestData({ communityNames: [...names, ...hidden, ...concurrentNames] });
   await cleanupTestData({ userEmails: emails });
 });
 
@@ -81,5 +85,25 @@ describe('searchPublicCommunities', () => {
     expect((await search(`q=${marker}&mine=other`, viewer)).total).toBe(11);
     // A visitor has no participation to filter by.
     expect((await search(`q=${marker}&mine=member`)).total).toBe(12);
+  });
+
+  it('keeps each paginated result internally consistent during concurrent inserts', async () => {
+    const searches = Array.from({ length: 20 }, () => search(`q=${marker}&sort=name`));
+
+    const insertions = Promise.all(
+      concurrentNames.map((name) => createTestCommunity({ name, visibility: 'PUBLIC' }))
+    );
+
+    const [results] = await Promise.all([Promise.all(searches), insertions]);
+
+    for (const result of results) {
+      expect(result.page).toBe(1);
+      expect(result.pageCount).toBe(Math.max(1, Math.ceil(result.total / 10)));
+      expect(result.communities).toHaveLength(Math.min(10, result.total));
+      expect(new Set(result.communities.map((community) => community.id)).size).toBe(
+        result.communities.length
+      );
+      expect(result.communities.every((community) => community.name.includes(marker))).toBe(true);
+    }
   });
 });
