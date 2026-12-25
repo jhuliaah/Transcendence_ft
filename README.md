@@ -28,8 +28,8 @@ Status reflects the current repository and documentation. “Not verified” mea
 | Web application with a frontend, backend, and database                                                   | Implemented           | SvelteKit provides the UI and server routes, with PostgreSQL persistence through Prisma.                                                                                                                           |
 | Git usage, clear commits, contributions from all team members, and appropriate work distribution         | Partially implemented | The history contains meaningful feature commits and multiple author identities, but the identities do not clearly map to all four README logins; confirm each member’s contributions and attribution.              |
 | Containerized deployment that runs with one command                                                      | Implemented           | After creating `.env` from `.env.example`, `make compose-up` builds and starts PostgreSQL, applies migrations automatically, waits for the app health check, and starts Nginx.                                     |
-| Compatibility with the latest stable Google Chrome                                                       | Not verified          | The Chromium E2E suite passed; this does not verify the latest stable Google Chrome.                                                                                                                               |
-| No JavaScript warnings or errors in the browser console                                                  | Not verified          | E2E passed, but browser console messages are not asserted in the Playwright suite.                                                                                                                                 |
+| Compatibility with the latest stable Google Chrome                                                       | Implemented           | Main flows pass in Google Chrome 153 at mobile, tablet and desktop widths (audit on 2026-12-22); `ui-audit.spec.ts` repeats the checks in Chromium on every E2E run.                                               |
+| No JavaScript warnings or errors in the browser console                                                  | Implemented           | `ui-audit.spec.ts` fails on any console error or warning on every page, signed out and in, at three widths; the Chrome audit found none in dev or production builds.                                               |
 | Accessible Privacy Policy and Terms of Service pages with relevant, non-placeholder content              | Implemented           | Public `/privacidade` and `/termos` pages are linked in the footer, explain data handling and usage rules, and link to each other.                                                                                 |
 | Multiple users can use the application simultaneously without conflicts                                  | Implemented           | Simultaneous actions, two-session scenarios and a load test with 50 users are covered (see [Concurrency and real time](#concurrency-and-real-time)); two load runs had long delays, listed there as a known limit. |
 | Appropriate concurrent behavior, applicable real-time updates, and no data corruption or race conditions | Implemented           | The risky flows are protected by transactions, row locks and constraints, and tested; the limits are listed in [Concurrency and real time](#concurrency-and-real-time).                                            |
@@ -40,7 +40,7 @@ Status reflects the current repository and documentation. “Not verified” mea
 
 | Requirement                                                         | Status                | Assessment                                                                                                                                                   |
 | ------------------------------------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Clear, responsive, accessible frontend across devices               | Partially implemented | Tailwind styling and labeled forms are present; full-device responsiveness and accessibility have not been verified.                                         |
+| Clear, responsive, accessible frontend across devices               | Implemented           | Checked with axe-core (WCAG 2.1 AA) and keyboard at 360, 768 and 1280 px: no violations or overflow; see [Frontend audit](#frontend-audit).                  |
 | Use a CSS framework or styling solution                             | Implemented           | The application uses Tailwind CSS.                                                                                                                           |
 | Keep credentials in a Git-ignored `.env` and provide `.env.example` | Implemented           | `.env` is ignored, `.env.example` is tracked, and Compose reads credentials from environment variables.                                                      |
 | Clear database schema with well-defined relations                   | Implemented           | The Prisma schema defines users, sessions, OAuth accounts, communities, memberships, and community invitations with relations and constraints.               |
@@ -164,6 +164,34 @@ Install the Playwright browser once before running end-to-end tests:
 ```sh
 npx playwright install chromium
 ```
+
+### Frontend audit
+
+The frontend was audited on 2026-12-22 against the subject's mandatory frontend requirements (issue #69), in Google Chrome 153 driven by Playwright, at three widths: 360 × 740 (mobile), 768 × 1024 (tablet) and 1280 × 800 (desktop).
+
+**Pages.** Signed out: `/`, `/login`, `/cadastro`, `/privacidade`, `/termos` and `/design`. Signed in, with seeded communities, friendships, notifications and projects: `/`, `/communities`, `/communities/new`, `/communities/<id>` (chat workspace), `/communities/<id>/settings`, `/communities/<id>/projects/new`, the edit and tasks pages of a draft project, `/notificacoes`, `/perfil`, `/perfil/editar`, `/perfil/dados` and `/perfil/<id>`.
+
+**What was checked on every page and width.**
+
+- Console: no error, warning or uncaught exception, both on the production build (`node server.js`) and on `make dev`, where Svelte also reports development warnings.
+- Layout: no horizontal scroll and no element outside the viewport.
+- Accessibility: [axe-core](https://github.com/dequelabs/axe-core) with the WCAG 2.0/2.1 A and AA rules and its best practices (contrast, names and labels, landmarks, titles, ARIA use).
+- Keyboard: every page was walked with Tab; every stop has a visible focus indicator and an accessible name, and no stop is hidden. Forms submitted empty keep focus on the first invalid field and link each error message to its field with `aria-describedby`.
+
+**Problems found and fixed.**
+
+| Problem                                                                                                                             | Where                                                           | Fix                                                                                      |
+| ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Text contrast below 4.5:1: the `text-blue-600` back links (4.36:1) and the `text-gold-700` eyebrows (4.48:1) on the page background | Project creation, edit and tasks pages, `/design`               | Use `text-blue-800` (7.85:1) and `text-gold-800` (5.70:1).                               |
+| White text on the `success` button at 4.33:1                                                                                        | `Button` (`variant="success"`), e.g. accepting a friend request | New `green-600` token (`#117a57`, 5.32:1) for the button background.                     |
+| No `main` landmark, so content sat outside landmarks                                                                                | Project creation, edit and tasks pages                          | The page wrapper is now `<main>`.                                                        |
+| `aria-label` on a plain `div` (not allowed without a role)                                                                          | Step bar of the project creation wizard                         | The bar only repeats the "Etapa X de 2" text, so it is hidden from assistive technology. |
+| Error pages had no `<title>`, no `main` and no way back                                                                             | Any `error()` response, e.g. a 404 or a 409                     | New `src/routes/+error.svelte` with a Portuguese title, the message, and a link home.    |
+| `binding_property_non_reactive` warning in the console                                                                              | `SegmentedControl`                                              | The array that holds the option buttons is now `$state`.                                 |
+
+**Automated check.** `tests/e2e/ui-audit.spec.ts` runs with `make test-e2e` and visits the same pages at the three widths. It fails when a page logs a console error or warning, throws, answers an error status, scrolls horizontally, has an empty `<title>` or does not have exactly one `main` landmark. It also checks that an error page keeps the title, the landmark and the link home. Contrast and the remaining axe rules are not part of the suite, to avoid a new dependency; repeat them with the [axe DevTools](https://www.deque.com/axe/devtools/) extension or Lighthouse when a page changes.
+
+**Limits.** The audit covers the pages as they load and the empty-form errors; interactive states such as dialogs, the chat while sending and voting are exercised by the functional E2E specs but were not run through axe one by one. Opening by hand a URL that answers an error (for example the tasks page of a project that is no longer a draft) makes Chrome log the HTTP status of that request; this is the browser reporting the response, not an application error, and no link in the interface leads there.
 
 ### Design system
 
@@ -460,6 +488,7 @@ The first runs found that messages were lost in bursts: marking the conversation
 │   │           └── community-leave.test.ts     # Community leave service tests.
 │   └── routes/
 │       ├── +layout.server.ts                # Provides the current user to the shared layout.
+│       ├── +error.svelte                    # Error page with title, message and link home.
 │       ├── +layout.svelte                   # Shared navigation and page layout.
 │       ├── +page.svelte                     # Public landing page.
 │       ├── page.test.ts                     # Landing page tests.
@@ -538,6 +567,7 @@ The first runs found that messages were lost in bursts: marking the conversation
 │   │   ├── community-join-requests-admin.spec.ts # Browser tests for owner/admin request decisions.
 │   │   ├── community-leave.spec.ts          # Browser end-to-end leave-community tests.
 │   │   ├── community-deletion.spec.ts       # Browser end-to-end community removal tests.
+│   │   ├── ui-audit.spec.ts                 # Console, overflow and landmark checks at three widths.
 │   │   └── helpers/                         # Shared Playwright test helpers.
 │   └── integration/
 │       ├── auth.test.ts                     # Registration and login integration tests.
