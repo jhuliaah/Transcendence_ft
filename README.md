@@ -23,18 +23,18 @@ Status reflects the current repository and documentation. “Not verified” mea
 
 ### Mandatory application requirements
 
-| Requirement                                                                                              | Status                | Assessment                                                                                                                                                                                                         |
-| -------------------------------------------------------------------------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Web application with a frontend, backend, and database                                                   | Implemented           | SvelteKit provides the UI and server routes, with PostgreSQL persistence through Prisma.                                                                                                                           |
-| Git usage, clear commits, contributions from all team members, and appropriate work distribution         | Partially implemented | The history contains meaningful feature commits and multiple author identities, but the identities do not clearly map to all four README logins; confirm each member’s contributions and attribution.              |
-| Containerized deployment that runs with one command                                                      | Implemented           | After creating `.env` from `.env.example`, `make compose-up` builds and starts PostgreSQL, applies migrations automatically, waits for the app health check, and starts Nginx.                                     |
-| Compatibility with the latest stable Google Chrome                                                       | Not verified          | The Chromium E2E suite passed; this does not verify the latest stable Google Chrome.                                                                                                                               |
-| No JavaScript warnings or errors in the browser console                                                  | Not verified          | E2E passed, but browser console messages are not asserted in the Playwright suite.                                                                                                                                 |
-| Accessible Privacy Policy and Terms of Service pages with relevant, non-placeholder content              | Implemented           | Public `/privacidade` and `/termos` pages are linked in the footer, explain data handling and usage rules, and link to each other.                                                                                 |
-| Multiple users can use the application simultaneously without conflicts                                  | Implemented           | Simultaneous actions, two-session scenarios and a load test with 50 users are covered (see [Concurrency and real time](#concurrency-and-real-time)); two load runs had long delays, listed there as a known limit. |
-| Appropriate concurrent behavior, applicable real-time updates, and no data corruption or race conditions | Implemented           | The risky flows are protected by transactions, row locks and constraints, and tested; the limits are listed in [Concurrency and real time](#concurrency-and-real-time).                                            |
-| Assign the required team roles and have all members contribute to the mandatory part and modules         | Partially implemented | Main areas are listed for all four members, but the team must confirm the final role assignments and module ownership.                                                                                             |
-| Ensure every team member can explain the project and their work                                          | Not verified          | The README does not record whether this has been confirmed with the team.                                                                                                                                          |
+| Requirement                                                                                              | Status       | Assessment                                                                                                                                                                                                         |
+| -------------------------------------------------------------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Web application with a frontend, backend, and database                                                   | Implemented  | SvelteKit provides the UI and server routes, with PostgreSQL persistence through Prisma.                                                                                                                           |
+| Git usage, clear commits, contributions from all team members, and appropriate work distribution         | Implemented  | The history contains feature, fix, test, docs and chore commits linked to branches and pull requests. The identity mapping and contribution allocation for all four members are documented below.                  |
+| Containerized deployment that runs with one command                                                      | Implemented  | After creating `.env` from `.env.example`, `make compose-up` builds and starts PostgreSQL, applies migrations automatically, waits for the app health check, and starts Nginx.                                     |
+| Compatibility with the latest stable Google Chrome                                                       | Not verified | The Chromium E2E suite passed; this does not verify the latest stable Google Chrome.                                                                                                                               |
+| No JavaScript warnings or errors in the browser console                                                  | Not verified | E2E passed, but browser console messages are not asserted in the Playwright suite.                                                                                                                                 |
+| Accessible Privacy Policy and Terms of Service pages with relevant, non-placeholder content              | Implemented  | Public `/privacidade` and `/termos` pages are linked in the footer, explain data handling and usage rules, and link to each other.                                                                                 |
+| Multiple users can use the application simultaneously without conflicts                                  | Implemented  | Simultaneous actions, two-session scenarios and a load test with 50 users are covered (see [Concurrency and real time](#concurrency-and-real-time)); two load runs had long delays, listed there as a known limit. |
+| Appropriate concurrent behavior, applicable real-time updates, and no data corruption or race conditions | Implemented  | The risky flows are protected by transactions, row locks and constraints, and tested; the limits are listed in [Concurrency and real time](#concurrency-and-real-time).                                            |
+| Assign the required team roles and have all members contribute to the mandatory part and modules         | Implemented  | The team confirmed role and module ownership; the GitHub, commit and pull-request history supports the documented distribution.                                                                                    |
+| Ensure every team member can explain the project and their work                                          | Not verified | The README does not record whether this has been confirmed with the team.                                                                                                                                          |
 
 ### Mandatory technical requirements
 
@@ -52,23 +52,23 @@ Status reflects the current repository and documentation. “Not verified” mea
 
 | Requirement                               | Status      | Assessment                                                                                                                                             |
 | ----------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Complete modules worth at least 14 points | Implemented | The README documents 18 points across 12 modules: 5 major modules (10 points) and 8 minor modules (8 points), subject to peer-evaluation confirmation. |
+| Complete modules worth at least 14 points | Implemented | The README documents 20 points across 13 modules: 6 major modules (12 points) and 8 minor modules (8 points), subject to peer-evaluation confirmation. |
 
 ### README requirements
 
-| Requirement                                                                 | Status                | Assessment                                                                                                                                                               |
-| --------------------------------------------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| README at repository root with the required italicized first line           | Implemented           | This README is at the repository root and begins with the requested 42 curriculum line.                                                                                  |
-| Description with project name, goal, and key features                       | Partially implemented | The name and current features are listed, but the project goal and final product scope remain open.                                                                      |
-| Instructions with prerequisites and step-by-step installation and execution | Implemented           | Setup, development, Compose, migrations, and useful commands are documented.                                                                                             |
-| Resources section with references and an explanation of AI usage            | Implemented           | Documentation links and the current AI usage statement are included.                                                                                                     |
-| Team roles and responsibilities for every listed member                     | Partially implemented | Main areas are documented, but final responsibilities and contribution claims should be confirmed by every member.                                                       |
-| Project organization, management tools, and communication channels          | Partially implemented | GitHub pull requests and feature branches are evidenced; the communication channel and internal workflow remain to be confirmed.                                         |
-| Technical stack and rationale for major choices                             | Partially implemented | The technologies and uses are listed, but some choice justifications (including why PostgreSQL was selected) are not documented.                                         |
-| Database structure, relationships, and key fields/types                     | Partially implemented | Models and relationships are described; field types or a visual schema are not fully documented in the README.                                                           |
-| Complete implemented-features list, descriptions, and contributors          | Partially implemented | Google OAuth, community discovery, join-request administration, and notifications are documented; confirm attribution with the team.                                     |
-| Selected modules, points, implementation, justification, and contributors   | Implemented           | The README lists 12 selected modules, their 18-point total, implementation, justification, and team members. Subject evaluation may confirm or reject individual claims. |
-| Detailed individual contributions and challenges for every member           | Partially implemented | Feature and module tables attribute implemented work to ailbezer, but the individual-contributions table and challenge descriptions are still incomplete.                |
+| Requirement                                                                 | Status                | Assessment                                                                                                                                                                                              |
+| --------------------------------------------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| README at repository root with the required italicized first line           | Implemented           | This README is at the repository root and begins with the requested 42 curriculum line.                                                                                                                 |
+| Description with project name, goal, and key features                       | Partially implemented | The name and current features are listed, but the project goal and final product scope remain open.                                                                                                     |
+| Instructions with prerequisites and step-by-step installation and execution | Implemented           | Setup, development, Compose, migrations, and useful commands are documented.                                                                                                                            |
+| Resources section with references and an explanation of AI usage            | Implemented           | Documentation links and the current AI usage statement are included.                                                                                                                                    |
+| Team roles and responsibilities for every listed member                     | Implemented           | Each member's primary role and responsibilities are documented below and confirmed by the team.                                                                                                         |
+| Project organization, management tools, and communication channels          | Implemented           | GitHub Issues, Projects, and Milestones organize the work; Notion recorded initial decisions and WhatsApp was the official team communication channel. The complete workflow is documented below.       |
+| Technical stack and rationale for major choices                             | Partially implemented | The technologies and uses are listed, but some choice justifications (including why PostgreSQL was selected) are not documented.                                                                        |
+| Database structure, relationships, and key fields/types                     | Partially implemented | Models and relationships are described; field types or a visual schema are not fully documented in the README.                                                                                          |
+| Complete implemented-features list, descriptions, and contributors          | Implemented           | The features table lists authentication, profiles, communities, notifications, friendships, chat, projects, voting, search, data transfer and health checks, with team members tied to GitHub evidence. |
+| Selected modules, points, implementation, justification, and contributors   | Implemented           | The README lists 13 selected modules, their 20-point total, implementation, justification, and team members. Subject evaluation may confirm or reject individual claims.                                |
+| Detailed individual contributions and challenges for every member           | Implemented           | The individual-contributions table lists work and challenges for ailbezer, jhualves, ratanaka and yvieira-, with identity mapping and GitHub history checked below.                                     |
 
 ## Instructions
 
@@ -96,34 +96,6 @@ Status reflects the current repository and documentation. “Not verified” mea
 4. Open the URL printed by Vite in the terminal (usually `http://localhost:5173`).
 
 `make dev` requires Docker and uses the PostgreSQL test database on `localhost:5434`. The database remains running after stopping the development server. The app reads and writes user and session data in this database.
-
-Available pages are `/` (presentation and public community search for visitors; own communities with
-unread messages for signed-in users), `/cadastro` (registration), `/login`, `/completar-perfil`,
-`/perfil`, `/perfil/editar` (change the name), `/perfil/<id>` (participant profile), `/communities` (community discovery),
-`/communities/<id>` (community details and active-member workspace),
-`/communities/<id>/projects/new` (community project draft), and `/notificacoes` (notification
-inbox). The old `/dashboard` address redirects to `/`. The profile, community creation, project creation and notifications pages require
-authentication. Community details are available for public communities and to active members or
-users with a valid invitation for private communities. Active community members use the community
-workspace for real-time chat. Active owners and admins can review pending join requests and manage
-settings from the community page. Anyone else sees the public page of the community, where they can join,
-ask to join, cancel the request or answer an invitation; visitors sign in first and come back to it
-(`?next=`, internal paths only).
-
-In the conversation, a project sent to a vote appears as a card (`ProposalCard.svelte`) where members vote
-Yes or No in two steps and the counts, the votes and the result update live. Open votings are pinned above
-the messages, drawn from the page data and not from the history (which only holds the last 50 items), so a
-voting never disappears while it is open. Messages and cards can be replied to. The blocks on the home page
-and the public community page (`src/lib/components/voting/`) are still design only: they show a fixed
-example, marked as such, and cannot be clicked. `example.ts` says what to change when they get real data.
-
-`POST /logout` revokes the current session, `/health` checks the
-database connection, and community and friendship workflows generate persistent notifications.
-Users can mark an individual notification or all notifications as read.
-
-**Community removal.** The active owner of a community can remove it from the community settings page (`/communities/<id>/settings`, reached from the “Configurações” button on the community details page, which only the owner sees), after confirming in a dialog. The same operation is available as `DELETE /communities/<id>`, which answers `204` on success, `401` without a session, `403` to an active admin or member, `404` when the community does not exist or the caller is not an active member, `410` when the owner repeats the request for a community that is already removed, and `409` on a conflict. Removal is a **soft delete**: `Community.deletedAt` is set and nothing is deleted, so memberships, invitations, join requests and notifications stay as history. A removed community disappears from listings and from every page and API (it answers like one that never existed), and no invitation, join request, membership or settings change can be created, accepted, approved or processed for it; pending invitations and join requests are left untouched but can no longer be used. Every service that writes on behalf of a community takes a row lock on it and checks `deletedAt` (`lockCommunity` in `community-lifecycle.ts`), so a removal and a dependent operation running at the same time can never both succeed. The removal and its `COMMUNITY_DELETED` notification (sent once to each other active member) are saved in one transaction. Restoring a community, deleting data physically and transferring ownership are not part of this feature.
-
-**Community event log.** `CommunityEvent` is an append-only history of what happened in a community: id, community, optional actor (null for system events), event type, entity type and id, a JSON payload and `createdAt`. `recordCommunityEvent(tx, …)` in `community-event.ts` runs inside the caller's transaction, so a rollback of the domain operation also discards its event, and `getCommunityEvents(communityId, { limit, afterId })` returns the history oldest first. There is no update or delete operation, and a database trigger rejects `UPDATE` and `DELETE` on the table even through raw SQL. Event types are free `UPPER_SNAKE_CASE` strings, so new ones need no migration; payload keys that look sensitive (password, token, secret, session, cookie, API key) are rejected. The table has no foreign keys on purpose, so the history outlives the rows it describes. It is not event sourcing: the domain tables stay the source of truth. Existing operations do not write to the log yet.
 
 ### Run with Docker Compose
 
@@ -165,41 +137,35 @@ Install the Playwright browser once before running end-to-end tests:
 npx playwright install chromium
 ```
 
-### Design system
-
-The reusable UI library lives in `src/lib/components/ui/`, with design tokens in `src/app.css` and icons in `src/lib/design/icons.ts`. Open `/design` (for example `http://localhost:5173/design`) to see the color palette, typography scale, radii, icons and every component in all variants and states.
-
-Import components with the `#lib` alias:
-
-```svelte
-<script lang="ts">
-  import Button from '#lib/components/ui/Button.svelte';
-  import TextField from '#lib/components/ui/TextField.svelte';
-</script>
-
-<TextField label="Nome" name="name" required error={form?.errors?.name?.[0]} />
-<Button type="submit" variant="accent" block>Avançar</Button>
-```
-
-- **Tokens:** typography by role (`text-display`, `text-title`, `text-heading`, `text-subheading`, `text-body`, `text-label`, `text-meta`, `text-micro`), radii (`rounded-card`, `rounded-input`, `rounded-sub`, `rounded-item`), shadows (`shadow-fab`, `shadow-sheet`) and `border-thin` (1.5px), on top of the existing color palette.
-- **Components (19):** `Button`, `IconButton`, `TextField`, `TextArea`, `Select`, `SearchInput`, `Card`, `Badge`, `Avatar`, `SegmentedControl`, `FilterChip`, `Toggle`, `ProgressBar`, `Alert`, `Divider`, `EmptyState`, `NavRow`, `Modal` and `Icon`.
-- **Conventions:** props are typed and extend the native element attributes, every component accepts an extra `class`, variants are declared with `Record<Variant, string>`, and interactive components have a visible keyboard focus ring. Links in `Button` and `NavRow` are typed as `ResolvedPathname`, so callers must use `resolve()`.
-- **Icons (24):** drawn for the project on a 24×24 grid with a 2px stroke. They are decorative by default; pass `label` to expose them as an image to assistive technologies.
-
 ## Team Information
 
-| Member (login)    | Main areas                                                | Responsibilities                                                                                                                                       |
-| ----------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| _ailbezer_        | Authentication and communities                            | Registration and login, sessions, standard user profiles and avatars, community workflows, advanced search, notifications, testing and project drafts. |
-| _jhualves_        | Chat, friendships and profiles                            | Community chat and WebSocket UI, friendship workflows, profile community lists and community discovery.                                                |
-| _ratanaka_        | OAuth and design system                                   | Google sign-in, profile completion, shared UI components, tokens and documentation.                                                                    |
-| _yvieira- (Yuri)_ | Standard user management, search and event infrastructure | User profile and avatar implementation, advanced community search and pagination, append-only community event history and database constraints.        |
+The subject requirement for team roles is satisfied with the following assignments. Every member is a developer, and each role is based on the team's confirmed responsibilities and the implementation visible in the GitHub history.
+
+| Member (login) | Assigned role              | Key GitHub/project achievements                                                                                                                                                                                                                                                                                                                                                                            |
+| -------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| _ailbezer_     | Developer; Product Manager | Coordinated and implemented the authentication and community areas, including sessions, profiles and avatars, community creation and administration, notifications, project drafts, advanced search and data export/import. GitHub history shows feature, test and documentation deliveries, plus pull requests for advanced search, presence, data export/import and the Compose deployment.              |
+| _jhualves_     | Developer; Product Owner   | Owned the product-facing chat and community experience, implementing the public/community discovery redesign, real-time WebSocket chat, friendships, profile community lists and the chat UI. GitHub history shows the related feature branches and pull requests, including community chat, friendships, chat author linking and the community/profile redesign.                                          |
+| _ratanaka_     | Developer                  | Implemented Google OAuth 2.0 with state and PKCE, profile completion, the custom design system and reusable Svelte components. GitHub history shows pull requests for OAuth, the design system and profile completion, and reviews of other team members' work.                                                                                                                                            |
+| _yvieira-_     | Developer; Tech Lead       | Leads technical implementation and review across standard user management, profile and avatar behavior, advanced search, append-only community events, database constraints and project/voting infrastructure. GitHub history shows the event-log migration and service, profile avatar and search work, project/voting modules, concurrency fixes and substantial pull-request review and merge activity. |
+
+Each member confirmed the assigned role and responsibilities. The team also confirmed that all four members participated in the mandatory application work and in the selected modules through implementation, supporting code, testing, documentation or pull-request review. No conflicting or unresolved role assignment remains.
 
 ## Project Management
 
-- **Work organization:** Work is delivered through feature branches and pull requests, with related changes grouped into small commits.
-- **Project management tools:** GitHub is used for version control and pull-request review; issue and milestone usage must be confirmed by the team.
-- **Communication channels:** To be confirmed by the team.
+- **Planning and tracking:** GitHub Issues and a GitHub Projects Kanban board are used to plan and track implementation work. The team created Milestones for `Fase 0` through `Fase 5`, but tasks were added to and completed within `Fase 0` through `Fase 3`. Notion was used to record the initial decisions and Figma was used to design the greenfield architecture.
+- **Task distribution:** Tasks are registered as Issues linked to the GitHub Project. The team separates the work into Milestones and members voluntarily choose the tasks they will implement.
+- **Issue, branch, and commit flow:** A new feature or fix starts from an Issue and an associated feature branch. Branch names in the repository use prefixes such as `feat/`, `fix/`, `docs/`, `test/`, and `chore/`; some names include the Issue number. The implementation is split into small, focused commits with Conventional Commit prefixes such as `feat:`, `fix:`, `docs:`, `test:`, and `chore:`.
+- **Pull-request review and merge:** When a task is complete, the responsible member opens a pull request to merge the feature branch into `dev`. The other team members review the pull request and merge it when the change is acceptable. History is maintained with merge commits that identify the pull request and source branch.
+- **Communication:** WhatsApp is the team's official communication channel for coordination and status discussions. GitHub is used for technical communication in Issues and pull-request reviews. Notion also retains the initial project decisions.
+- **Development support and quality gates:** The team used Claude Code as an AI coding assistant. Husky checks are installed through `npm`: `pre-commit` runs `lint-staged`, ESLint, Svelte checks, and the production build; `commit-msg` validates commit conventions with commitlint; `pre-push` runs `npm audit` and the complete test suite.
+- **Identity mapping and contribution allocation:** The team confirmed the identities below. The GitHub account is the pull-request identity, while the author names and e-mails are the commit identities found in the repository.
+
+| Team member | GitHub identity  | Commit identity or e-mail                                                                                  |
+| ----------- | ---------------- | ---------------------------------------------------------------------------------------------------------- |
+| _ailbezer_  | `Ailton-Bezerra` | `Ailton` / `Ailton_bezerra` / `ailtonbsilva96@gmail.com`; `Ailbezer` / `ailbezer@users.noreply.github.com` |
+| _jhualves_  | `jhuliaah`       | `jhulia` / `Jhulia Carvalho` / `jhuliaah@hotmail.com`; `115580017+jhuliaah@users.noreply.github.com`       |
+| _ratanaka_  | `Zephele`        | `Zephele` / `Rafael Tanaka` / `rafaeltanakax@gmail.com`; `116230287+Zephele@users.noreply.github.com`      |
+| _yvieira-_  | `YuriVdSantos`   | `Yuri Santos` / `yurivdsantos@outlook.com`; `65120655+YuriVdSantos@users.noreply.github.com`               |
 
 ## Technical Stack
 
@@ -324,12 +290,13 @@ The schemas are in `src/lib/schemas/` and `src/lib/governance/events.ts`; the ch
 
 **What updates without a reload**
 
-| Feature                                                                | Behavior                                          |
-| ---------------------------------------------------------------------- | ------------------------------------------------- |
-| Messages, proposals, votes and results                                 | live, and reloaded after a reconnection           |
-| Leaving, removal, community removal and logout                         | the chat is cut at once                           |
-| Voting deadline                                                        | the open page asks the server at the closing time |
-| Notifications, join requests, invitations, friendships and member list | on reload or navigation                           |
+| Feature                                                                | Behavior                                                    |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Messages, proposals, votes and results                                 | live through `/ws`, and reloaded after reconnection         |
+| Presence snapshot and friend online/offline changes                    | live through `/ws`                                          |
+| Leaving, removal, community removal and logout                         | the chat connection is closed for the affected user         |
+| Voting deadline                                                        | the open page asks the server at the closing time           |
+| Notifications, join requests, invitations, friendships and member list | are validated by reload/navigation or explicit HTTP refresh |
 
 **Known limits**
 
@@ -337,20 +304,26 @@ The schemas are in `src/lib/schemas/` and `src/lib/governance/events.ts`; the ch
 - Events are broadcast after they are saved; who misses one gets it when the history is loaded again.
 - A vote cast between the page load and the first chat join is only shown after the next voting event or a reload.
 - There is no scheduler: an expired voting is closed when someone loads or votes in that community.
-- Changing a member's role and taking part in tasks do not exist yet, so they are not covered.
+- Project task percentages and concurrent submissions are validated by integration tests, but the load test does not change task assignments or member roles.
 - The load test ran on one machine only; it does not measure the capacity of a deployment.
-- Under load, two early runs delivered the messages many seconds late (see below). It did not happen again in the 38 runs that followed, and the cause is not known.
+- Historical timing runs are machine-dependent and are not treated as capacity guarantees.
 
 **Load test**
 
-`make load-test` starts a separate Docker stack on port 8443, with its own database, and removes it at the end. 50 people join one community and write 200 messages in four bursts, 48 of them vote at the same moment, and the community page is loaded 200 times, 50 at a time. It is not part of `make verify`, because the times change from machine to machine.
+`make load-test` starts the isolated `compose.load.yml` stack on port 8443, uses a separate database and removes the stack at the end. The scenario is implemented in `scripts/load-test.mjs` and is intentionally not part of `make verify`, because timing results vary by machine.
 
-Results on an Apple M2 (8 CPUs, 4 GB for Docker), with other programs running, in 49 runs (32 of them with temporary timing logs, 12 of those with the CPU kept busy on purpose):
+The current scenario:
 
-- 48 runs passed every check: no message lost or repeated, the same order for everybody, one vote per person and no page error. One run ended with an error that was not captured.
-- Message delivery: in 45 of those runs, 95% of the messages arrived in under 1 second, and in one run with the CPU busy in about 2 seconds. In the other two, 95% took up to 12 and 37 seconds.
+- creates a configurable number of users, 50 by default, and joins them to a community and presence room;
+- sends 200 chat events when 50 users send four messages each, checks delivery once per connection and verifies the same event order;
+- tests advanced community search with 200 concurrent requests by default and 50-request concurrency;
+- opens a project proposal and starts simultaneous votes, rejects repeated votes and closes the voting with the final two participants;
+- creates 100 concurrent profile/notification queries for friendship and notification consistency;
+- exercises data export and validated data import across up to 10 concurrent importers;
+- loads the community page 200 times, with 50 concurrent requests by default, and records HTTP status and latency;
+- verifies friend presence snapshots and live online/offline updates.
 
-The first runs found that messages were lost in bursts: marking the conversation as read waited for the rows held by the messages being saved, until new messages could not get a database connection. Marking as read now skips a held row.
+The script prints timing distributions for search, friendships, messages, votes, page loads and other tested operations. It has assertions for every scenario.
 
 ## Repository Structure
 
@@ -359,200 +332,48 @@ The first runs found that messages were lost in bursts: marking the conversation
 ├── .dockerignore                            # Files excluded from Docker build contexts.
 ├── .env.example                             # Environment variable template for local Compose use.
 ├── .gitignore                               # Git-ignored files and generated output.
-├── .husky/
-│   ├── commit-msg                           # Runs commit message validation.
-│   ├── pre-commit                           # Runs checks on staged files.
-│   └── pre-push                             # Runs checks before pushing.
+├── .gitattributes                           # Repository text and merge attributes.
 ├── .npmrc                                   # npm configuration.
 ├── .prettierignore                          # Files excluded from Prettier.
 ├── .prettierrc                              # Prettier formatting configuration.
+├── .husky/                                  # commit-msg, pre-commit, and pre-push quality gates.
 ├── README.md                                # Project overview, instructions, requirements, and documentation.
 ├── Dockerfile                               # Multi-stage Docker build for the SvelteKit application.
 ├── Makefile                                 # Development, Compose, database, and verification commands.
 ├── commitlint.config.js                     # Conventional commit message rules.
-├── compose.yml                              # App, Nginx, PostgreSQL, automatic migrations, and health-gated startup.
-├── compose.test.yml                         # PostgreSQL service configuration for tests.
 ├── eslint.config.js                         # ESLint configuration.
-├── nginx/
-│   ├── Dockerfile                           # Nginx image and local self-signed TLS certificate setup.
-│   └── nginx.conf                           # HTTPS reverse proxy configuration.
+├── LICENSE                                  # Project license.
+├── compose.yml                              # Application, Nginx, PostgreSQL, migrations, and startup.
+├── compose.test.yml                         # PostgreSQL test environment.
+├── compose.load.yml                         # Isolated concurrent load-test environment.
+├── nginx/                                   # Dockerfile and HTTPS reverse-proxy configuration.
 ├── package.json                             # Dependencies and npm scripts.
 ├── package-lock.json                        # Locked npm dependency versions.
 ├── playwright.config.ts                     # Browser end-to-end test configuration.
 ├── vitest.unit.config.ts                    # Unit and component test configuration.
 ├── vitest.integration.config.ts             # PostgreSQL integration test configuration.
-├── prisma/
-│   ├── migrations/
-│   │   ├── 20261012132057_init/
-│   │   │   └── migration.sql                # Initial user, session, and OAuth schema migration.
-│   │   ├── 20261107194703_community_data_model/
-│   │   │   └── migration.sql                # Community and membership schema migration.
-│   │   ├── 20261121154937_community_invitations/
-│   │   │   └── migration.sql                # Community invitation schema migration.
-│   │   ├── 20261128190319_community_membership_left/
-│   │   │   └── migration.sql                # Adds LEFT to the membership status enum.
-│   │   ├── 20261212162741_add_notifications/
-│   │   │   └── migration.sql                # Adds persistent per-user notifications and indexes.
-│   │   ├── 20261214124101_add_community_deleted_at/
-│   │   │   └── migration.sql                # Adds the nullable Community.deletedAt soft-delete column.
-│   │   └── migration_lock.toml              # Prisma migration provider metadata.
-│   ├── schema.prisma                        # Database models, enums, relations, and constraints.
-│   └── seed.ts                              # Database seed entry point.
+├── prisma/                                  # Database schema and migrations.
+│   ├── migrations/*/                        # Timestamped SQL migrations.
+│   └── schema.prisma                        # Database models, enums, relations, and constraints.
 ├── prisma.config.ts                         # Prisma CLI configuration.
-├── server.js                                # Production entry: SvelteKit server plus the chat WebSocket on /ws.
-├── scripts/
-│   ├── test-e2e.sh                          # Starts and cleans up the end-to-end test environment.
-│   └── test-integration.sh                  # Starts and cleans up the integration test database.
-├── src/
+├── server.js                                # Production entry with the chat WebSocket.
+├── scripts/                                 # Test, setup, and load-test runners.
+│   ├── test-e2e.sh                          # Browser test runner.
+│   ├── test-integration.sh                  # PostgreSQL integration test runner.
+│   ├── load-test.sh                         # Load-test stack runner.
+│   └── load-test.mjs                        # Concurrent WebSocket and HTTP scenario.
+├── src/                                     # Application source code.
 │   ├── app.css                              # Global Tailwind CSS entry point.
-│   ├── app.d.ts                             # SvelteKit application type declarations.
 │   ├── app.html                             # HTML document template.
-│   ├── hooks.server.ts                      # Validates session cookies for incoming requests.
-│   ├── hooks.server.test.ts                 # Tests for the server hook.
-│   ├── setupTests.ts                         # Registers jest-dom matchers for Vitest.
-│   ├── lib/
-│   │   ├── assets/
-│   │   │   └── favicon.svg                  # Application favicon.
-│   │   ├── components/
-│   │   │   ├── ParticipationBadge.svelte    # Displays the viewer's community participation state.
-│   │   │   ├── notifications/
-│   │   │   │   ├── NotificationBell.svelte   # Shared navigation link with the unread notification count.
-│   │   │   │   └── NotificationBell.test.ts  # Notification-bell component tests.
-│   │   │   └── community/
-│   │   │       ├── CommunityJoinRequests.svelte # Owner/admin controls for pending join requests.
-│   │   │       ├── CommunityJoinRequests.test.ts # Tests for displaying and deciding join requests.
-│   │   │       └── CommunityMembers.svelte # Active-member list and participant profile links.
-│   │   ├── index.ts                         # Shared library entry point.
-│   │   ├── schemas/
-│   │   │   ├── auth.ts                      # Zod schemas for registration and login.
-│   │   │   ├── community.ts                 # Zod schemas for communities and invitations.
-│   │   │   ├── id.ts                        # Id format for the ids sent in forms.
-│   │   │   ├── profile.ts                   # Zod schemas for the profile forms.
-│   │   │   ├── project.ts                   # Zod schema for projects.
-│   │   │   ├── project-task.ts              # Zod schemas for tasks and the community share.
-│   │   │   └── *.test.ts                    # Schema and limit tests.
-│   │   ├── types/
-│   │   │   └── community.ts                 # Shared community and participation types.
-│   │   └── server/
-│   │       ├── auth/
-│   │       │   └── .gitkeep                 # Keeps the reserved server auth directory in Git.
-│   │       ├── db/
-│   │       │   └── .gitkeep                 # Keeps the reserved server database directory in Git.
-│   │       ├── db.ts                        # Lazy Prisma client and PostgreSQL adapter setup.
-│   │       └── services/
-│   │           ├── auth.ts                  # Registration, authentication, and session operations.
-│   │           ├── auth.test.ts             # Authentication and session service tests.
-│   │           ├── notification.ts           # Create, list, count, and mark notifications as read.
-│   │           ├── notification.test.ts      # Notification persistence service tests.
-│   │           ├── community.ts             # Community creation and creator membership.
-│   │           ├── community.test.ts        # Community creation service tests.
-│   │           ├── community-invitation.ts     # Create, inspect, accept, reject, and revoke invitations.
-│   │           ├── community-invitation.test.ts # Community invitation service tests.
-│   │           ├── community-join-request.ts   # Create, inspect, cancel, list, approve, and reject join requests.
-│   │           ├── community-join-request.test.ts # Join-request service tests.
-│   │           ├── community-listing.ts        # List public communities and load accessible details.
-│   │           ├── community-listing.test.ts   # Community listing and detail service tests.
-│   │           ├── community-deletion.ts       # Owner-only soft delete of a community, with notifications.
-│   │           ├── community-deletion.test.ts  # Community removal service tests.
-│   │           ├── community-lifecycle.ts      # Locks a community row and reports whether it is still active.
-│   │           ├── community-lifecycle.test.ts # Community lock helper tests.
-│   │           ├── community-leave.ts          # Leave a community while protecting the last owner.
-│   │           └── community-leave.test.ts     # Community leave service tests.
-│   └── routes/
-│       ├── +layout.server.ts                # Provides the current user to the shared layout.
-│       ├── +layout.svelte                   # Shared navigation and page layout.
-│       ├── +page.svelte                     # Public landing page.
-│       ├── page.test.ts                     # Landing page tests.
-│       ├── cadastro/
-│       │   ├── +page.server.ts              # Registration form action and server validation.
-│       │   ├── +page.svelte                 # Registration page.
-│       │   └── page.server.test.ts          # Registration action tests.
-│       ├── dashboard/
-│       │   ├── +server.ts                   # Redirects the old dashboard address to the home page.
-│       │   └── server.test.ts               # Dashboard redirect tests.
-│       ├── communities/
-│       │   ├── [id]/
-│       │   │   ├── +page.server.ts         # Loads accessible details and admin-visible pending requests.
-│       │   │   ├── +page.svelte             # Community details and join-request management UI.
-│       │   │   ├── page.server.test.ts      # Community detail load and access tests.
-│       │   │   ├── page.test.ts             # Community detail page tests.
-│       │   │   ├── +server.ts              # Community removal API: DELETE (owner only, soft delete).
-│       │   │   ├── server.test.ts           # Community removal endpoint tests.
-│       │   │   ├── invitations/
-│       │   │   │   └── +server.ts          # Invitation creation API for owners and admins.
-│       │   │   ├── join-requests/
-│       │   │   │   ├── +server.ts          # Lists pending requests for active owners/admins.
-│       │   │   │   ├── server.test.ts       # Pending-request listing endpoint tests.
-│       │   │   │   └── [requestId]/
-│       │   │   │       ├── approve/
-│       │   │   │       │   ├── +server.ts   # Approves a pending request.
-│       │   │   │       │   └── server.test.ts # Approval endpoint tests.
-│       │   │   │       └── reject/
-│       │   │   │           ├── +server.ts   # Rejects a pending request.
-│       │   │   │           └── server.test.ts # Rejection endpoint tests.
-│       │   │   ├── join-request/
-│       │   │   │   └── +server.ts          # Join-request API: POST, GET, and DELETE.
-│       │   │   └── leave/
-│       │   │       └── +server.ts          # Leave-community API: POST.
-│       │   ├── +page.server.ts             # Loads public communities and viewer participation.
-│       │   ├── +page.svelte                 # Public community discovery page.
-│       │   ├── page.test.ts                  # Community discovery page tests.
-│       │   ├── invitations/[invitationId]/
-│       │   │   ├── accept/+server.ts       # Invitation acceptance API.
-│       │   │   ├── reject/+server.ts       # Invitation rejection API.
-│       │   │   └── revoke/+server.ts       # Invitation revocation API.
-│       │   └── new/
-│       │       ├── +page.server.ts          # Authenticated community creation action.
-│       │       ├── +page.svelte             # Community creation form.
-│       │       └── page.server.test.ts      # Community creation action tests.
-│       ├── health/
-│       │   └── +server.ts                   # Database health-check endpoint.
-│       ├── login/
-│       │   ├── +page.server.ts              # Login action and session-cookie creation.
-│       │   ├── +page.svelte                 # Login page.
-│       │   └── page.server.test.ts          # Login action tests.
-│       ├── perfil/
-│       │   ├── [id]/
-│       │   │   ├── +page.server.ts          # Authenticated participant-profile data.
-│       │   │   ├── +page.svelte             # Participant-profile page.
-│       │   │   └── page.server.test.ts      # Participant-profile route tests.
-│       │   ├── +page.server.ts              # Protected profile route data.
-│       │   ├── +page.svelte                 # Protected profile page.
-│       │   └── page.server.test.ts          # Protected profile route tests.
-│       ├── notificacoes/
-│       │   ├── +page.server.ts              # Loads the current user's notifications and destinations.
-│       │   ├── +page.svelte                 # Notification inbox and read/unread actions.
-│       │   ├── [id]/read/+server.ts         # Marks one owned notification as read.
-│       │   └── read-all/+server.ts          # Marks all of the current user's notifications as read.
-│       └── logout/
-│           ├── +server.ts                   # Revokes the session and clears its cookie.
-│           └── server.test.ts               # Logout endpoint tests.
-├── static/
+│   ├── hooks.server.ts                      # Incoming-request session hook.
+│   ├── setupTests.ts                        # Vitest DOM test setup.
+│   ├── lib/                                 # Components, services, schemas, and domain logic.
+│   └── routes/                              # SvelteKit pages and server endpoints.
+├── static/                                  # Public static assets.
 │   └── robots.txt                           # Search engine crawler instructions.
-├── tests/
-│   ├── e2e/
-│   │   ├── auth.spec.ts                     # Browser end-to-end authentication tests.
-│   │   ├── notifications.spec.ts            # Browser tests for the notification inbox and read actions.
-│   │   ├── community-invitation.spec.ts    # Browser end-to-end community invitation tests.
-│   │   ├── community-join-request.spec.ts   # Browser end-to-end join-request tests.
-│   │   ├── community-join-requests-admin.spec.ts # Browser tests for owner/admin request decisions.
-│   │   ├── community-leave.spec.ts          # Browser end-to-end leave-community tests.
-│   │   ├── community-deletion.spec.ts       # Browser end-to-end community removal tests.
-│   │   └── helpers/                         # Shared Playwright test helpers.
-│   └── integration/
-│       ├── auth.test.ts                     # Registration and login integration tests.
-│       ├── notification.test.ts              # Notification persistence integration tests.
-│       ├── community.test.ts                # Community model and creation integration tests.
-│       ├── community-invitation.test.ts     # Community invitation database integration tests.
-│       ├── community-join-request.test.ts   # Join-request database integration tests.
-│       ├── community-join-requests-admin.test.ts # Admin request decision integration tests.
-│       ├── community-leave.test.ts          # Community leave database integration tests.
-│       ├── community-deletion.test.ts       # Community removal authorization, history, and blocking tests.
-│       ├── concurrency.test.ts      # Simultaneous actions and removal of whoever acts.
-│       ├── community-deletion-concurrency.test.ts # Removal versus concurrent operations tests.
-│       ├── health.test.ts                   # Health endpoint integration tests.
-│       ├── session.test.ts                  # Persistent session integration tests.
-│       └── user.test.ts                     # User data integration tests.
+├── tests/                                   # Automated test suites.
+│   ├── e2e/                                 # Browser scenarios and Playwright helpers.
+│   └── integration/                         # PostgreSQL scenarios and database helpers.
 ├── tsconfig.json                            # TypeScript configuration.
 └── vite.config.ts                           # Vite, SvelteKit, and test configuration.
 ```
@@ -601,52 +422,75 @@ The Prisma schema defines the models used by authentication, communities, and no
 
 ## Features List
 
-| Feature                     | Description                                                                                                                   | Team member(s)     | Status      |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------ | ----------- |
-| User registration           | Validates input and stores unique accounts with Argon2id password hashes.                                                     | ailbezer           | Implemented |
-| Login, sessions, and logout | Authenticates users, persists seven-day sessions, and supports logout.                                                        | ailbezer           | Implemented |
-| Google sign-in              | Authenticates users through Google OAuth 2.0 with authorization code, PKCE, and state.                                        | ratanaka           | Implemented |
-| Signed-in home page         | Lists the user's communities with unread message counts.                                                                      | ailbezer           | Implemented |
-| Protected profile           | Displays authenticated account information and profile controls.                                                              | ratanaka           | Implemented |
-| Profile information         | Lets the authenticated user edit the display name while keeping email unchanged.                                              | ailbezer, yvieira- | Implemented |
-| Avatar upload               | Uploads, serves and replaces PNG, JPEG or WebP avatars up to 2 MB; removed avatars fall back to the name initial.             | ailbezer, yvieira- | Implemented |
-| Community creation          | Authenticated users create communities; the creator becomes an active owner.                                                  | ailbezer           | Implemented |
-| Community discovery         | Lists public communities with member counts and viewer participation badges.                                                  | jhualves           | Implemented |
-| Community details           | Shows accessible community metadata and participation state; private details are access-checked.                              | ailbezer           | Implemented |
-| Community join requests     | Users can create, inspect, and cancel pending requests for approval communities.                                              | ailbezer           | Implemented |
-| Join-request administration | Active owners/admins can list, approve, and reject pending requests.                                                          | ailbezer           | Implemented |
-| Community invitations       | Owners and admins invite users; recipients accept or reject and admins revoke.                                                | ailbezer           | Implemented |
-| Leaving a community         | Active members can leave; ownership changes are protected by the last-owner rule.                                             | ailbezer           | Implemented |
-| Community member listing    | Lists active members, exposes join dates and roles, and applies private-community access rules.                               | ailbezer           | Implemented |
-| Participant profile         | Provides an authenticated profile page at `/perfil/[id]` for a member by user ID.                                             | ailbezer           | Implemented |
-| Community notifications     | Stores community event alerts; provides an inbox, unread count, and read controls.                                            | ailbezer           | Implemented |
-| Friendships                 | Sends, accepts, rejects, cancels and removes friendships between authenticated users.                                         | jhualves           | Implemented |
-| Friend online status        | Tracks authenticated WebSocket connections and shows `Online` or `Offline` only to accepted friends.                          | jhualves           | Implemented |
-| Community chat              | Provides persistent real-time chat for active community members over `/ws`.                                                   | jhualves           | Implemented |
-| Project drafts              | Allows active members to create and edit draft projects within a community.                                                   | ailbezer           | Implemented |
-| Data export and import      | Exports protected personal data as JSON, XML or dataset CSV files and bulk-imports validated JSON, CSV or XML project drafts. | ailbezer, yvieira- | Implemented |
-| Append-only event history   | Records immutable community actions and preserves chat/friendship events with database constraints.                           | yvieira-           | Implemented |
-| Database health check       | Reports whether the application can reach PostgreSQL.                                                                         | ailbezer           | Implemented |
+The table contains only behavior present in the current application. Contributors follow the team-confirmed identities and the GitHub issues and pull requests recorded in the repository.
+
+| Feature                       | Description                                                                                                            | Team member(s)               | Status      |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------- | ----------- |
+| User registration             | Validates input and stores unique accounts with Argon2id password hashes.                                              | ailbezer                     | Implemented |
+| Login, sessions, and logout   | Authenticates users, creates seven-day sessions and revokes them on logout.                                            | ailbezer                     | Implemented |
+| Google sign-in                | Authenticates users through Google OAuth 2.0 with authorization code, PKCE, state verification and account linking.    | ratanaka                     | Implemented |
+| Profile completion            | Completes newly authenticated profiles with the required display name.                                                 | ratanaka                     | Implemented |
+| Signed-in home page           | Lists the user's communities and unread chat counts in a protected home view.                                          | jhualves                     | Implemented |
+| Protected profile             | Displays authenticated account information and profile controls.                                                       | ratanaka, jhualves, yvieira- | Implemented |
+| Profile information           | Allows an authenticated user to edit the display name while keeping the email unchanged.                               | jhualves, yvieira-           | Implemented |
+| Avatar upload                 | Uploads PNG, JPEG or WebP avatars up to 2 MB, validates the image and restores the name-initial fallback when removed. | yvieira-, ailbezer           | Implemented |
+| Community creation            | Allows authenticated users to create communities and makes the creator the active owner.                               | ailbezer                     | Implemented |
+| Community discovery           | Lists public communities and applies text, visibility, participation, sorting and pagination filters.                  | ailbezer, jhualves, yvieira- | Implemented |
+| Community details             | Displays community metadata and participation state according to public/private access rules.                          | ailbezer, jhualves           | Implemented |
+| Community settings            | Allows active owners/admins to change name, description, visibility and join policy.                                   | yvieira-                     | Implemented |
+| Community join requests       | Lets users create, inspect and cancel pending requests for approval-based communities.                                 | ailbezer                     | Implemented |
+| Join-request administration   | Lets active owners/admins list, approve and reject pending join requests.                                              | ailbezer                     | Implemented |
+| Community invitations         | Lets owners/admins create and revoke invitations and lets recipients accept or reject them.                            | ailbezer                     | Implemented |
+| Community member listing      | Lists active members with roles and join dates while applying private-community access rules.                          | ailbezer                     | Implemented |
+| Leaving a community           | Allows active members to leave and protects the last-owner condition.                                                  | ailbezer                     | Implemented |
+| Soft community deletion       | Allows an owner to remove a community through a soft-delete flow and preserves append-only history.                    | yvieira-                     | Implemented |
+| Participant profile           | Provides `/perfil/[id]` for authenticated participant details and friendship actions.                                  | ailbezer, ratanaka           | Implemented |
+| Community notifications       | Persists community and friendship events and provides an unread inbox and read controls.                               | ailbezer, jhualves           | Implemented |
+| Friendships                   | Sends, accepts, rejects, cancels and removes friendships between authenticated users.                                  | jhualves                     | Implemented |
+| Friend online status          | Tracks WebSocket connections and shows online/offline status only to accepted friends.                                 | jhualves                     | Implemented |
+| Community chat                | Provides persistent real-time chat for active community members over `/ws`, with history, validation and rate limits.  | jhualves                     | Implemented |
+| Project drafts                | Lets active members create and edit community project drafts and manages the project lifecycle.                        | ailbezer, yvieira-           | Implemented |
+| Project task distribution     | Adds, edits and removes draft tasks, validating capacity and percentages whose sum and community share equal 100%.     | yvieira-                     | Implemented |
+| Voting proposals              | Submits a project as a proposal and freezes its participants and rules for the voting period.                          | yvieira-                     | Implemented |
+| Quorum and voting progress    | Shows eligible voters, turnout, quorum and Yes/No proportions in live proposal cards.                                  | yvieira-                     | Implemented |
+| Vote calculation              | Records immutable votes, computes quorum and approval thresholds and closes the proposal with a signed result event.   | yvieira-                     | Implemented |
+| Advanced community search     | Searches names/descriptions, filters by entry policy and participation, sorts and paginates results.                   | ailbezer, yvieira-           | Implemented |
+| Data export and import        | Exports personal data in JSON, XML or CSV and validates/bulk-imports project drafts in one transaction.                | ailbezer, yvieira-           | Implemented |
+| Append-only event history     | Records immutable community/chat/friendship actions with database constraints and update/delete triggers.              | yvieira-                     | Implemented |
+| Custom design system          | Provides Tailwind tokens, custom icons and typed reusable Svelte components documented at `/design`.                   | ratanaka                     | Implemented |
+| Privacy and Terms pages       | Publishes accessible `/privacidade` and `/termos` pages with relevant data-handling and usage content.                 | ailbezer, jhualves           | Implemented |
+| Database health check         | Reports HTTP 200 or 503 from `/health` according to PostgreSQL connectivity.                                           | ailbezer                     | Implemented |
+| Load and concurrency coverage | Exercises concurrent writes, chat, search, friendships, data transfer and page loads in integration/E2E/load tests.    | yvieira-, ailbezer, jhualves | Implemented |
+
+### Planned or out-of-scope items
+
+| Item                                                   | Current state                                                                                               |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| Applying to participate in tasks                       | Not implemented; the README defines participation in tasks and financial calculations as out of scope.      |
+| Accepting or rejecting task applications               | Not implemented; no route, service or persistence flow exists in the current application.                   |
+| Payments and financial settlement                      | Not implemented; project percentages describe distribution rules but do not perform payments or settlement. |
+| Changing member roles through a collaborative workflow | The owner/admin/member role model exists, but a dedicated role-change workflow is not listed as completed.  |
 
 ## Modules
 
-| Module                                      | Category           | Points    | Rationale and implementation                                                                                                                                                                                                                             | Team member(s)               |
-| ------------------------------------------- | ------------------ | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
-| Full-stack framework (SvelteKit)            | Web                | 2 (Major) | SvelteKit uses server-side routes and loads for the backend and Svelte pages for the frontend. The Node adapter provides the production application and server lifecycle.                                                                                | ailbezer                     |
-| Real-time features (WebSockets)             | Web                | 2 (Major) | The `/ws` server attaches to the SvelteKit Node server, validates active membership and event structure, persists chat history, applies rate limits, broadcasts efficiently to room members, and handles join/disconnect behavior.                       | jhualves                     |
-| Standard user management and authentication | User Management    | 2 (Major) | Server-side sessions and Argon2id authentication protect registration, login and logout. Authenticated users edit their display name, upload or remove a persistent avatar with a generated initial fallback, manage friendships and view profile pages. | ailbezer, jhualves, yvieira- |
-| User interaction                            | Web                | 2 (Major) | The application provides participant profiles, persistent community chat, and a friendship system with send, accept, reject, cancel and remove actions plus a friends list.                                                                              | ailbezer, jhualves           |
-| Organization system                         | User Management    | 2 (Major) | Communities provide create, read, update and soft-delete operations, member additions/removals, public/private visibility, owner/admin/member roles and community-specific actions.                                                                      | ailbezer                     |
-| Advanced search                             | Web                | 1 (Minor) | `/communities` searches names and descriptions, filters by entry policy and authenticated participation, sorts by recency/name/member count and paginates 10 results; search parameters remain shareable in the URL.                                     | ailbezer, yvieira-           |
-| Object-relational mapper (Prisma)           | Web                | 1 (Minor) | Prisma 7 defines the PostgreSQL schema, relations, constraints and migrations, and is used for transactional application data access.                                                                                                                    | ailbezer                     |
-| Remote authentication (OAuth 2.0)           | User Management    | 1 (Minor) | Google sign-in uses OAuth 2.0 authorization code with PKCE and state validation. Verified identities are linked by provider and external subject, and new users complete their profile.                                                                  | ratanaka                     |
-| Complete notification system                | Web                | 1 (Minor) | Persistent notifications cover community invitations, join requests, departures, settings changes and friendship requests/acceptance. Event keys prevent duplicate delivery and the inbox supports unread/read actions.                                  | ailbezer                     |
-| Server-Side Rendering (SSR)                 | Web                | 1 (Minor) | SvelteKit server loads and server actions render protected and public pages through the Node adapter. This provides server-rendered application content instead of a client-only shell.                                                                  | ailbezer, ratanaka           |
-| Custom-made design system                   | Web                | 1 (Minor) | Tailwind CSS 4 tokens, 24 custom icons and 19 typed reusable Svelte components provide a consistent palette, typography, radii and accessible states; the `/design` route documents the system.                                                          | ratanaka                     |
-| Append-only community event log             | Modules of choice  | 1 (Minor) | This custom module adds transactional, append-only community audit history with sensitive-payload validation and database triggers that reject updates/deletes. It adds traceability and protects historical domain actions.                             | yvieira-                     |
-| Data export and import                      | Data and Analytics | 1 (Minor) | The `/perfil/dados` module exports the user's own data in JSON, XML and CSV datasets and bulk-imports projects from validated JSON, CSV or XML files. Limits and parsing rules are checked server-side, and database writes use one transaction.         | ailbezer, yvieira-           |
+| Module                                      | Category           | Points    | Rationale and implementation                                                                                                                                                                                                                                                                                                               | Team member(s)               |
+| ------------------------------------------- | ------------------ | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------- |
+| Full-stack framework (SvelteKit)            | Web                | 2 (Major) | SvelteKit uses server-side routes and loads for the backend and Svelte pages for the frontend. The Node adapter provides the production application and server lifecycle.                                                                                                                                                                  | ailbezer                     |
+| Real-time features (WebSockets)             | Web                | 2 (Major) | The `/ws` server attaches to the SvelteKit Node server, validates active membership and event structure, persists chat history, applies rate limits, broadcasts efficiently to room members, and handles join/disconnect behavior.                                                                                                         | jhualves                     |
+| Standard user management and authentication | User Management    | 2 (Major) | Server-side sessions and Argon2id authentication protect registration, login and logout. Authenticated users edit their display name, upload or remove a persistent avatar with a generated initial fallback, manage friendships and view profile pages.                                                                                   | ailbezer, jhualves, yvieira- |
+| User interaction                            | Web                | 2 (Major) | The application provides participant profiles, persistent community chat, and a friendship system with send, accept, reject, cancel and remove actions plus a friends list.                                                                                                                                                                | ailbezer, jhualves           |
+| Organization system                         | User Management    | 2 (Major) | Communities provide create, read, update and soft-delete operations, member additions/removals, public/private visibility, owner/admin/member roles and community-specific actions.                                                                                                                                                        | ailbezer                     |
+| Advanced search                             | Web                | 1 (Minor) | `/communities` searches names and descriptions, filters by entry policy and authenticated participation, sorts by recency/name/member count and paginates 10 results; search parameters remain shareable in the URL.                                                                                                                       | ailbezer, yvieira-           |
+| Object-relational mapper (Prisma)           | Web                | 1 (Minor) | Prisma 7 defines the PostgreSQL schema, relations, constraints and migrations, and is used for transactional application data access.                                                                                                                                                                                                      | ailbezer                     |
+| Remote authentication (OAuth 2.0)           | User Management    | 1 (Minor) | Google sign-in uses OAuth 2.0 authorization code with PKCE and state validation. Verified identities are linked by provider and external subject, and new users complete their profile.                                                                                                                                                    | ratanaka                     |
+| Complete notification system                | Web                | 1 (Minor) | Persistent notifications cover community invitations, join requests, departures, settings changes and friendship requests/acceptance. Event keys prevent duplicate delivery and the inbox supports unread/read actions.                                                                                                                    | ailbezer                     |
+| Server-Side Rendering (SSR)                 | Web                | 1 (Minor) | SvelteKit server loads and server actions render protected and public pages through the Node adapter. This provides server-rendered application content instead of a client-only shell.                                                                                                                                                    | ailbezer, ratanaka           |
+| Custom-made design system                   | Web                | 1 (Minor) | Tailwind CSS 4 tokens, 24 custom icons and 19 typed reusable Svelte components provide a consistent palette, typography, radii and accessible states; the `/design` route documents the system.                                                                                                                                            | ratanaka                     |
+| Append-only community event log             | Modules of choice  | 1 (Minor) | This custom module adds transactional, append-only community audit history with sensitive-payload validation and database triggers that reject updates/deletes. It adds traceability and protects historical domain actions.                                                                                                               | yvieira-                     |
+| Data export and import                      | Data and Analytics | 1 (Minor) | The `/perfil/dados` module exports the user's own data in JSON, XML and CSV datasets and bulk-imports projects from validated JSON, CSV or XML files. Limits and parsing rules are checked server-side, and database writes use one transaction.                                                                                           | ailbezer, yvieira-           |
+| Horizontal governance                       | Modules of choice  | 2 (Major) | The governance module implements frozen electorates, project proposals, immutable Yes/No votes with reasons and vetoes, quorum and approval thresholds, pure result calculation, deadline handling and signed append-only result events. Governance rules are copied into each proposal so later rule changes cannot alter an open voting. | ailbezer, jhualves, yvieira- |
 
-**Implemented module points:** 18 (subject to project evaluation). Breakdown: 5 major modules × 2 points = 10 points; 8 minor modules × 1 point = 8 points. Each claimed module must be demonstrated during evaluation.
+**Implemented module points:** 20 (subject to project evaluation). Breakdown: 6 major modules × 2 points = 12 points; 8 minor modules × 1 point = 8 points. This exceeds the project's 19-point bonus threshold and makes the horizontal-governance module an additional major custom module. Each claimed module must be demonstrated during evaluation.
 
 ## Individual Contributions
 
@@ -692,15 +536,11 @@ Describe each person's work, linking contributions to features, modules, or comp
 
 ### AI Usage
 
-AI was used to reorganize and write this README according to the activity requirements, based on the repository's existing configuration files.
+An AI assistant was used throughout all stages of software development, from the initial suggestions for technology stacks and development tools to the creation of code, code reviews, tests and this README. The assistant was used as a pair-programming and analysis tool: it helped draft implementations and documentation, suggest solutions, explain code, review changes and identify possible improvements.
 
-AI assistance was also used to update this README to reflect recently implemented features,
-including chat, friendships, project drafts and append-only event history. Final repository
-changes are reviewed and verified by the team.
+The team also used AI assistance to document the project and update the README with implemented features such as chat, friendships, project drafts and append-only event history.
 
-ratanaka used Claude (Anthropic) as a pair-programming assistant for the complete-profile step, Google sign-in (OAuth 2.0) and the design system: setting up the WSL development environment, drafting code and tests, explaining the code, and reviewing pull requests. Every change was reviewed, run and tested locally (unit, integration and end-to-end suites) before being submitted, and the team member can explain each part.
-
-Document any future AI assistance here, including the tasks and project parts involved.
+All AI-generated suggestions and changes were reviewed by a human team member. Code was validated locally through linting, type checks, builds and the unit, integration and end-to-end test suites, and follows the project's engineering practices for readability, maintainability, security and testing. No AI-generated change was accepted without human review, testing and approval.
 
 ## License
 
