@@ -1,4 +1,5 @@
-// Load test: concurrent communities, chat, voting, friendships, data transfer and presence.
+// Load test: concurrent communities, advanced search, chat, voting,
+// friendships, data transfer and presence.
 // It only uses the routes and WebSocket protocol used by the browser.
 // Run it with `make load-test`.
 import { randomUUID } from 'node:crypto';
@@ -13,12 +14,23 @@ const USERS = Number(process.env.LOAD_USERS ?? 50);
 const MESSAGES_PER_USER = 4;
 const PAGE_LOADS = 200;
 const FRIENDSHIP_QUERY_LOADS = 100;
+const SEARCH_LOADS = Number(process.env.LOAD_SEARCH_REQUESTS ?? 200);
+const SEARCH_CONCURRENCY = Math.min(Number(process.env.LOAD_SEARCH_CONCURRENCY ?? 50), USERS);
+const SEARCH_COMMUNITIES = 25;
 const DATA_IMPORTERS = Math.min(10, USERS);
 const PROJECTS_PER_IMPORT = 5;
 const TIMEOUT_MS = 60_000;
 
 if (!Number.isInteger(USERS) || USERS < 3) {
   throw new Error('LOAD_USERS must be an integer greater than or equal to 3');
+}
+
+if (!Number.isInteger(SEARCH_LOADS) || SEARCH_LOADS < 1) {
+  throw new Error('LOAD_SEARCH_REQUESTS must be a positive integer');
+}
+
+if (!Number.isInteger(SEARCH_CONCURRENCY) || SEARCH_CONCURRENCY < 1) {
+  throw new Error('LOAD_SEARCH_CONCURRENCY must be a positive integer');
 }
 
 // The certificate of the local stack is self-signed. Never skipped for another host.
@@ -182,7 +194,8 @@ function connect(user, communityId) {
 // Reads the data of a page. SvelteKit sends each node as a list where objects point to
 // positions of the same list.
 async function pageData(path, user) {
-  const response = await request(`${path}/__data.json`, user);
+  const url = new URL(path, BASE);
+  const response = await request(`${url.pathname}/__data.json${url.search}`, user);
 
   if (!response.ok) {
     throw new Error(`Page ${path} returned HTTP ${response.status}`);
@@ -209,6 +222,258 @@ async function pageData(path, user) {
   return Object.assign(
     {},
     ...nodes.filter((node) => node?.data).map((node) => decode(node.data, 0))
+  );
+}
+
+async function createSearchCommunity(owner, marker, index) {
+  const number = String(index + 1).padStart(2, '0');
+  const joinPolicy = index % 2 === 0 ? 'OPEN' : 'APPROVAL';
+
+  const result = expectType(
+    await action('/communities/new', owner, {
+      name: `${marker} Community ${number}`,
+      description: `${marker}-description-${number}`,
+      visibility: 'PUBLIC',
+      joinPolicy
+    }),
+    'redirect',
+    `create search community ${number}`
+  );
+
+  const communityPath = result.location;
+  const communityId = communityPath.split('/').filter(Boolean).at(-1);
+
+  if (!communityId) {
+    throw new Error(`Could not obtain community ID from ${communityPath}`);
+  }
+
+  return { id: communityId, name: `${marker} Community ${number}`, joinPolicy };
+}
+
+async function testCommunitySearch(users, run) {
+  console.log('\n===== ADVANCED COMMUNITY SEARCH LOAD TEST =====');
+
+  const started = performance.now();
+  const [owner, member] = users;
+  const marker = `SEARCH-${run}`;
+
+  const communities = await inBatches([...Array(SEARCH_COMMUNITIES).keys()], 5, (index) =>
+    createSearchCommunity(owner, marker, index)
+  );
+
+  check(
+    communities.length === SEARCH_COMMUNITIES &&
+      new Set(communities.map((community) => community.id)).size === SEARCH_COMMUNITIES,
+    `${SEARCH_COMMUNITIES} distinct public communities created for search tests`
+  );
+
+  const memberCommunities = communities
+    .filter((community) => community.joinPolicy === 'OPEN')
+    .slice(0, 5);
+
+  const joins = await Promise.all(
+    memberCommunities.map((community) => action(`/communities/${community.id}?/join`, member))
+  );
+
+  check(
+    joins.every((result) => result.type === 'success'),
+    'search test member joins five OPEN communities'
+  );
+
+  const readSearch = async (params = '') => pageData(`/communities${params}`, member);
+
+  const base = await readSearch(`?q=${encodeURIComponent(marker)}&sort=name`);
+
+  check(
+    base.total === SEARCH_COMMUNITIES && base.pageCount === 3 && base.communities.length === 10,
+    'search by name and description returns all 25 matching communities with 10 per page'
+  );
+
+  const pages = await Promise.all(
+    [1, 2, 3].map((page) => readSearch(`?q=${encodeURIComponent(marker)}&sort=name&page=${page}`))
+  );
+
+  const allPages = pages.flatMap((page) => page.communities ?? []);
+  const allIds = allPages.map((community) => community.id);
+  const expectedNames = [...communities]
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((community) => community.name);
+
+  check(
+    allPages.length === SEARCH_COMMUNITIES && new Set(allIds).size === SEARCH_COMMUNITIES,
+    'pagination returns all matching communities without repeated IDs'
+  );
+
+  check(
+    allPages.map((community) => community.name).join('|') === expectedNames.join('|'),
+    'name sorting is stable across all pages'
+  );
+
+  const lastPage = await readSearch(`?q=${encodeURIComponent(marker)}&sort=name&page=99`);
+
+  check(
+    lastPage.page === 3 && lastPage.pageCount === 3 && lastPage.communities.length === 5,
+    'page beyond the last result is clamped to the final page'
+  );
+
+  const open = await readSearch(`?q=${encodeURIComponent(marker)}&entry=open`);
+  const approval = await readSearch(`?q=${encodeURIComponent(marker)}&entry=approval`);
+
+  check(
+    open.total === 13 &&
+      open.communities.every((community) => {
+        const source = communities.find((item) => item.id === community.id);
+        return source?.joinPolicy === 'OPEN';
+      }),
+    'OPEN filter returns exactly 13 matching communities'
+  );
+
+  check(
+    approval.total === 12 &&
+      approval.communities.every((community) => {
+        const source = communities.find((item) => item.id === community.id);
+        return source?.joinPolicy === 'APPROVAL';
+      }),
+    'APPROVAL filter returns exactly 12 matching communities'
+  );
+
+  const mine = await readSearch(`?q=${encodeURIComponent(marker)}&mine=member`);
+  const other = await readSearch(`?q=${encodeURIComponent(marker)}&mine=other`);
+
+  check(
+    mine.total === 5 &&
+      mine.communities.every((community) => community.participation?.status === 'MEMBER'),
+    'member filter returns exactly the five communities joined by the viewer'
+  );
+
+  check(
+    other.total === 20 &&
+      other.communities.every((community) => community.participation?.status !== 'MEMBER'),
+    'other filter excludes the five communities joined by the viewer'
+  );
+
+  const descriptionQuery = `${marker}-description-07`;
+  const descriptionSearch = await readSearch(`?q=${encodeURIComponent(descriptionQuery)}`);
+
+  check(
+    descriptionSearch.total === 1 && descriptionSearch.communities[0]?.id === communities[6]?.id,
+    'description search finds the exact matching community'
+  );
+
+  const members = await readSearch(`?q=${encodeURIComponent(marker)}&sort=members`);
+
+  const memberCounts = (members.communities ?? []).map((community) => community.memberCount);
+
+  check(
+    memberCounts.length === 10 &&
+      memberCounts.every((count, index) => index === 0 || memberCounts[index - 1] >= count),
+    'member sorting returns communities in descending member-count order'
+  );
+
+  const allMemberPages = await Promise.all(
+    [1, 2, 3].map((page) =>
+      readSearch(`?q=${encodeURIComponent(marker)}&sort=members&page=${page}`)
+    )
+  );
+
+  const sortedByMembers = allMemberPages.flatMap((page) => page.communities ?? []);
+
+  check(
+    sortedByMembers.length === SEARCH_COMMUNITIES &&
+      sortedByMembers.slice(0, 5).every((community) => community.memberCount === 2) &&
+      sortedByMembers.slice(5).every((community) => community.memberCount === 1),
+    'member sorting and pagination preserve the expected counts across all pages'
+  );
+
+  const recent = await readSearch(`?q=${encodeURIComponent(marker)}&sort=recent`);
+
+  check(
+    recent.total === SEARCH_COMMUNITIES && recent.communities.length === 10,
+    'recent sorting returns the first page with the expected page size'
+  );
+
+  // Concurrent requests exercise the real public listing route with different
+  // combinations of query, filters, sorting and pagination.
+  const searchTimes = [];
+  const concurrentCases = [
+    `?q=${encodeURIComponent(marker)}&sort=recent`,
+    `?q=${encodeURIComponent(marker)}&sort=name&page=2`,
+    `?q=${encodeURIComponent(marker)}&sort=members&page=3`,
+    `?q=${encodeURIComponent(marker)}&entry=open`,
+    `?q=${encodeURIComponent(marker)}&entry=approval`,
+    `?q=${encodeURIComponent(marker)}&mine=member`,
+    `?q=${encodeURIComponent(marker)}&mine=other`,
+    `?q=${encodeURIComponent(descriptionQuery)}`
+  ];
+
+  const concurrentResults = await inBatches(
+    [...Array(SEARCH_LOADS).keys()],
+    SEARCH_CONCURRENCY,
+    async (index) => {
+      const query = concurrentCases[index % concurrentCases.length];
+
+      // Participation filters must use the user who joined the five test communities.
+      // Other users correctly have zero joined communities in this isolated dataset.
+      const isParticipationQuery = query.includes('mine=member') || query.includes('mine=other');
+
+      const user = isParticipationQuery ? member : users[index % users.length];
+
+      const before = performance.now();
+      const data = await pageData(`/communities${query}`, user);
+      searchTimes.push(performance.now() - before);
+
+      return { query, data, userIndex: users.indexOf(user) };
+    }
+  );
+
+  const concurrentFailures = concurrentResults.flatMap(({ query, data, userIndex }, index) => {
+    let valid = Array.isArray(data.communities);
+
+    if (valid) {
+      if (query.includes('entry=open')) {
+        valid = data.total === 13;
+      } else if (query.includes('entry=approval')) {
+        valid = data.total === 12;
+      } else if (query.includes('mine=member')) {
+        valid = data.total === 5;
+      } else if (query.includes('mine=other')) {
+        valid = data.total === 20;
+      } else if (query.includes('description-07')) {
+        valid = data.total === 1;
+      } else if (query.includes('page=2')) {
+        valid = data.page === 2;
+      } else if (query.includes('page=3')) {
+        valid = data.page === 3;
+      } else {
+        valid = data.total === SEARCH_COMMUNITIES;
+      }
+    }
+
+    return valid
+      ? []
+      : [
+          `request ${index}: user=${userIndex}, query=${query}, total=${data.total}, page=${data.page}, pageCount=${data.pageCount}, communities=${Array.isArray(data.communities) ? data.communities.length : 'invalid'}`
+        ];
+  });
+
+  check(
+    concurrentFailures.length === 0,
+    `${SEARCH_LOADS} concurrent search requests return consistent results`
+  );
+
+  if (concurrentFailures.length > 0) {
+    console.error(
+      `Concurrent search failures (${concurrentFailures.length}):\n${concurrentFailures
+        .slice(0, 10)
+        .join('\n')}`
+    );
+  }
+
+  console.log(
+    `Search dataset and assertions: ${Math.round((performance.now() - started) / 1000)} s`
+  );
+  console.log(
+    `Concurrent search requests (${searchTimes.length}, concurrency ${SEARCH_CONCURRENCY}): ${timing(searchTimes)}`
   );
 }
 
@@ -707,12 +972,17 @@ async function main() {
 
   const created = await action('/communities/new', owner, {
     name: `Load ${run}`,
+    description: `Load test community ${run}`,
     visibility: 'PUBLIC',
     joinPolicy: 'OPEN'
   });
 
   const community = expectType(created, 'redirect', 'create community').location;
-  const communityId = community.split('/').pop();
+  const communityId = community.split('/').filter(Boolean).at(-1);
+
+  if (!communityId) {
+    throw new Error(`Could not obtain community ID from ${community}`);
+  }
 
   const joins = await Promise.all(others.map((user) => action(`${community}?/join`, user)));
 
@@ -722,6 +992,9 @@ async function main() {
   );
 
   console.log(`setup of ${USERS} users: ${Math.round((performance.now() - started) / 1000)} s`);
+
+  // Advanced search uses its own isolated dataset.
+  await testCommunitySearch(users, run);
 
   // Chat: everybody is connected and writes at once.
   await Promise.all(users.map((user) => connect(user, communityId)));
@@ -892,7 +1165,7 @@ async function main() {
   console.log(`Page load (${pageTimes.length}): ${timing(pageTimes)}`);
 
   users.forEach((user) => {
-    if (user.socket.readyState === WebSocket.OPEN) user.socket.close();
+    if (user.socket?.readyState === WebSocket.OPEN) user.socket.close();
   });
 }
 
