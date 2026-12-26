@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
   type JoinRequest = {
     id: string;
     createdAt: Date;
@@ -18,7 +17,7 @@
     initialRequests: JoinRequest[];
   } = $props();
 
-  let requests = $state<JoinRequest[]>(untrack(() => initialRequests));
+  let requests = $derived(initialRequests);
   let pendingRequestId = $state<string | null>(null);
   let errorMessage = $state('');
 
