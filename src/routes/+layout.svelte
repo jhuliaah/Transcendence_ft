@@ -1,11 +1,12 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { invalidateAll } from '$app/navigation';
+  import { invalidate } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import favicon from '#lib/assets/favicon.svg';
   import logo from '#lib/assets/arenium_logo.png';
   import { startAutoRefresh } from '#lib/auto-refresh.ts';
+  import { LIVE_DATA } from '#lib/live-data.ts';
   import '@fontsource-variable/nunito-sans';
   import '../app.css';
   import type { LayoutProps } from './$types';
@@ -15,7 +16,7 @@
 
   let { children, data }: LayoutProps = $props();
 
-  onMount(() => startAutoRefresh(() => invalidateAll()));
+  onMount(() => startAutoRefresh(() => invalidate(LIVE_DATA)));
 
   // Being on any page while logged in counts as online. The id, not the object, so that
   // reloading the page data does not reconnect.

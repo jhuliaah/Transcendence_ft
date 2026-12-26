@@ -1,4 +1,5 @@
 import { fail, redirect } from '@sveltejs/kit';
+import { LIVE_DATA } from '../../lib/live-data';
 import type { Actions, PageServerLoad } from './$types';
 import {
   acceptFriendRequest,
@@ -24,7 +25,9 @@ const ROLE_LABELS = {
   MEMBER: 'Membro'
 } as const;
 
-export const load: PageServerLoad = async ({ locals }) => {
+export const load: PageServerLoad = async ({ locals, depends }) => {
+  depends(LIVE_DATA);
+
   if (!locals.user) {
     redirect(303, '/login');
   }

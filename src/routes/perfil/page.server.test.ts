@@ -32,8 +32,9 @@ import { actions, load } from './+page.server';
 
 function createEvent(user: App.Locals['user']) {
   return {
-    locals: { user }
-  } as Parameters<typeof load>[0];
+    locals: { user },
+    depends: vi.fn()
+  } as unknown as Parameters<typeof load>[0];
 }
 
 it('redirects unauthenticated users to login', async () => {

@@ -1,4 +1,5 @@
 import { error, fail, redirect } from '@sveltejs/kit';
+import { LIVE_DATA } from '../../../lib/live-data';
 import type { Actions, PageServerLoad } from './$types';
 import { getPrisma } from '../../../lib/server/db';
 import { ARENIUM_USER_ID } from '../../../lib/server/system-user';
@@ -14,7 +15,9 @@ import {
 } from '../../../lib/server/services/friendship';
 import { refreshPresenceBetween } from '../../../lib/server/chat/presence';
 
-export const load: PageServerLoad = async ({ locals, params }) => {
+export const load: PageServerLoad = async ({ locals, params, depends }) => {
+  depends(LIVE_DATA);
+
   if (!locals.user) {
     redirect(303, '/login');
   }
