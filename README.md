@@ -8,18 +8,7 @@ Arenium is a SvelteKit application for finding people and communities, organizin
 projects, and communicating in real time. It uses PostgreSQL for persistent data, server-side
 sessions for authentication, and a WebSocket endpoint for community chat.
 
-**Implemented features:** Account registration, email/password and Google sign-in, logout and
-protected profiles with editable names and avatars; persistent sessions; public and private communities with open or approval-based
-membership; advanced community discovery with text, entry-policy and participation filters,
-sorting and pagination; join requests, invitations, member roles, leaves and owner-only soft deletion;
-participant profiles, friendships, friend requests and online status; real-time community chat over WebSocket;
-draft projects owned by community members; notifications and an unread inbox; append-only community
-and friendship event history; a database health endpoint; and the Docker,
-Nginx and Prisma deployment stack.
-
 ## Subject Requirements Checklist
-
-Status reflects the current repository and documentation. “Not verified” means the requirement needs runtime or evaluator confirmation; it is not being claimed as complete based on configuration alone.
 
 ### Mandatory application requirements
 
@@ -297,16 +286,6 @@ The schemas are in `src/lib/schemas/` and `src/lib/governance/events.ts`; the ch
 | Leaving, removal, community removal and logout      | the chat connection is closed for the affected user                    |
 | Voting deadline                                     | the open page asks the server at the closing time                      |
 | Other server-backed page data                       | refreshes every 5 seconds while visible and when the tab regains focus |
-
-**Known limits**
-
-- Chat rooms and the rate limit live in the memory of one server process; a second instance would need a shared broker.
-- Events are broadcast after they are saved; who misses one gets it when the history is loaded again.
-- A vote cast between the page load and the first chat join is only shown after the next voting event or a reload.
-- There is no scheduler: an expired voting is closed when someone loads or votes in that community.
-- Project task percentages and concurrent submissions are validated by integration tests, but the load test does not change task assignments or member roles.
-- The load test ran on one machine only; it does not measure the capacity of a deployment.
-- Historical timing runs are machine-dependent and are not treated as capacity guarantees.
 
 **Load test**
 
