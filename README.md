@@ -290,13 +290,13 @@ The schemas are in `src/lib/schemas/` and `src/lib/governance/events.ts`; the ch
 
 **What updates without a reload**
 
-| Feature                                                                | Behavior                                                    |
-| ---------------------------------------------------------------------- | ----------------------------------------------------------- |
-| Messages, proposals, votes and results                                 | live through `/ws`, and reloaded after reconnection         |
-| Presence snapshot and friend online/offline changes                    | live through `/ws`                                          |
-| Leaving, removal, community removal and logout                         | the chat connection is closed for the affected user         |
-| Voting deadline                                                        | the open page asks the server at the closing time           |
-| Notifications, join requests, invitations, friendships and member list | are validated by reload/navigation or explicit HTTP refresh |
+| Feature                                             | Behavior                                                               |
+| --------------------------------------------------- | ---------------------------------------------------------------------- |
+| Messages, proposals, votes and results              | live through `/ws`, and reloaded after reconnection                    |
+| Presence snapshot and friend online/offline changes | live through `/ws`                                                     |
+| Leaving, removal, community removal and logout      | the chat connection is closed for the affected user                    |
+| Voting deadline                                     | the open page asks the server at the closing time                      |
+| Other server-backed page data                       | refreshes every 5 seconds while visible and when the tab regains focus |
 
 **Known limits**
 
