@@ -37,19 +37,19 @@
   <title>Tarefas do projeto | Arenium</title>
 </svelte:head>
 
-<div class="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8">
+<main class="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8">
   <div class="flex flex-col gap-2">
     <a
       href={resolve('/communities/[id]/projects/[projectId]/edit', {
         id: data.project.communityId,
         projectId: data.project.id
       })}
-      class="text-label font-bold text-blue-600 hover:underline"
+      class="text-label font-bold text-blue-800 hover:underline"
     >
       ← Voltar para o projeto
     </a>
 
-    <p class="text-meta font-bold uppercase tracking-wide text-gold-700">
+    <p class="text-meta font-bold uppercase tracking-wide text-gold-800">
       Projeto · Rascunho · {data.project.title}
     </p>
 
@@ -167,7 +167,7 @@
               <p class="text-body text-gray-600">{task.description}</p>
 
               <details class="rounded-input border-thin border-line p-3">
-                <summary class="cursor-pointer text-label font-bold text-blue-600">
+                <summary class="cursor-pointer text-label font-bold text-blue-800">
                   Editar tarefa
                 </summary>
 
@@ -221,4 +221,4 @@
       {/if}
     </div>
   </Card>
-</div>
+</main>
