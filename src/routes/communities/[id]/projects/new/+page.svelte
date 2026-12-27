@@ -59,16 +59,16 @@
   <title>Novo projeto | {data.community.name} | Arenium</title>
 </svelte:head>
 
-<div class="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8">
+<main class="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8">
   <div class="flex flex-col gap-2">
     <a
       href={resolve('/communities/[id]', { id: data.community.id })}
-      class="text-label font-bold text-blue-600 hover:underline"
+      class="text-label font-bold text-blue-800 hover:underline"
     >
       ← Voltar para {data.community.name}
     </a>
 
-    <p class="text-meta font-bold uppercase tracking-wide text-gold-700">
+    <p class="text-meta font-bold uppercase tracking-wide text-gold-800">
       Novo projeto · Etapa {step} de 2
     </p>
 
@@ -83,7 +83,7 @@
     </p>
   </div>
 
-  <div class="flex gap-2" aria-label="Progresso do formulário">
+  <div class="flex gap-2" aria-hidden="true">
     <div class="h-1.5 flex-1 rounded-full bg-gold-500"></div>
     <div class="h-1.5 flex-1 rounded-full {step === 2 ? 'bg-gold-500' : 'bg-surface-2'}"></div>
   </div>
@@ -153,4 +153,4 @@
       </div>
     {/if}
   </Card>
-</div>
+</main>
