@@ -134,6 +134,30 @@ test.describe('Projects E2E', () => {
     await expect(member.page.getByLabel('Título')).toHaveValue('Projeto atualizado');
   });
 
+  test('keeps what is being typed while the page data refreshes', async ({ browser }) => {
+    const member = await signInNewUser(browser);
+    const community = await createCommunity([member.id]);
+    const project = await prisma.project.create({
+      data: {
+        title: 'Título salvo',
+        description: 'Descrição salva.',
+        status: 'DRAFT',
+        communityId: community.id,
+        authorId: member.id
+      }
+    });
+
+    await member.page.goto(`/communities/${community.id}/projects/${project.id}/edit`);
+    await member.page.waitForLoadState('networkidle');
+
+    await member.page.getByLabel('Título').fill('Título em edição');
+
+    // The layout refreshes its data every 5 seconds (src/lib/live-data.ts).
+    await member.page.waitForTimeout(6_000);
+
+    await expect(member.page.getByLabel('Título')).toHaveValue('Título em edição');
+  });
+
   test('a user who is not an active member cannot access project creation', async ({ browser }) => {
     const owner = await signInNewUser(browser);
     const outsider = await signInNewUser(browser);

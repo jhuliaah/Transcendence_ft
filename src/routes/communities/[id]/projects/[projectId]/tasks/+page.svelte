@@ -15,11 +15,14 @@
   const complete = $derived(data.problems.length === 0);
   const full = $derived(data.tasks.length >= data.maxTasks);
 
-  let communityShare = $derived(
+  // A string, so the page data refreshed every few seconds (see live-data.ts) does not reset the
+  // field while the saved value stays the same.
+  const savedShare = $derived(
     form?.action === 'share' && form.shareValues
       ? form.shareValues.communityShare
       : String(data.communityShare)
   );
+  let communityShare = $derived(savedShare);
 
   function fieldErrors(errors: unknown) {
     return errors && typeof errors === 'object'
