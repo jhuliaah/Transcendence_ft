@@ -510,6 +510,46 @@ describe('what the conversation shows', () => {
   });
 });
 
+describe('the numbers behind the progress bars', () => {
+  const numbers = async () => {
+    const [view] = await listProposalViews(communityId, aId);
+    const { eligible, yes, no, requiredVotes, status } = view;
+
+    return { eligible, yes, no, requiredVotes, status };
+  };
+
+  it('comes from the votes and the rules of the voting', async () => {
+    expect(await numbers()).toEqual({
+      eligible: 4,
+      yes: 0,
+      no: 0,
+      requiredVotes: 2,
+      status: 'OPEN'
+    });
+  });
+
+  it('counts every vote cast at the same moment', async () => {
+    await Promise.all([
+      castVote(proposalId, aId, YES, communityId),
+      castVote(proposalId, bId, NO, communityId)
+    ]);
+
+    expect(await numbers()).toMatchObject({ yes: 1, no: 1, status: 'OPEN' });
+  });
+
+  it('matches the saved votes when a vote and the closing cross', async () => {
+    const afterDeadline = new Date(Date.now() + 8 * 24 * 60 * 60 * 1000);
+    await Promise.all([
+      castVote(proposalId, aId, YES, communityId),
+      closeDueProposals(communityId, afterDeadline)
+    ]);
+
+    const { yes, no, status } = await numbers();
+    expect(status).not.toBe('OPEN');
+    expect(yes + no).toBe(await prisma.vote.count({ where: { proposalId } }));
+  });
+});
+
 describe('the conversation history', () => {
   it('carries messages, the proposal and the result, but not the votes', async () => {
     await prisma.event.create({

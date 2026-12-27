@@ -58,6 +58,25 @@ describe('CommunityJoinRequests', () => {
     expect(screen.getByText('0')).toBeInTheDocument();
   });
 
+  it('shows requests when refreshed page data updates its props', async () => {
+    const { rerender } = render(CommunityJoinRequests, {
+      props: {
+        communityId: 'community-1',
+        initialRequests: []
+      }
+    });
+
+    expect(screen.getByText('Não há solicitações pendentes.')).toBeInTheDocument();
+
+    await rerender({
+      communityId: 'community-1',
+      initialRequests: [initialRequests[0]]
+    });
+
+    expect(screen.getByText('Ana Silva')).toBeInTheDocument();
+    expect(screen.getByText('1')).toBeInTheDocument();
+  });
+
   it('approves a request and removes it from the list', async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,

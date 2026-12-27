@@ -32,6 +32,7 @@ export default defineConfig({
     url: 'http://127.0.0.1:4173',
     reuseExistingServer: false,
     env: {
+      BODY_SIZE_LIMIT: '3M',
       GOOGLE_CLIENT_ID: 'e2e-google-client-id',
       GOOGLE_CLIENT_SECRET: 'e2e-google-client-secret',
       GOOGLE_REDIRECT_URI: 'http://127.0.0.1:4173/login/google/callback',

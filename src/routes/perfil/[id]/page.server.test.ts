@@ -33,8 +33,9 @@ const authenticatedUser = {
 function createEvent(id: string, user: typeof authenticatedUser | null = authenticatedUser) {
   return {
     locals: { user },
-    params: { id }
-  } as Parameters<typeof load>[0];
+    params: { id },
+    depends: vi.fn()
+  } as unknown as Parameters<typeof load>[0];
 }
 
 beforeEach(() => {
