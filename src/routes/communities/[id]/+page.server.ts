@@ -1,4 +1,5 @@
 import { error, fail, redirect, type RequestEvent } from '@sveltejs/kit';
+import { LIVE_DATA } from '../../../lib/live-data';
 import type { Actions, PageServerLoad } from './$types';
 import { getCommunityDetails } from '../../../lib/server/services/community-listing';
 import {
@@ -32,6 +33,8 @@ type PendingJoinRequests = Extract<
 export const load: PageServerLoad = async ({ params, locals, depends }) => {
   // Reloaded when a vote or a result arrives in the conversation.
   depends('chat:votes');
+  // Join requests, invitations and members change while the page is open.
+  depends(LIVE_DATA);
 
   const result = await getCommunityDetails(params.id, locals.user?.id ?? null);
 

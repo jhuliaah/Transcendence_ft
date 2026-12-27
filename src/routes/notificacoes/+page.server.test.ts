@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { LIVE_DATA } from '../../lib/live-data';
 
 const { getNotifications, getCommunityDetails, getCommunityInvitation } = vi.hoisted(() => ({
   getNotifications: vi.fn(),
@@ -33,7 +34,9 @@ const user: TestUser = {
 };
 
 function createEvent(currentUser: TestUser | null) {
-  return { locals: { user: currentUser } } as unknown as Parameters<typeof load>[0];
+  return { locals: { user: currentUser }, depends: vi.fn() } as unknown as Parameters<
+    typeof load
+  >[0];
 }
 
 type LoadResult = Exclude<Awaited<ReturnType<typeof load>>, void>;
@@ -70,6 +73,14 @@ beforeEach(() => {
 });
 
 describe('notifications page load', () => {
+  it('is refreshed with the live page data', async () => {
+    const event = createEvent(null);
+
+    await expect(load(event)).rejects.toMatchObject({ status: 303 });
+
+    expect(event.depends).toHaveBeenCalledWith(LIVE_DATA);
+  });
+
   it('redirects unauthenticated users to login', async () => {
     await expect(load(createEvent(null))).rejects.toMatchObject({
       status: 303,
