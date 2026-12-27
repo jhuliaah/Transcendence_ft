@@ -51,7 +51,7 @@
 <main class="pb-16 text-navy-900">
   <div class="mx-auto flex max-w-page flex-col gap-10 px-5 py-10 md:px-6">
     <header class="flex flex-col gap-3">
-      <p class="text-label font-extrabold tracking-wide text-gold-700 uppercase">Arenium</p>
+      <p class="text-label font-extrabold tracking-wide text-gold-800 uppercase">Arenium</p>
       <h1 class="text-display font-extrabold">Design system</h1>
       <p class="max-w-2xl text-body text-gray-600">
         Tokens e componentes reutilizáveis da interface. Cada componente fica em

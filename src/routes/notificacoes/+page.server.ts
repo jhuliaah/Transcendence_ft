@@ -1,10 +1,13 @@
 import { redirect } from '@sveltejs/kit';
+import { LIVE_DATA } from '../../lib/live-data';
 import type { PageServerLoad } from './$types';
 import { getNotifications } from '../../lib/server/services/notification';
 import { getCommunityDetails } from '../../lib/server/services/community-listing';
 import { getCommunityInvitation } from '../../lib/server/services/community-invitation';
 
-export const load: PageServerLoad = async ({ locals }) => {
+export const load: PageServerLoad = async ({ locals, depends }) => {
+  depends(LIVE_DATA);
+
   if (!locals.user) {
     redirect(303, '/login');
   }

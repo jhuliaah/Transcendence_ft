@@ -1,4 +1,5 @@
 import { fail, redirect } from '@sveltejs/kit';
+import { LIVE_DATA } from '../../lib/live-data';
 import type { Actions, PageServerLoad } from './$types';
 import {
   acceptFriendRequest,
@@ -6,6 +7,7 @@ import {
   listReceivedRequests,
   rejectFriendRequest
 } from '../../lib/server/services/friendship';
+import { refreshPresenceBetween } from '../../lib/server/chat/presence';
 
 import { getEmailNotifications, setEmailNotifications } from '../../lib/server/services/profile';
 import { listMyCommunities } from '../../lib/server/services/community-listing';
@@ -23,7 +25,9 @@ const ROLE_LABELS = {
   MEMBER: 'Membro'
 } as const;
 
-export const load: PageServerLoad = async ({ locals }) => {
+export const load: PageServerLoad = async ({ locals, depends }) => {
+  depends(LIVE_DATA);
+
   if (!locals.user) {
     redirect(303, '/login');
   }
@@ -72,6 +76,7 @@ function answer(service: Answer) {
       return fail(409, { message: 'Este pedido não está mais disponível.' });
     }
 
+    refreshPresenceBetween(locals.user.id, parsed.data.userId, result.relation === 'friends');
     return { relation: result.relation };
   };
 }

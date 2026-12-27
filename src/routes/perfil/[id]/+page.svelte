@@ -2,6 +2,7 @@
   import { enhance, type SubmitFunction } from '$app/forms';
   import { invalidateAll } from '$app/navigation';
   import { resolve } from '$app/paths';
+  import OnlineStatus from '#lib/components/profile/OnlineStatus.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Avatar from '#lib/components/ui/Avatar.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
@@ -44,6 +45,9 @@
     <div class="user-details">
       <h1 id="profile-name">{displayName}</h1>
       <p>Participante do Arenium</p>
+      {#if data.relation === 'friends'}
+        <OnlineStatus userId={data.user.id} />
+      {/if}
     </div>
   </section>
 

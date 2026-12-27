@@ -46,6 +46,8 @@ export function parseClientMessage(
 
   if (!isRecord(message)) return fail('unknown_type');
 
+  if (message.type === 'presence') return { ok: true, value: { type: 'presence' } };
+
   if (message.type === 'join') {
     const communityId = message.communityId;
 
