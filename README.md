@@ -109,7 +109,7 @@ cp .env.example .env
 make compose-up
 ```
 
-The application will be available at `https://localhost`. Nginx generates a self-signed certificate for development, so the browser may show a security warning. Stop the services without removing database data with:
+The application will be available at `https://localhost:4443` (set `HTTPS_PORT` to use another port; port 443 needs root on the 42 machines). Nginx generates a self-signed certificate for development, so the browser may show a security warning. Stop the services without removing database data with:
 
 ```sh
 make compose-down
