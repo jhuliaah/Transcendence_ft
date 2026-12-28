@@ -67,7 +67,16 @@ vi.mock('../../../lib/server/chat/announce', () => ({
   announceEvents
 }));
 
+// The rules come from the database: the defaults are enough for these tests.
+vi.mock('../../../lib/server/db', () => ({ getPrisma: () => ({}) }));
+vi.mock('../../../lib/server/services/current-ruleset', async () => {
+  const { DEFAULT_RULESET } = await import('../../../lib/governance/ruleset');
+
+  return { getCurrentRuleset: vi.fn().mockResolvedValue(DEFAULT_RULESET) };
+});
+
 import { actions, load } from './+page.server';
+import { DEFAULT_RULESET } from '../../../lib/governance/ruleset';
 
 const owner = { id: 'owner-1', email: 'owner@example.com', name: 'Owner' };
 const admin = { id: 'admin-1', email: 'admin@example.com', name: 'Admin' };
@@ -145,6 +154,7 @@ describe('community details load', () => {
       chat: chatFor(currentUser.id),
       myDrafts: [],
       proposals: [],
+      rules: DEFAULT_RULESET,
       isAuthenticated: true,
       canManageJoinRequests: true,
       requests
@@ -165,6 +175,7 @@ describe('community details load', () => {
       chat: chatFor(member.id),
       myDrafts: [],
       proposals: [],
+      rules: DEFAULT_RULESET,
       isAuthenticated: true,
       canManageJoinRequests: false,
       requests: []
@@ -190,6 +201,7 @@ describe('community details load', () => {
       chat: null,
       myDrafts: [],
       proposals: [],
+      rules: null,
       isAuthenticated: false,
       canManageJoinRequests: false,
       requests: []

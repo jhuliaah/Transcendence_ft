@@ -6,6 +6,7 @@ import { createCommunity, getCommunityMembers } from '../../src/lib/server/servi
 import { RULES_KIND } from '../../src/lib/governance/events';
 import { DEFAULT_RULESET, parseRuleset } from '../../src/lib/governance/ruleset';
 import { ARENIUM_USER_ID } from '../../src/lib/server/system-user';
+import { getCurrentRuleset } from '../../src/lib/server/services/current-ruleset';
 import { cleanupTestData } from './helpers/cleanup';
 import { createTestUser } from './helpers/users';
 import { createTestCommunity, createTestMembership } from './helpers/communities';
@@ -263,6 +264,9 @@ it('writes the first rules of the community, signed by the system', async () => 
   expect(events).toHaveLength(1);
   expect(events[0].authorId).toBe(ARENIUM_USER_ID);
   expect(parseRuleset(events[0].content)).toEqual(rules);
+
+  // Step 4: what the voting reads is what the creation wrote.
+  await expect(getCurrentRuleset(prisma, result.community.id)).resolves.toEqual(rules);
 });
 
 it('stores an empty description as null', async () => {
