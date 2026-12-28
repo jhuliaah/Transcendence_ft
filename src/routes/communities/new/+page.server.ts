@@ -1,6 +1,8 @@
 import { fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { createCommunitySchema } from '../../../lib/schemas/community';
+import { readRulesForm } from '../../../lib/governance/rules-form';
+import { rulesetSchema } from '../../../lib/governance/ruleset';
 import { createCommunity } from '../../../lib/server/services/community';
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -33,27 +35,38 @@ export const actions: Actions = {
       joinPolicy: typeof joinPolicy === 'string' ? joinPolicy : 'OPEN'
     };
 
-    const parsed = createCommunitySchema.safeParse(values);
+    const rules = readRulesForm(formData);
 
-    if (!parsed.success) {
+    const parsed = createCommunitySchema.safeParse(values);
+    const parsedRules = rulesetSchema.safeParse(rules.input);
+
+    if (!parsed.success || !parsedRules.success) {
+      // One object with the errors of both schemas, keyed by field name.
+      const errors: Record<string, string[] | undefined> = {
+        ...(parsed.success ? {} : parsed.error.flatten().fieldErrors),
+        ...(parsedRules.success ? {} : parsedRules.error.flatten().fieldErrors)
+      };
+
       return fail(400, {
         success: false,
-        errors: parsed.error.flatten().fieldErrors,
-        values
+        errors,
+        values,
+        rules: rules.values
       });
     }
 
     let result;
 
     try {
-      result = await createCommunity(parsed.data, locals.user.id);
+      result = await createCommunity(parsed.data, locals.user.id, parsedRules.data);
     } catch (error) {
       console.error('Community creation failed:', error);
 
       return fail(500, {
         success: false,
         message: 'Algo deu errado. Tente de novo.',
-        values
+        values,
+        rules: rules.values
       });
     }
 
@@ -61,7 +74,8 @@ export const actions: Actions = {
       return fail(400, {
         success: false,
         message: 'Os dados enviados são inválidos.',
-        values
+        values,
+        rules: rules.values
       });
     }
 

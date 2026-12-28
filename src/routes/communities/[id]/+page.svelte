@@ -29,6 +29,7 @@
         conversations={data.chat.conversations}
         myDrafts={data.myDrafts}
         proposals={data.proposals}
+        rules={data.rules}
         canConfigure={isOwner}
         canManageJoinRequests={data.canManageJoinRequests}
         requests={data.requests}

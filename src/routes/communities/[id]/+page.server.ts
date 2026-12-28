@@ -24,6 +24,9 @@ import {
 } from '../../../lib/server/services/voting';
 import type { ProposalView } from '../../../lib/voting/view';
 import { idSchema } from '../../../lib/schemas/id';
+import { getPrisma } from '../../../lib/server/db';
+import { getCurrentRuleset } from '../../../lib/server/services/current-ruleset';
+import type { Ruleset } from '../../../lib/governance/ruleset';
 
 type PendingJoinRequests = Extract<
   Awaited<ReturnType<typeof getPendingCommunityJoinRequests>>,
@@ -78,6 +81,7 @@ export const load: PageServerLoad = async ({ params, locals, depends }) => {
 
   let myDrafts: Awaited<ReturnType<typeof getMyCommunityDrafts>> = [];
   let proposals: ProposalView[] = [];
+  let rules: Ruleset | null = null;
 
   if (participation.status === 'MEMBER' && locals.user) {
     // There are no scheduled jobs: a voting whose deadline passed closes when someone looks.
@@ -88,15 +92,17 @@ export const load: PageServerLoad = async ({ params, locals, depends }) => {
       console.warn('[voting] could not close the votings that are due', failure);
     }
 
-    const [members, conversations, drafts, views] = await Promise.all([
+    const [members, conversations, drafts, views, ruleset] = await Promise.all([
       getCommunityMembers(params.id, locals.user.id),
       listChatConversations(locals.user.id),
       getMyCommunityDrafts(params.id, locals.user.id),
-      listProposalViews(params.id, locals.user.id)
+      listProposalViews(params.id, locals.user.id),
+      getCurrentRuleset(getPrisma(), params.id)
     ]);
 
     myDrafts = drafts;
     proposals = views;
+    rules = ruleset;
 
     if (members.success) {
       chat = {
@@ -114,6 +120,7 @@ export const load: PageServerLoad = async ({ params, locals, depends }) => {
     chat,
     myDrafts,
     proposals,
+    rules,
     isAuthenticated: locals.user !== null,
     canManageJoinRequests,
     requests

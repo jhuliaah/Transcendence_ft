@@ -3,6 +3,7 @@
 // checked with zod when it is written and again when it is read.
 
 import { z } from 'zod';
+import { rulesetSchema } from './ruleset';
 
 export const RULES_KIND = 4100;
 export const PROPOSAL_KIND = 4110;
@@ -21,16 +22,8 @@ export const EVENT_TAG = 'e';
 
 // The community rules copied into a proposal when it opens. Every voting keeps using its own
 // copy, so nothing changes in a voting that is already open when the rules change later.
-// TEMPORARY: the shared `ruleset.ts` (#11) will own this schema.
-export const rulesSnapshotSchema = z.object({
-  quorumPercent: z.number().int().min(1).max(100),
-  approvalPercent: z.number().int().min(0).max(99),
-  votingDays: z.number().int().min(1).max(90),
-  minCommunityShare: z.number().int().min(0).max(100),
-  whoCanVote: z.enum(['ALL_MEMBERS', 'ADMINS']),
-  minMemberDays: z.number().int().min(0).max(3650),
-  text: z.string().max(5000)
-});
+// The same schema as the rules themselves (`ruleset.ts`), so a copy is always valid rules.
+export const rulesSnapshotSchema = rulesetSchema;
 
 export type RulesSnapshot = z.infer<typeof rulesSnapshotSchema>;
 
@@ -55,7 +48,23 @@ export const projectProposalContentSchema = z.object({
   closesAt: z.iso.datetime()
 });
 
-export const proposalContentSchema = projectProposalContentSchema;
+// 4110 with type 'rules': a change of the community rules. `newRules` is what would be in
+// force if it passes; `rules` is, as in every proposal, the rules this voting is decided by.
+export const rulesProposalContentSchema = z.object({
+  type: z.literal('rules'),
+  title: z.string(),
+  // Why the change is proposed, written by who proposes it.
+  description: z.string(),
+  newRules: rulesSnapshotSchema,
+  rules: rulesSnapshotSchema,
+  closesAt: z.iso.datetime()
+});
+
+// `type` says which of the two a 4110 event is, so zod checks it against the right schema.
+export const proposalContentSchema = z.discriminatedUnion('type', [
+  projectProposalContentSchema,
+  rulesProposalContentSchema
+]);
 
 export type ProposalContent = z.infer<typeof proposalContentSchema>;
 export type ProposalTaskSnapshot = z.infer<typeof proposalTaskSchema>;

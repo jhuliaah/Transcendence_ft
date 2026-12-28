@@ -31,6 +31,7 @@ function renderDetails(
       chat: null,
       myDrafts: [],
       proposals: [],
+      rules: null,
       requests: [],
       unreadNotificationCount: 0
     }

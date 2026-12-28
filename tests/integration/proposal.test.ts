@@ -4,7 +4,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { parseProposalContent, PROPOSAL_KIND } from '../../src/lib/governance/events';
 import { getPrisma } from '../../src/lib/server/db';
 import { loadHistory } from '../../src/lib/server/chat/store';
-import type { Ruleset } from '../../src/lib/server/services/current-ruleset';
+import type { Ruleset } from '../../src/lib/governance/ruleset';
 import { createProject, submitProject, updateProject } from '../../src/lib/server/services/project';
 import { NoEligibleVotersError, openProposal } from '../../src/lib/server/services/proposal';
 import { cleanupTestData } from './helpers/cleanup';

@@ -1,5 +1,8 @@
 import { getPrisma } from '../db';
 import { createCommunitySchema } from '../../schemas/community';
+import { RULES_KIND } from '../../governance/events';
+import { DEFAULT_RULESET, rulesetSchema } from '../../governance/ruleset';
+import { ARENIUM_USER_ID } from '../system-user';
 
 export type CreateCommunityResult =
   | {
@@ -14,35 +17,53 @@ export type CreateCommunityResult =
       reason: 'INVALID_INPUT';
     };
 
+// Creates the community and its first rules (event 4100, version 1) in one transaction, so a
+// community never exists without rules. The system user signs the rules, as it signs results.
 export async function createCommunity(
   input: unknown,
-  creatorId: string
+  creatorId: string,
+  rules: unknown = DEFAULT_RULESET
 ): Promise<CreateCommunityResult> {
   const parsed = createCommunitySchema.safeParse(input);
+  const parsedRules = rulesetSchema.safeParse(rules);
 
-  if (!parsed.success) {
+  if (!parsed.success || !parsedRules.success) {
     return { success: false, reason: 'INVALID_INPUT' };
   }
 
-  const community = await getPrisma().community.create({
-    data: {
-      name: parsed.data.name,
-      description: parsed.data.description || null,
-      visibility: parsed.data.visibility,
-      joinPolicy: parsed.data.joinPolicy,
-      memberships: {
-        create: {
-          userId: creatorId,
-          role: 'OWNER',
-          status: 'ACTIVE',
-          joinedAt: new Date()
+  const community = await getPrisma().$transaction(async (tx) => {
+    const created = await tx.community.create({
+      data: {
+        name: parsed.data.name,
+        description: parsed.data.description || null,
+        visibility: parsed.data.visibility,
+        joinPolicy: parsed.data.joinPolicy,
+        memberships: {
+          create: {
+            userId: creatorId,
+            role: 'OWNER',
+            status: 'ACTIVE',
+            joinedAt: new Date()
+          }
         }
+      },
+      select: {
+        id: true,
+        name: true
       }
-    },
-    select: {
-      id: true,
-      name: true
-    }
+    });
+
+    await tx.event.create({
+      data: {
+        communityId: created.id,
+        authorId: ARENIUM_USER_ID,
+        kind: RULES_KIND,
+        tags: [['h', created.id]],
+        content: JSON.stringify(parsedRules.data)
+      }
+    });
+
+    return created;
   });
 
   return {
