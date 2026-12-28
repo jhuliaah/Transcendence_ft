@@ -20,6 +20,7 @@ function renderHome(overrides: Partial<PageProps['data']> = {}) {
       unreadNotificationCount: 0,
       query: '',
       conversations: [],
+      pendingVote: null,
       communities: [horta],
       hasMore: false,
       ...overrides

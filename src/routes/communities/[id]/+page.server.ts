@@ -26,6 +26,7 @@ import type { ProposalView } from '../../../lib/voting/view';
 import { idSchema } from '../../../lib/schemas/id';
 import { getPrisma } from '../../../lib/server/db';
 import { getCurrentRuleset } from '../../../lib/server/services/current-ruleset';
+import { getOpenVotePreview } from '../../../lib/server/services/vote-previews';
 import type { Ruleset } from '../../../lib/governance/ruleset';
 
 type PendingJoinRequests = Extract<
@@ -115,9 +116,16 @@ export const load: PageServerLoad = async ({ params, locals, depends }) => {
     }
   }
 
+  // Who is not a member sees, on a public community, the voting open now (not the chat).
+  const openVote =
+    chat === null && result.community.visibility === 'PUBLIC'
+      ? await getOpenVotePreview(params.id)
+      : null;
+
   return {
     community: result.community,
     chat,
+    openVote,
     myDrafts,
     proposals,
     rules,

@@ -37,5 +37,10 @@
     {/key}
   </main>
 {:else}
-  <PublicCommunity {community} isAuthenticated={data.isAuthenticated} message={form?.message} />
+  <PublicCommunity
+    {community}
+    openVote={data.openVote}
+    isAuthenticated={data.isAuthenticated}
+    message={form?.message}
+  />
 {/if}

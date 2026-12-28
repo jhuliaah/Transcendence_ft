@@ -28,7 +28,11 @@
 <SideLogo />
 
 {#if data.user}
-  <MemberHome conversations={data.conversations} userId={data.user.id}>
+  <MemberHome
+    conversations={data.conversations}
+    userId={data.user.id}
+    pendingVote={data.pendingVote}
+  >
     {@render communities('Conheça outras comunidades')}
   </MemberHome>
 {:else}
