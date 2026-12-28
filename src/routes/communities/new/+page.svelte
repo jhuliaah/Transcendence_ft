@@ -5,6 +5,8 @@
   import Select from '#lib/components/ui/Select.svelte';
   import TextArea from '#lib/components/ui/TextArea.svelte';
   import TextField from '#lib/components/ui/TextField.svelte';
+  import RulesFields from '#lib/components/community/RulesFields.svelte';
+  import { rulesToFormValues } from '#lib/governance/rules-form.ts';
   import type { PageProps } from './$types';
 
   let { form }: PageProps = $props();
@@ -13,6 +15,7 @@
   const current = $derived(
     form?.values ?? { name: '', description: '', visibility: 'PUBLIC', joinPolicy: 'OPEN' }
   );
+  const rules = $derived(form?.rules ?? rulesToFormValues());
 </script>
 
 <svelte:head>
@@ -79,6 +82,7 @@
         comunidade aceita cada pedido.
       </p>
     </div>
+    <RulesFields values={rules} errors={form?.errors} />
     <div class="flex flex-wrap justify-end gap-3">
       <Button variant="secondary" href={resolve('/')}>Cancelar</Button>
       <Button type="submit" variant="accent">Criar comunidade</Button>
