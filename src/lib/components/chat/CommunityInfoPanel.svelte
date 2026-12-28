@@ -96,7 +96,7 @@
   </dl>
 
   {#if rules}
-    <RulesSummary {rules} />
+    <RulesSummary communityId={community.id} {rules} />
   {/if}
 
   {#if canManageJoinRequests}

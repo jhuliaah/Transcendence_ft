@@ -48,7 +48,23 @@ export const projectProposalContentSchema = z.object({
   closesAt: z.iso.datetime()
 });
 
-export const proposalContentSchema = projectProposalContentSchema;
+// 4110 with type 'rules': a change of the community rules. `newRules` is what would be in
+// force if it passes; `rules` is, as in every proposal, the rules this voting is decided by.
+export const rulesProposalContentSchema = z.object({
+  type: z.literal('rules'),
+  title: z.string(),
+  // Why the change is proposed, written by who proposes it.
+  description: z.string(),
+  newRules: rulesSnapshotSchema,
+  rules: rulesSnapshotSchema,
+  closesAt: z.iso.datetime()
+});
+
+// `type` says which of the two a 4110 event is, so zod checks it against the right schema.
+export const proposalContentSchema = z.discriminatedUnion('type', [
+  projectProposalContentSchema,
+  rulesProposalContentSchema
+]);
 
 export type ProposalContent = z.infer<typeof proposalContentSchema>;
 export type ProposalTaskSnapshot = z.infer<typeof proposalTaskSchema>;

@@ -7,6 +7,7 @@
   import { COMMENT_MAX_CHARS, type ProposalContent } from '#lib/governance/events.ts';
   import { closesInLabel, STATUS_LABELS } from '#lib/voting/format.ts';
   import type { ProposalView } from '#lib/voting/view.ts';
+  import { describeRulesChange } from '#lib/voting/rules-change.ts';
 
   interface Props {
     communityId: string;
@@ -89,19 +90,27 @@
       <summary
         class="min-h-11 cursor-pointer text-[15px] font-bold text-blue-800 underline underline-offset-[3px]"
       >
-        Ler o projeto
+        {proposal.type === 'rules' ? 'Ler a mudança' : 'Ler o projeto'}
       </summary>
       <div class="mt-1 space-y-2 text-[15px] text-slate-body">
         <p class="break-words whitespace-pre-wrap">{proposal.description}</p>
-        <ul class="space-y-1">
-          {#each proposal.tasks as task, index (index)}
-            <li>
-              <strong>{task.title}</strong>: {task.share}% · {task.capacity}
-              {task.capacity === 1 ? 'vaga' : 'vagas'}
-            </li>
-          {/each}
-          <li><strong>Comunidade</strong>: {proposal.communityShare}%</li>
-        </ul>
+        {#if proposal.type === 'rules'}
+          <ul class="space-y-1" data-testid="rules-change">
+            {#each describeRulesChange(proposal.rules, proposal.newRules) as line (line)}
+              <li>{line}</li>
+            {/each}
+          </ul>
+        {:else}
+          <ul class="space-y-1">
+            {#each proposal.tasks as task, index (index)}
+              <li>
+                <strong>{task.title}</strong>: {task.share}% · {task.capacity}
+                {task.capacity === 1 ? 'vaga' : 'vagas'}
+              </li>
+            {/each}
+            <li><strong>Comunidade</strong>: {proposal.communityShare}%</li>
+          </ul>
+        {/if}
       </div>
     </details>
   {/if}

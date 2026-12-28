@@ -17,7 +17,11 @@ export class NoEligibleVotersError extends Error {
 
 // What the proposal says about its subject. The common parts (`rules`, `closesAt`) are added
 // here, so every kind of proposal gets them the same way.
-export type ProposalBody = Omit<ProposalContent, 'rules' | 'closesAt'>;
+// Omit applied to each kind of proposal on its own: Omit on the union would keep only the
+// fields that both kinds have.
+type OmitEach<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
+
+export type ProposalBody = OmitEach<ProposalContent, 'rules' | 'closesAt'>;
 
 export type OpenProposalInput = {
   communityId: string;
@@ -80,7 +84,7 @@ export async function openProposal(
   const proposal = await tx.proposal.create({
     data: {
       communityId: input.communityId,
-      type: 'PROJECT',
+      type: input.body.type === 'rules' ? 'RULES' : 'PROJECT',
       projectId: input.projectId,
       eventId: event.id,
       rules: content.rules,

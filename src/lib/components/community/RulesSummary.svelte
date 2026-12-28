@@ -1,11 +1,14 @@
 <script lang="ts">
+  import { resolve } from '$app/paths';
+  import Button from '#lib/components/ui/Button.svelte';
   import type { Ruleset } from '#lib/governance/ruleset.ts';
 
   interface Props {
+    communityId: string;
     rules: Ruleset;
   }
 
-  let { rules }: Props = $props();
+  let { communityId, rules }: Props = $props();
 
   const days = (count: number) => (count === 1 ? '1 dia' : `${count} dias`);
 </script>
@@ -46,4 +49,12 @@
       {rules.text}
     </p>
   {/if}
+  <Button
+    variant="secondary"
+    size="sm"
+    class="mt-3"
+    href={resolve('/communities/[id]/regras', { id: communityId })}
+  >
+    Propor mudança
+  </Button>
 </section>
