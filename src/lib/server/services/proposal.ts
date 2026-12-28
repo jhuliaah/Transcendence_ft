@@ -5,7 +5,7 @@ import {
   type ProposalContent
 } from '../../governance/events';
 import type { Prisma } from '../generated/prisma/client';
-import type { Ruleset } from './current-ruleset';
+import type { Ruleset } from '../../governance/ruleset';
 
 // Thrown inside the transaction to undo it: a voting nobody can vote in would leave the
 // project stuck in VOTING forever.

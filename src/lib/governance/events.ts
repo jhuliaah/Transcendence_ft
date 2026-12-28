@@ -3,6 +3,7 @@
 // checked with zod when it is written and again when it is read.
 
 import { z } from 'zod';
+import { rulesetSchema } from './ruleset';
 
 export const RULES_KIND = 4100;
 export const PROPOSAL_KIND = 4110;
@@ -21,16 +22,8 @@ export const EVENT_TAG = 'e';
 
 // The community rules copied into a proposal when it opens. Every voting keeps using its own
 // copy, so nothing changes in a voting that is already open when the rules change later.
-// TEMPORARY: the shared `ruleset.ts` (#11) will own this schema.
-export const rulesSnapshotSchema = z.object({
-  quorumPercent: z.number().int().min(1).max(100),
-  approvalPercent: z.number().int().min(0).max(99),
-  votingDays: z.number().int().min(1).max(90),
-  minCommunityShare: z.number().int().min(0).max(100),
-  whoCanVote: z.enum(['ALL_MEMBERS', 'ADMINS']),
-  minMemberDays: z.number().int().min(0).max(3650),
-  text: z.string().max(5000)
-});
+// The same schema as the rules themselves (`ruleset.ts`), so a copy is always valid rules.
+export const rulesSnapshotSchema = rulesetSchema;
 
 export type RulesSnapshot = z.infer<typeof rulesSnapshotSchema>;
 

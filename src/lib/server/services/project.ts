@@ -4,7 +4,8 @@ import { projectSchema } from '../../schemas/project';
 import { canTransition, getSubmissionProblems, type ProjectStatus } from '../../projects/lifecycle';
 import { lockCommunity, lockMembership } from './community-lifecycle';
 import { recordCommunityEvent } from './community-event';
-import { getCurrentRuleset, type Ruleset } from './current-ruleset';
+import type { Ruleset } from '../../governance/ruleset';
+import { getCurrentRuleset } from './current-ruleset';
 import { NoEligibleVotersError, openProposal } from './proposal';
 
 export type CreateProjectResult =
