@@ -74,6 +74,18 @@
     {proposal?.title ?? 'Projeto em votação'}
   </h2>
   <p class="text-label text-gray-600">Proposto por {authorName}</p>
+  {#if proposal?.type === 'project' && view?.status === 'APPROVED'}
+    <!-- Approved: the tasks, the execution and who takes part live on the project page. -->
+    <a
+      href={resolve('/communities/[id]/projects/[projectId]', {
+        id: communityId,
+        projectId: proposal.projectId
+      })}
+      class="mt-1 inline-flex min-h-11 items-center text-[15px] font-bold text-blue-800 underline underline-offset-[3px]"
+    >
+      Abrir projeto
+    </a>
+  {/if}
   {#if onReply}
     <button
       type="button"
