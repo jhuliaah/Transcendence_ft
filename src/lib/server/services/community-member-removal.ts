@@ -3,6 +3,7 @@ import type { Prisma } from '../generated/prisma/client';
 import { authorizeCommunityAction, type AuthorizationResult } from './community-access';
 import { lockCommunity, lockMembership } from './community-lifecycle';
 import { createNotifications } from './notification';
+import { releaseCommunityTasks } from './task-release';
 import { can, canManageMember, type CommunityRole } from '../permissions/community-permissions';
 
 const ROLES: readonly CommunityRole[] = ['OWNER', 'ADMIN', 'MEMBER'];
@@ -63,7 +64,8 @@ export async function removeCommunityMember({
     }
 
     // The membership row is kept with status REMOVED instead of being deleted, so there is a
-    // record of the removal. The join date is cleared, as when a member leaves.
+    // record of the removal. The join date is cleared, as when a member leaves. `removedAt`
+    // stays until a manager lets the person back in.
     // Only an ACTIVE membership that this actor may manage can be updated, which also guards
     // against the target changing between the permission check and this update.
     const updated = await tx.communityMembership.updateMany({
@@ -73,13 +75,14 @@ export async function removeCommunityMember({
         status: 'ACTIVE',
         role: { in: ROLES.filter((role) => canManageMember(actor.role, role)) }
       },
-      data: { status: 'REMOVED', joinedAt: null }
+      data: { status: 'REMOVED', joinedAt: null, removedAt: new Date() }
     });
 
     if (updated.count === 0) {
       return { success: false, reason: 'TARGET_NOT_FOUND' } as const;
     }
 
+    await releaseCommunityTasks(tx, communityId, targetUserId);
     await notifyMemberRemoved(tx, { communityId, actorId, targetUserId });
 
     return { success: true } as const;

@@ -7,9 +7,19 @@
   interface Props {
     communityId: string;
     communityName: string;
+    visibility: 'PUBLIC' | 'PRIVATE';
+    joinPolicy: 'OPEN' | 'APPROVAL';
   }
 
-  let { communityId, communityName }: Props = $props();
+  let { communityId, communityName, visibility, joinPolicy }: Props = $props();
+
+  const comingBack = $derived(
+    visibility === 'PRIVATE'
+      ? 'Para voltar, você vai precisar de um novo convite.'
+      : joinPolicy === 'OPEN'
+        ? 'Você pode voltar quando quiser.'
+        : 'Para voltar, será preciso pedir para entrar de novo.'
+  );
 
   let confirmOpen = $state(false);
   let leaving = $state(false);
@@ -57,8 +67,8 @@
 
 <Modal title="Sair de {communityName}?" bind:open={confirmOpen}>
   <p class="text-body text-ink">
-    Você deixa de ver o chat e as votações. Seus votos e mensagens continuam registrados. Para
-    voltar, será preciso pedir para entrar de novo.
+    Você deixa de ver o chat e as votações, e sai das tarefas em que participa. Seus votos e
+    mensagens continuam registrados. {comingBack}
   </p>
   {#if errorMessage}
     <p class="text-label font-bold text-red-700" role="alert">{errorMessage}</p>

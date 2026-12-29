@@ -17,7 +17,11 @@ const names = [
   'horta pública única',
   'HORTA PÚBLICA ÚNICA',
   'Horta Privada Única',
-  'Corrida Pública Única'
+  'Corrida Pública Única',
+  'Clube X Único',
+  'Clube_X Único',
+  'Clube%Único',
+  'Barra\\Única'
 ];
 
 async function cleanup() {
@@ -103,4 +107,27 @@ it('creates only one of two public communities with the same name sent at the sa
   expect(results.filter((result) => !result.success)).toEqual([
     { success: false, reason: 'NAME_TAKEN' }
   ]);
+});
+
+it('treats wildcard characters in a name as ordinary ones', async () => {
+  const owner = await createTestUser('public-name-owner@example.com', 'Dona');
+
+  for (const name of ['Clube X Único', 'Clube_X Único', 'Clube%Único', 'Barra\\Única']) {
+    expect((await createCommunity(input(name), owner.id)).success).toBe(true);
+    expect(await createCommunity(input(name), owner.id)).toEqual({
+      success: false,
+      reason: 'NAME_TAKEN'
+    });
+  }
+});
+
+it('lets communities that already shared a name change the rest', async () => {
+  const owner = await createTestUser('public-name-owner@example.com', 'Dona');
+  const data = { name: 'Horta Pública Única', visibility: 'PUBLIC' } as const;
+  const old = await prisma.community.create({ data });
+  await prisma.community.create({ data });
+
+  expect(
+    await updateCommunitySettings(old.id, owner.id, { ...input(data.name), description: 'Nova.' })
+  ).toMatchObject({ success: true, community: { description: 'Nova.' } });
 });

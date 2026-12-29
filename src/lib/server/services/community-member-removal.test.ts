@@ -16,6 +16,7 @@ const {
   findUniqueOrThrowCommunity: vi.fn()
 }));
 
+const releaseCommunityTasks = vi.fn();
 const lockCommunity = vi.fn();
 const lockMembership = vi.fn();
 
@@ -30,6 +31,9 @@ const tx = {
 
 vi.mock('./community-access', () => ({ authorizeCommunityAction }));
 vi.mock('./notification', () => ({ createNotifications }));
+vi.mock('./task-release', () => ({
+  releaseCommunityTasks: (...args: unknown[]) => releaseCommunityTasks(...args)
+}));
 vi.mock('./community-lifecycle', () => ({
   lockCommunity: (...args: unknown[]) => lockCommunity(...args),
   lockMembership: (...args: unknown[]) => lockMembership(...args)
@@ -120,7 +124,7 @@ describe('removeCommunityMember', () => {
         status: 'ACTIVE',
         role: { in: ['MEMBER'] }
       },
-      data: { status: 'REMOVED', joinedAt: null }
+      data: { status: 'REMOVED', joinedAt: null, removedAt: expect.any(Date) }
     });
   });
 

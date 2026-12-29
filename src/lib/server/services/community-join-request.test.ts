@@ -484,6 +484,27 @@ describe('getCommunityJoinRequest', () => {
 });
 
 describe('cancelCommunityJoinRequest', () => {
+  // Nobody here was removed before, so there is no removal to put back.
+  beforeEach(() => {
+    membershipUpdateMany.mockResolvedValue({ count: 0 });
+  });
+
+  it('puts the removal back instead of deleting the request of who was removed', async () => {
+    membershipUpdateMany.mockResolvedValue({ count: 1 });
+
+    expect(await cancelCommunityJoinRequest('community-1', 'user-1')).toEqual({ success: true });
+    expect(membershipUpdateMany).toHaveBeenCalledWith({
+      where: {
+        userId: 'user-1',
+        communityId: 'community-1',
+        status: 'PENDING',
+        removedAt: { not: null }
+      },
+      data: { status: 'REMOVED' }
+    });
+    expect(membershipDeleteMany).not.toHaveBeenCalled();
+  });
+
   it('cancels a pending request', async () => {
     communityFindUnique.mockResolvedValue({ id: 'community-1' });
     membershipDeleteMany.mockResolvedValue({ count: 1 });
@@ -496,7 +517,8 @@ describe('cancelCommunityJoinRequest', () => {
       where: {
         userId: 'user-1',
         communityId: 'community-1',
-        status: 'PENDING'
+        status: 'PENDING',
+        removedAt: null
       }
     });
   });
@@ -674,7 +696,8 @@ describe('administrative community join requests', () => {
           },
           data: {
             status: 'ACTIVE',
-            joinedAt: expect.any(Date)
+            joinedAt: expect.any(Date),
+            removedAt: null
           }
         });
 

@@ -17,7 +17,7 @@ export type GetCommunityDetailsResult =
   | { success: true; community: CommunityDetails }
   | { success: false; reason: 'COMMUNITY_NOT_FOUND' };
 
-type ViewerMembership = { status: string; role: CommunityRole } | undefined;
+type ViewerMembership = { status: string; role: CommunityRole; removedAt: Date | null } | undefined;
 
 function toParticipation(
   membership: ViewerMembership,
@@ -35,12 +35,13 @@ function toParticipation(
     return { status: 'PENDING_REQUEST' };
   }
 
-  if (membership?.status === 'REJECTED') {
-    return { status: 'REJECTED' };
+  // Before REJECTED: who was removed and had the request to come back refused is still removed.
+  if (membership?.status === 'REMOVED' || membership?.removedAt) {
+    return { status: 'REMOVED' };
   }
 
-  if (membership?.status === 'REMOVED') {
-    return { status: 'REMOVED' };
+  if (membership?.status === 'REJECTED') {
+    return { status: 'REJECTED' };
   }
 
   return { status: 'NONE' };
@@ -81,7 +82,7 @@ function listSelect(viewerId: string | null) {
     ...activeMemberCount,
     memberships: {
       where: { userId: viewerId ?? '' },
-      select: { status: true, role: true }
+      select: { status: true, role: true, removedAt: true }
     },
     invitations: {
       where: {
@@ -307,6 +308,7 @@ export async function getCommunityDetails(
           userId: true,
           status: true,
           role: true,
+          removedAt: true,
           user: { select: { name: true } }
         }
       },

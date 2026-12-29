@@ -48,8 +48,8 @@
       </Button>
     </div>
     <p class="mt-2 text-slate-body">
-      Tudo o que aconteceu em {data.community.name}: mensagens, regras, propostas, votos e
-      resultados, do mais recente ao mais antigo. O arquivo JSON traz todos os eventos.
+      Mensagens, regras, propostas, votos e resultados de {data.community.name}, do mais recente ao
+      mais antigo. O arquivo JSON traz todos eles e o histórico dos projetos.
     </p>
   </div>
 

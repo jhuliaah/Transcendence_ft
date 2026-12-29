@@ -366,7 +366,8 @@ export async function acceptCommunityInvitation(
           data: {
             role: 'MEMBER',
             status: 'ACTIVE',
-            joinedAt: new Date()
+            joinedAt: new Date(),
+            removedAt: null
           }
         });
 

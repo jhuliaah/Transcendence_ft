@@ -80,7 +80,13 @@ export async function updateCommunitySettings(
         return { success: true, community: current };
       }
 
-      if (data.visibility === 'PUBLIC' && (await isPublicNameTaken(tx, data.name, communityId))) {
+      // Only a new name, or a community that becomes public, can take a name. Communities that
+      // already shared one before this rule can still change everything else.
+      const takesName =
+        data.visibility === 'PUBLIC' &&
+        (current.visibility !== 'PUBLIC' || current.name !== data.name);
+
+      if (takesName && (await isPublicNameTaken(tx, data.name, communityId))) {
         return { success: false, reason: 'NAME_TAKEN' };
       }
 
