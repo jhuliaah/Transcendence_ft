@@ -1,5 +1,6 @@
 import {
   EVENT_TAG,
+  parseProposalContent,
   RESULT_KIND,
   rulesSnapshotSchema,
   VOTE_KIND,
@@ -14,6 +15,7 @@ import { ARENIUM_USER_ID } from '../system-user';
 import { lockCommunity, lockMembership } from './community-lifecycle';
 import { applyProjectResult } from './project';
 import { applyRulesResult } from './rules-proposal';
+import { notifyMembers, notifyUsers } from './activity-notification';
 
 // What a caller needs to tell the people who have the chat open: every event written.
 export type WrittenEvent = {
@@ -95,6 +97,22 @@ function rulesOf(proposal: LockedProposal) {
   return { quorumPercent, approvalPercent };
 }
 
+// The title and the author of what is being voted on, taken from the proposal event.
+async function subjectOf(tx: Prisma.TransactionClient, proposal: LockedProposal) {
+  const event = await tx.event.findUniqueOrThrow({
+    where: { id: proposal.eventId },
+    select: { authorId: true, content: true }
+  });
+
+  return { authorId: event.authorId, title: parseProposalContent(event.content).title };
+}
+
+const OUTCOME_MESSAGES = {
+  APPROVED: 'foi aprovada',
+  REJECTED: 'foi rejeitada',
+  EXPIRED: 'expirou sem quórum'
+} as const;
+
 // Where the result meets the type of the proposal. A project moves to the state of the
 // result; an approved rule change becomes the new rules. A rejected or expired rule change
 // changes nothing: the result event (4112) is the whole record of it.
@@ -159,6 +177,16 @@ async function closeProposal(
   }
 
   await applyResult(tx, proposal, outcome);
+
+  const { title } = await subjectOf(tx, proposal);
+
+  await notifyMembers(tx, null, {
+    communityId: proposal.communityId,
+    type: 'VOTING_CLOSED',
+    title: 'Votação encerrada',
+    message: `A votação de "${title}" ${OUTCOME_MESSAGES[outcome]}.`,
+    eventKey: `voting-closed:${proposal.id}`
+  });
 
   return event;
 }
@@ -270,6 +298,19 @@ export async function castVote(
         eventId: event.id
       }
     });
+
+    const subject = await subjectOf(tx, proposal);
+
+    // The choice is not repeated here: the voting card already shows it to the members.
+    if (subject.authorId !== userId) {
+      await notifyUsers(tx, [subject.authorId], {
+        communityId: proposal.communityId,
+        type: 'VOTE_CAST',
+        title: 'Novo voto',
+        message: `Há um novo voto em "${subject.title}".`,
+        eventKey: `vote:${proposalId}:${userId}`
+      });
+    }
 
     const events: WrittenEvent[] = [event];
     const outcome = tally(await countVotes(tx, proposal.id), rulesOf(proposal), false);
