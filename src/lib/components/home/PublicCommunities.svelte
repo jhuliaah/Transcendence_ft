@@ -1,16 +1,16 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import CommunityCard from '#lib/components/community/CommunityCard.svelte';
+  import Button from '#lib/components/ui/Button.svelte';
   import type { CommunityListItem } from '#lib/types/community.ts';
 
   interface Props {
     title: string;
     communities: CommunityListItem[];
     query: string;
-    hasMore: boolean;
   }
 
-  let { title, communities, query, hasMore }: Props = $props();
+  let { title, communities, query }: Props = $props();
 </script>
 
 <section aria-labelledby="public-communities-title" class="flex flex-col gap-4.5">
@@ -44,6 +44,13 @@
     </form>
   </div>
 
+  <div class="flex flex-wrap items-center gap-3">
+    <Button variant="secondary" size="sm" href={resolve('/communities')}>
+      Explorar todas as comunidades
+    </Button>
+    <span class="text-label text-gray-600">Filtre por entrada, participação e ordem.</span>
+  </div>
+
   {#if communities.length > 0}
     <ul class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
       {#each communities as community (community.id)}
@@ -56,14 +63,5 @@
         ? 'Nenhuma comunidade encontrada com esse nome.'
         : 'Ainda não há comunidades públicas para mostrar.'}
     </p>
-  {/if}
-
-  {#if hasMore}
-    <a
-      href={resolve('/communities')}
-      class="inline-flex min-h-11 items-center self-start font-bold text-blue-800 underline underline-offset-[3px]"
-    >
-      Ver todas as comunidades
-    </a>
   {/if}
 </section>

@@ -17,12 +17,7 @@
 </svelte:head>
 
 {#snippet communities(title: string)}
-  <PublicCommunities
-    {title}
-    communities={data.communities}
-    query={data.query}
-    hasMore={data.hasMore}
-  />
+  <PublicCommunities {title} communities={data.communities} query={data.query} />
 {/snippet}
 
 <SideLogo />

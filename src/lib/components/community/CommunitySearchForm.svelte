@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
+  import { afterNavigate } from '$app/navigation';
   import { resolve } from '$app/paths';
   import Button from '#lib/components/ui/Button.svelte';
   import Select from '#lib/components/ui/Select.svelte';
@@ -11,6 +13,12 @@
   }
 
   let { search, isAuthenticated }: Props = $props();
+
+  let fields = $state.raw(untrack(() => search));
+
+  afterNavigate(() => {
+    fields = search;
+  });
 
   const ENTRY = [
     { value: 'all', label: 'Qualquer entrada' },
@@ -31,7 +39,7 @@
 
 <!-- A GET form: it works without JavaScript, the address can be shared, and sending it starts
      again at the first page. The key refills the fields when the address changes. -->
-{#key search}
+{#key fields}
   <form
     role="search"
     aria-label="Buscar comunidades"
@@ -45,14 +53,14 @@
       name="q"
       type="search"
       maxlength={MAX_QUERY_LENGTH}
-      value={search.q}
+      value={fields.q}
       class="sm:col-span-2 lg:col-span-3"
     />
-    <Select label="Entrada" name="entry" options={ENTRY} value={search.entry} />
+    <Select label="Entrada" name="entry" options={ENTRY} value={fields.entry} />
     {#if isAuthenticated}
-      <Select label="Participação" name="mine" options={MINE} value={search.mine} />
+      <Select label="Participação" name="mine" options={MINE} value={fields.mine} />
     {/if}
-    <Select label="Ordenar por" name="sort" options={SORT} value={search.sort} />
+    <Select label="Ordenar por" name="sort" options={SORT} value={fields.sort} />
     <div class="flex flex-wrap justify-end gap-3 sm:col-span-2 lg:col-span-3">
       <Button variant="secondary" href={resolve('/communities')}>Limpar</Button>
       <Button type="submit">Buscar</Button>
