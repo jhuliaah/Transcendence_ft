@@ -6,6 +6,7 @@ import {
 } from '../../governance/events';
 import type { Prisma } from '../generated/prisma/client';
 import type { Ruleset } from '../../governance/ruleset';
+import { notifyMembers } from './activity-notification';
 
 // Thrown inside the transaction to undo it: a voting nobody can vote in would leave the
 // project stuck in VOTING forever.
@@ -92,6 +93,14 @@ export async function openProposal(
       voters: { create: voterIds.map((userId) => ({ userId })) }
     },
     select: { id: true }
+  });
+
+  await notifyMembers(tx, input.authorId, {
+    communityId: input.communityId,
+    type: 'VOTING_OPENED',
+    title: 'Votação aberta',
+    message: `A votação de "${content.title}" está aberta.`,
+    eventKey: `voting-opened:${proposal.id}`
   });
 
   return { proposalId: proposal.id, eventId: event.id, closesAt, voterIds };

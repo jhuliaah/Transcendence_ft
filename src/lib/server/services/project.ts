@@ -4,6 +4,7 @@ import { projectSchema } from '../../schemas/project';
 import { canTransition, getSubmissionProblems, type ProjectStatus } from '../../projects/lifecycle';
 import { lockCommunity, lockMembership } from './community-lifecycle';
 import { recordCommunityEvent } from './community-event';
+import { notifyMembers, notifyUsers } from './activity-notification';
 import type { Ruleset } from '../../governance/ruleset';
 import { getCurrentRuleset } from './current-ruleset';
 import { NoEligibleVotersError, openProposal } from './proposal';
@@ -85,6 +86,14 @@ export async function createProject(
         description: true,
         status: true
       }
+    });
+
+    await notifyUsers(tx, [authorId], {
+      communityId,
+      type: 'PROJECT_CREATED',
+      title: 'Rascunho criado',
+      message: `O rascunho do projeto "${project.title}" foi criado.`,
+      eventKey: `project-created:${project.id}`
     });
 
     return {
@@ -196,6 +205,13 @@ export async function updateProject(
         description: true,
         status: true
       }
+    });
+
+    await notifyUsers(tx, [authorId], {
+      communityId: project.communityId,
+      type: 'PROJECT_UPDATED',
+      title: 'Rascunho atualizado',
+      message: `O rascunho do projeto "${project.title}" foi atualizado.`
     });
 
     return {
@@ -503,7 +519,15 @@ export function startProjectExecution(projectId: string, userId: string, communi
     to: 'EXECUTION',
     eventType: 'PROJECT_EXECUTION_STARTED',
     actorId: userId,
-    authorOnly: true
+    authorOnly: true,
+    afterUpdate: (tx, project) =>
+      notifyMembers(tx, userId, {
+        communityId: project.communityId,
+        type: 'PROJECT_EXECUTION_STARTED',
+        title: 'Projeto em execução',
+        message: `O projeto "${project.title}" entrou em execução.`,
+        eventKey: `project-execution:${project.id}`
+      })
   });
 }
 
