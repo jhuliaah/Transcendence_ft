@@ -1,14 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { communityCreate, communityFindUnique, eventCreate } = vi.hoisted(() => ({
-  communityCreate: vi.fn(),
-  communityFindUnique: vi.fn(),
-  eventCreate: vi.fn()
-}));
+const { communityCreate, communityFindUnique, communityFindFirst, eventCreate } = vi.hoisted(
+  () => ({
+    communityCreate: vi.fn(),
+    communityFindUnique: vi.fn(),
+    communityFindFirst: vi.fn(),
+    eventCreate: vi.fn()
+  })
+);
 
 vi.mock('../db', () => {
   // The transaction client: the same fake tables, so the test sees what was written inside.
-  const tx = { community: { create: communityCreate }, event: { create: eventCreate } };
+  const tx = {
+    $queryRaw: vi.fn(),
+    community: { create: communityCreate, findFirst: communityFindFirst },
+    event: { create: eventCreate }
+  };
 
   return {
     getPrisma: () => ({
@@ -29,9 +36,42 @@ import { ARENIUM_USER_ID } from '../system-user';
 
 beforeEach(() => {
   vi.clearAllMocks();
+  communityFindFirst.mockResolvedValue(null);
 });
 
 describe('createCommunity', () => {
+  it('refuses a public community whose name another public community already uses', async () => {
+    communityFindFirst.mockResolvedValue({ id: 'community-0' });
+
+    const result = await createCommunity(
+      { name: 'horta viva', visibility: 'PUBLIC', joinPolicy: 'OPEN' },
+      'user-1'
+    );
+
+    expect(result).toEqual({ success: false, reason: 'NAME_TAKEN' });
+    expect(communityFindFirst).toHaveBeenCalledWith({
+      where: {
+        visibility: 'PUBLIC',
+        deletedAt: null,
+        name: { equals: 'horta viva', mode: 'insensitive' }
+      },
+      select: { id: true }
+    });
+    expect(communityCreate).not.toHaveBeenCalled();
+  });
+
+  it('lets a private community repeat a name without looking it up', async () => {
+    communityCreate.mockResolvedValue({ id: 'community-2', name: 'Horta Viva' });
+
+    const result = await createCommunity(
+      { name: 'Horta Viva', visibility: 'PRIVATE', joinPolicy: 'APPROVAL' },
+      'user-1'
+    );
+
+    expect(result).toEqual({ success: true, community: { id: 'community-2', name: 'Horta Viva' } });
+    expect(communityFindFirst).not.toHaveBeenCalled();
+  });
+
   it('creates a community with the creator as an active owner', async () => {
     communityCreate.mockResolvedValue({
       id: 'community-1',

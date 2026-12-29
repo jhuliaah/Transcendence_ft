@@ -54,16 +54,24 @@
       Comunidade · {community.memberCount === 1 ? '1 membro' : `${community.memberCount} membros`}
     </p>
     <ParticipationBadge participation={community.participation} />
-    {#if canConfigure}
+    <div class="mt-2 flex flex-wrap justify-center gap-2">
+      {#if canConfigure}
+        <Button
+          variant="secondary"
+          size="sm"
+          href={resolve('/communities/[id]/settings', { id: community.id })}
+        >
+          Configurações
+        </Button>
+      {/if}
       <Button
         variant="secondary"
         size="sm"
-        class="mt-2"
-        href={resolve('/communities/[id]/settings', { id: community.id })}
+        href={resolve('/communities/[id]/eventos', { id: community.id })}
       >
-        Configurações
+        Eventos
       </Button>
-    {/if}
+    </div>
   </div>
 
   <div class="border-b border-line px-5 py-4">

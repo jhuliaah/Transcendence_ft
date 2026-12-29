@@ -4,6 +4,7 @@ import { createCommunitySchema } from '../../../lib/schemas/community';
 import { readRulesForm } from '../../../lib/governance/rules-form';
 import { rulesetSchema } from '../../../lib/governance/ruleset';
 import { createCommunity } from '../../../lib/server/services/community';
+import { PUBLIC_NAME_TAKEN_MESSAGE } from '../../../lib/server/services/community-name';
 
 export const load: PageServerLoad = async ({ locals }) => {
   if (!locals.user) {
@@ -65,6 +66,15 @@ export const actions: Actions = {
       return fail(500, {
         success: false,
         message: 'Algo deu errado. Tente de novo.',
+        values,
+        rules: rules.values
+      });
+    }
+
+    if (!result.success && result.reason === 'NAME_TAKEN') {
+      return fail(400, {
+        success: false,
+        errors: { name: [PUBLIC_NAME_TAKEN_MESSAGE] } as Record<string, string[] | undefined>,
         values,
         rules: rules.values
       });
