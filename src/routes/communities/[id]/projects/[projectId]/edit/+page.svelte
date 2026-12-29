@@ -10,13 +10,13 @@
 
   let { data, form }: PageProps = $props();
 
-  let title = $state('');
-  let description = $state('');
+  // Page data is replaced every few seconds (see live-data.ts), even when the project did not
+  // change. Going through strings keeps what is being typed until the saved values really change.
+  const savedTitle = $derived(form?.values?.title ?? data.project.title);
+  const savedDescription = $derived(form?.values?.description ?? data.project.description);
 
-  $effect(() => {
-    title = form?.values?.title ?? data.project.title;
-    description = form?.values?.description ?? data.project.description;
-  });
+  let title = $derived(savedTitle);
+  let description = $derived(savedDescription);
 
   function getDescriptionError(errors: unknown): string | undefined {
     if (!errors || typeof errors !== 'object' || !('description' in errors)) {

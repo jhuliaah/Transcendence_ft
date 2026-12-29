@@ -6,15 +6,18 @@
   import CommunitySeal from '#lib/components/community/CommunitySeal.svelte';
   import PendingVoteCard from '#lib/components/voting/PendingVoteCard.svelte';
   import Button from '#lib/components/ui/Button.svelte';
+  import type { VotePreview } from '#lib/voting/preview.ts';
 
   interface Props {
     conversations: ChatConversation[];
     userId: string;
+    // The voting that waits longest for the person's vote, or null when none waits.
+    pendingVote: { vote: VotePreview; waiting: number } | null;
     // The public communities the person does not take part in.
     children: Snippet;
   }
 
-  let { conversations, userId, children }: Props = $props();
+  let { conversations, userId, pendingVote, children }: Props = $props();
 
   const now = new Date();
 
@@ -29,7 +32,9 @@
 <main class="mx-auto flex w-full max-w-page flex-col gap-9 px-5 pt-9 pb-14 md:px-6">
   <h1 class="text-h1 font-extrabold text-navy-900">Início</h1>
 
-  <PendingVoteCard />
+  {#if pendingVote}
+    <PendingVoteCard vote={pendingVote.vote} waiting={pendingVote.waiting} />
+  {/if}
 
   <section aria-labelledby="my-communities-title" class="flex flex-col gap-4">
     <div class="flex flex-wrap items-center justify-between gap-3">

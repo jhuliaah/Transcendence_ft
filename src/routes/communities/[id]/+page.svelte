@@ -29,6 +29,7 @@
         conversations={data.chat.conversations}
         myDrafts={data.myDrafts}
         proposals={data.proposals}
+        rules={data.rules}
         canConfigure={isOwner}
         canManageJoinRequests={data.canManageJoinRequests}
         requests={data.requests}
@@ -36,5 +37,10 @@
     {/key}
   </main>
 {:else}
-  <PublicCommunity {community} isAuthenticated={data.isAuthenticated} message={form?.message} />
+  <PublicCommunity
+    {community}
+    openVote={data.openVote}
+    isAuthenticated={data.isAuthenticated}
+    message={form?.message}
+  />
 {/if}

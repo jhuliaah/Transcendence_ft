@@ -3,6 +3,10 @@
 import { afterAll, beforeEach, expect, it } from 'vitest';
 import { getPrisma } from '../../src/lib/server/db';
 import { createCommunity, getCommunityMembers } from '../../src/lib/server/services/community';
+import { RULES_KIND } from '../../src/lib/governance/events';
+import { DEFAULT_RULESET, parseRuleset } from '../../src/lib/governance/ruleset';
+import { ARENIUM_USER_ID } from '../../src/lib/server/system-user';
+import { getCurrentRuleset } from '../../src/lib/server/services/current-ruleset';
 import { cleanupTestData } from './helpers/cleanup';
 import { createTestUser } from './helpers/users';
 import { createTestCommunity, createTestMembership } from './helpers/communities';
@@ -239,6 +243,30 @@ it('creates a community through the service with an active owner', async () => {
   expect(community?.memberships[0].userId).toBe(user.id);
   expect(community?.memberships[0].role).toBe('OWNER');
   expect(community?.memberships[0].status).toBe('ACTIVE');
+});
+
+it('writes the first rules of the community, signed by the system', async () => {
+  const user = await createTestUser(testEmails[0], 'Community Owner');
+  const rules = { ...DEFAULT_RULESET, approvalPercent: 60, text: 'Sem spam.' };
+
+  const result = await createCommunity(
+    { name: 'Service Created Community', visibility: 'PUBLIC', joinPolicy: 'OPEN' },
+    user.id,
+    rules
+  );
+
+  if (!result.success) throw new Error('Community creation unexpectedly failed');
+
+  const events = await prisma.event.findMany({
+    where: { communityId: result.community.id, kind: RULES_KIND }
+  });
+
+  expect(events).toHaveLength(1);
+  expect(events[0].authorId).toBe(ARENIUM_USER_ID);
+  expect(parseRuleset(events[0].content)).toEqual(rules);
+
+  // Step 4: what the voting reads is what the creation wrote.
+  await expect(getCurrentRuleset(prisma, result.community.id)).resolves.toEqual(rules);
 });
 
 it('stores an empty description as null', async () => {

@@ -97,6 +97,7 @@ model User {
   friendshipsRequested Friendship[]          @relation("FriendshipRequester")
   projects             Project[]
   proposalVoters       ProposalVoter[]
+  taskParticipations   TaskParticipation[]
   avatar               UserAvatar?
 }
 
@@ -324,9 +325,36 @@ model ProjectTask {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project        Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  participations TaskParticipation[]
 
   @@index([projectId, createdAt])
+}
+
+enum TaskParticipationStatus {
+  PENDING
+  ACCEPTED
+  REFUSED
+  LEFT
+}
+
+// Who asked to work on a task of a project in execution. One row per person and task: asking
+// again after a refusal or after leaving reuses it, so there is never a second active request.
+// Only ACCEPTED rows take a place of the task capacity.
+model TaskParticipation {
+  id        String                  @id @default(cuid())
+  taskId    String
+  userId    String
+  status    TaskParticipationStatus @default(PENDING)
+  createdAt DateTime                @default(now())
+  updatedAt DateTime                @updatedAt
+
+  task ProjectTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([taskId, userId])
+  @@index([taskId, status])
+  @@index([userId])
 }
 
 model Vote {

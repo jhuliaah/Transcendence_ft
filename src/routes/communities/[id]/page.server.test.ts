@@ -67,7 +67,18 @@ vi.mock('../../../lib/server/chat/announce', () => ({
   announceEvents
 }));
 
+// The rules come from the database: the defaults are enough for these tests.
+vi.mock('../../../lib/server/db', () => ({ getPrisma: () => ({}) }));
+const { getOpenVotePreview } = vi.hoisted(() => ({ getOpenVotePreview: vi.fn() }));
+vi.mock('../../../lib/server/services/vote-previews', () => ({ getOpenVotePreview }));
+vi.mock('../../../lib/server/services/current-ruleset', async () => {
+  const { DEFAULT_RULESET } = await import('../../../lib/governance/ruleset');
+
+  return { getCurrentRuleset: vi.fn().mockResolvedValue(DEFAULT_RULESET) };
+});
+
 import { actions, load } from './+page.server';
+import { DEFAULT_RULESET } from '../../../lib/governance/ruleset';
 
 const owner = { id: 'owner-1', email: 'owner@example.com', name: 'Owner' };
 const admin = { id: 'admin-1', email: 'admin@example.com', name: 'Admin' };
@@ -145,6 +156,8 @@ describe('community details load', () => {
       chat: chatFor(currentUser.id),
       myDrafts: [],
       proposals: [],
+      openVote: null,
+      rules: DEFAULT_RULESET,
       isAuthenticated: true,
       canManageJoinRequests: true,
       requests
@@ -165,6 +178,8 @@ describe('community details load', () => {
       chat: chatFor(member.id),
       myDrafts: [],
       proposals: [],
+      openVote: null,
+      rules: DEFAULT_RULESET,
       isAuthenticated: true,
       canManageJoinRequests: false,
       requests: []
@@ -190,10 +205,28 @@ describe('community details load', () => {
       chat: null,
       myDrafts: [],
       proposals: [],
+      openVote: null,
+      rules: null,
       isAuthenticated: false,
       canManageJoinRequests: false,
       requests: []
     });
+  });
+
+  it('shows the open voting of a public community to who is not a member', async () => {
+    const community = {
+      id: 'community-1',
+      name: 'Community',
+      visibility: 'PUBLIC',
+      participation: { status: 'NONE' }
+    };
+    const openVote = { proposalId: 'p-1', title: 'Canteiro novo' };
+
+    getCommunityDetails.mockResolvedValue({ success: true, community });
+    getOpenVotePreview.mockResolvedValue(openVote);
+
+    expect(await load(createEvent(null))).toMatchObject({ chat: null, openVote });
+    expect(getOpenVotePreview).toHaveBeenCalledWith('community-1');
   });
 
   it('opens the chat to active members only', async () => {

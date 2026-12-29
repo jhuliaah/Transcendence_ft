@@ -13,6 +13,7 @@ import { Prisma } from '../generated/prisma/client';
 import { ARENIUM_USER_ID } from '../system-user';
 import { lockCommunity, lockMembership } from './community-lifecycle';
 import { applyProjectResult } from './project';
+import { applyRulesResult } from './rules-proposal';
 
 // What a caller needs to tell the people who have the chat open: every event written.
 export type WrittenEvent = {
@@ -95,7 +96,8 @@ function rulesOf(proposal: LockedProposal) {
 }
 
 // Where the result meets the type of the proposal. A project moves to the state of the
-// result; a rule change (#11) will add its own branch here.
+// result; an approved rule change becomes the new rules. A rejected or expired rule change
+// changes nothing: the result event (4112) is the whole record of it.
 async function applyResult(
   tx: Prisma.TransactionClient,
   proposal: LockedProposal,
@@ -108,6 +110,10 @@ async function applyResult(
     if (!applied.success) {
       throw new Error(`Could not apply the result to the project: ${applied.reason}`);
     }
+  }
+
+  if (proposal.type === 'RULES' && outcome === 'APPROVED') {
+    await applyRulesResult(tx, proposal);
   }
 }
 
