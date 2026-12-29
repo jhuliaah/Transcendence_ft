@@ -1,0 +1,374 @@
+generator client {
+  provider        = "prisma-client"
+  output          = "../src/lib/server/generated/prisma"
+  previewFeatures = ["postgresqlExtensions", "partialIndexes"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  extensions = [pg_trgm]
+}
+
+enum CommunityVisibility {
+  PUBLIC
+  PRIVATE
+}
+
+enum CommunityJoinPolicy {
+  OPEN
+  APPROVAL
+}
+
+enum CommunityRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum MembershipStatus {
+  PENDING
+  ACTIVE
+  REJECTED
+  REMOVED
+  LEFT
+}
+
+enum CommunityInvitationStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  REVOKED
+}
+
+enum ProjectStatus {
+  DRAFT
+  VOTING
+  APPROVED
+  REJECTED
+  EXPIRED
+  EXECUTION
+}
+
+enum ProposalType {
+  PROJECT
+  RULES
+}
+
+enum VoteChoice {
+  YES
+  NO
+}
+
+enum VoteObjection {
+  CHANGE
+  VETO
+}
+
+enum ProposalStatus {
+  OPEN
+  APPROVED
+  REJECTED
+  EXPIRED
+}
+
+enum FriendshipStatus {
+  PENDING
+  ACCEPTED
+}
+
+model User {
+  id                 String   @id @default(cuid())
+  email              String   @unique
+  passwordHash       String?
+  name               String?
+  avatarUrl          String?
+  emailNotifications Boolean  @default(true)
+  createdAt          DateTime @default(now())
+
+  sessions             Session[]
+  oauthAccounts        OAuthAccount[]
+  communityMemberships CommunityMembership[]
+  sentInvitations      CommunityInvitation[] @relation("InvitationSender")
+  receivedInvitations  CommunityInvitation[] @relation("InvitationRecipient")
+  notifications        Notification[]
+  events               Event[]
+  friendshipsAsA       Friendship[]          @relation("FriendshipUserA")
+  friendshipsAsB       Friendship[]          @relation("FriendshipUserB")
+  friendshipsRequested Friendship[]          @relation("FriendshipRequester")
+  projects             Project[]
+  proposalVoters       ProposalVoter[]
+  taskParticipations   TaskParticipation[]
+  avatar               UserAvatar?
+}
+
+model UserAvatar {
+  userId   String @id
+  mimeType String
+  data     Bytes
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Session {
+  id        String   @id
+  userId    String
+  expiresAt DateTime
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model OAuthAccount {
+  id             String @id @default(cuid())
+  provider       String
+  providerUserId String
+  userId         String
+  user           User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerUserId])
+  @@index([userId])
+}
+
+model Community {
+  id          String              @id @default(cuid())
+  name        String
+  description String?
+  visibility  CommunityVisibility @default(PUBLIC)
+  joinPolicy  CommunityJoinPolicy @default(OPEN)
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  deletedAt   DateTime?
+
+  memberships CommunityMembership[]
+  invitations CommunityInvitation[]
+  events      Event[]
+  projects    Project[]
+  proposals   Proposal[]
+
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "Community_name_trgm_idx")
+  @@index([description(ops: raw("gin_trgm_ops"))], type: Gin, map: "Community_description_trgm_idx")
+  @@index([createdAt(sort: Desc), id], where: { visibility: "PUBLIC", deletedAt: null }, map: "Community_public_recent_idx")
+  @@index([name, id], where: { visibility: "PUBLIC", deletedAt: null }, map: "Community_public_name_idx")
+  @@index([joinPolicy, createdAt(sort: Desc), id], where: { visibility: "PUBLIC", deletedAt: null }, map: "Community_public_join_recent_idx")
+}
+
+model CommunityMembership {
+  id          String           @id @default(cuid())
+  userId      String
+  communityId String
+  role        CommunityRole    @default(MEMBER)
+  status      MembershipStatus @default(PENDING)
+  joinedAt    DateTime?
+  lastReadSeq Int              @default(0)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  community Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, communityId])
+  @@index([communityId, status])
+  @@index([communityId], where: { status: "ACTIVE" }, map: "CommunityMembership_active_community_idx")
+}
+
+model CommunityInvitation {
+  id            String                    @id @default(cuid())
+  communityId   String
+  invitedById   String
+  invitedUserId String
+  status        CommunityInvitationStatus @default(PENDING)
+  createdAt     DateTime                  @default(now())
+  expiresAt     DateTime
+  updatedAt     DateTime                  @updatedAt
+
+  community   Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  invitedBy   User      @relation("InvitationSender", fields: [invitedById], references: [id], onDelete: Restrict)
+  invitedUser User      @relation("InvitationRecipient", fields: [invitedUserId], references: [id], onDelete: Restrict)
+
+  @@unique([communityId, invitedUserId], where: { status: "PENDING" }, map: "CommunityInvitation_pending_unique")
+  @@index([communityId, status])
+  @@index([invitedUserId, status])
+  @@index([invitedById])
+}
+
+model Notification {
+  id           String    @id @default(cuid())
+  userId       String
+  type         String
+  title        String
+  message      String
+  resourceType String?
+  resourceId   String?
+  eventKey     String
+  createdAt    DateTime  @default(now())
+  readAt       DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, eventKey])
+  @@index([userId, createdAt])
+  @@index([userId, readAt, createdAt])
+}
+
+model CommunityEvent {
+  id          String   @id @default(cuid())
+  communityId String
+  actorId     String?
+  type        String
+  entityType  String
+  entityId    String
+  payload     Json     @default("{}")
+  createdAt   DateTime @default(now())
+
+  @@index([communityId, createdAt, id])
+}
+
+model Event {
+  id          String   @id @default(cuid())
+  seq         Int      @unique @default(autoincrement())
+  communityId String?
+  authorId    String
+  kind        Int
+  tags        Json
+  content     String
+  createdAt   DateTime @default(now())
+
+  community Community? @relation(fields: [communityId], references: [id], onDelete: Restrict)
+  author    User       @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  proposal       Proposal? @relation("ProposalEvent")
+  proposalResult Proposal? @relation("ProposalResultEvent")
+  vote           Vote?
+
+  @@index([communityId, seq])
+}
+
+model Friendship {
+  id          String           @id @default(cuid())
+  userAId     String
+  userBId     String
+  requesterId String
+  status      FriendshipStatus @default(PENDING)
+  createdAt   DateTime         @default(now())
+  acceptedAt  DateTime?
+
+  userA     User @relation("FriendshipUserA", fields: [userAId], references: [id], onDelete: Cascade)
+  userB     User @relation("FriendshipUserB", fields: [userBId], references: [id], onDelete: Cascade)
+  requester User @relation("FriendshipRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+
+  @@unique([userAId, userBId])
+  @@index([userBId, status])
+}
+
+model Project {
+  id             String        @id @default(cuid())
+  communityId    String
+  authorId       String
+  title          String
+  description    String
+  status         ProjectStatus @default(DRAFT)
+  communityShare Int           @default(0)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  community Community     @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  author    User          @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  tasks     ProjectTask[]
+  proposal  Proposal?
+
+  @@index([communityId, createdAt])
+  @@index([authorId, status])
+}
+
+model Proposal {
+  id            String         @id @default(cuid())
+  communityId   String
+  type          ProposalType
+  projectId     String?        @unique
+  eventId       String         @unique
+  resultEventId String?        @unique
+  rules         Json
+  status        ProposalStatus @default(OPEN)
+  createdAt     DateTime       @default(now())
+  closesAt      DateTime
+  closedAt      DateTime?
+
+  community   Community       @relation(fields: [communityId], references: [id], onDelete: Restrict)
+  project     Project?        @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  event       Event           @relation("ProposalEvent", fields: [eventId], references: [id], onDelete: Restrict)
+  resultEvent Event?          @relation("ProposalResultEvent", fields: [resultEventId], references: [id], onDelete: Restrict)
+  voters      ProposalVoter[]
+
+  @@index([communityId, status, closesAt])
+}
+
+model ProposalVoter {
+  proposalId String
+  userId     String
+
+  proposal Proposal @relation(fields: [proposalId], references: [id], onDelete: Restrict)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  vote     Vote?
+
+  @@id([proposalId, userId])
+  @@index([userId])
+}
+
+model ProjectTask {
+  id          String   @id @default(cuid())
+  projectId   String
+  title       String
+  description String
+  stack       String
+  capacity    Int
+  percent     Int
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  project        Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  participations TaskParticipation[]
+
+  @@index([projectId, createdAt])
+}
+
+enum TaskParticipationStatus {
+  PENDING
+  ACCEPTED
+  REFUSED
+  LEFT
+}
+
+// Who asked to work on a task of a project in execution. One row per person and task: asking
+// again after a refusal or after leaving reuses it, so there is never a second active request.
+// Only ACCEPTED rows take a place of the task capacity.
+model TaskParticipation {
+  id        String                  @id @default(cuid())
+  taskId    String
+  userId    String
+  status    TaskParticipationStatus @default(PENDING)
+  createdAt DateTime                @default(now())
+  updatedAt DateTime                @updatedAt
+
+  task ProjectTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([taskId, userId])
+  @@index([taskId, status])
+  @@index([userId])
+}
+
+model Vote {
+  id         String         @id @default(cuid())
+  proposalId String
+  userId     String
+  choice     VoteChoice
+  objection  VoteObjection?
+  comment    String?
+  eventId    String         @unique
+  createdAt  DateTime       @default(now())
+
+  voter ProposalVoter @relation(fields: [proposalId, userId], references: [proposalId, userId], onDelete: Restrict)
+  event Event         @relation(fields: [eventId], references: [id], onDelete: Restrict)
+
+  @@unique([proposalId, userId])
+}

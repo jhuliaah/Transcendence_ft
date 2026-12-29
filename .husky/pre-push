@@ -1,0 +1,2 @@
+npm audit || exit 1
+make test-all
