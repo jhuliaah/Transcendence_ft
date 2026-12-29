@@ -16,7 +16,7 @@ export const colorGroups = [
     name: 'Dourado',
     tokens: ['gold-900', 'gold-800', 'gold-700', 'gold-500', 'gold-300', 'gold-200', 'gold-50']
   },
-  { name: 'Sucesso', tokens: ['green-700', 'green-500', 'green-200', 'green-50'] },
+  { name: 'Sucesso', tokens: ['green-700', 'green-600', 'green-500', 'green-200', 'green-50'] },
   {
     name: 'Perigo',
     tokens: ['red-900', 'red-800', 'red-700', 'red-600', 'red-500', 'red-200', 'red-50']

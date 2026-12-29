@@ -231,13 +231,14 @@ test.describe('Voting E2E', () => {
     const { communityId, projectId } = await openVoting(author.id, [first.id, second.id]);
     await submit(author.page, communityId, projectId);
 
-    // The chat of the second member goes through the test, which can drop it.
+    // The connections of the second member (chat and presence) go through the test, which
+    // drops them all, as a network failure would.
     let down = false;
-    let drop = () => {};
+    const drops: (() => void)[] = [];
     await second.page.routeWebSocket(/\/ws$/, (socket) => {
       if (down) return void socket.close();
       socket.connectToServer();
-      drop = () => void socket.close();
+      drops.push(() => void socket.close());
     });
 
     await second.page.goto(`/communities/${communityId}`);
@@ -245,7 +246,7 @@ test.describe('Voting E2E', () => {
     await expect(status).toHaveAttribute('data-status', 'live');
 
     down = true;
-    drop();
+    for (const drop of drops) drop();
     await expect(status).not.toHaveAttribute('data-status', 'live');
 
     await first.page.goto(`/communities/${communityId}`);

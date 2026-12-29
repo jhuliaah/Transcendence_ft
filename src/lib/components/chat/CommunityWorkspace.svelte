@@ -11,6 +11,7 @@
   import ChatSidebar from './ChatSidebar.svelte';
   import CommunityChat from './CommunityChat.svelte';
   import CommunityInfoPanel from './CommunityInfoPanel.svelte';
+  import type { Ruleset } from '#lib/governance/ruleset.ts';
 
   interface Props {
     community: CommunityDetails;
@@ -22,6 +23,7 @@
     requests: ComponentProps<typeof CommunityInfoPanel>['requests'];
     myDrafts: CommunityDraft[];
     proposals: ProposalView[];
+    rules: Ruleset | null;
   }
 
   let {
@@ -33,7 +35,8 @@
     canManageJoinRequests,
     requests,
     myDrafts,
-    proposals
+    proposals,
+    rules
   }: Props = $props();
 
   // The page remounts this component per community ({#key}), so reading the props once is fine.
@@ -148,6 +151,7 @@
       {canConfigure}
       {canManageJoinRequests}
       {requests}
+      {rules}
       onClose={closeInfo}
     />
   </div>

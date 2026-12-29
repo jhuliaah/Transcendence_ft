@@ -10,13 +10,13 @@
 
   let { data, form }: PageProps = $props();
 
-  let title = $state('');
-  let description = $state('');
+  // Page data is replaced every few seconds (see live-data.ts), even when the project did not
+  // change. Going through strings keeps what is being typed until the saved values really change.
+  const savedTitle = $derived(form?.values?.title ?? data.project.title);
+  const savedDescription = $derived(form?.values?.description ?? data.project.description);
 
-  $effect(() => {
-    title = form?.values?.title ?? data.project.title;
-    description = form?.values?.description ?? data.project.description;
-  });
+  let title = $derived(savedTitle);
+  let description = $derived(savedDescription);
 
   function getDescriptionError(errors: unknown): string | undefined {
     if (!errors || typeof errors !== 'object' || !('description' in errors)) {
@@ -35,16 +35,16 @@
   <title>Editar projeto | Arenium</title>
 </svelte:head>
 
-<div class="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8">
+<main class="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8">
   <div class="flex flex-col gap-2">
     <a
       href={resolve('/communities/[id]', { id: data.project.communityId })}
-      class="text-label font-bold text-blue-600 hover:underline"
+      class="text-label font-bold text-blue-800 hover:underline"
     >
       ← Voltar para a comunidade
     </a>
 
-    <p class="text-meta font-bold uppercase tracking-wide text-gold-700">Projeto · Rascunho</p>
+    <p class="text-meta font-bold uppercase tracking-wide text-gold-800">Projeto · Rascunho</p>
 
     <h1 class="text-heading font-extrabold text-navy-900">Editar projeto</h1>
 
@@ -110,7 +110,7 @@
             id: data.project.communityId,
             projectId: data.project.id
           })}
-          class="text-label font-bold text-blue-600 hover:underline"
+          class="text-label font-bold text-blue-800 hover:underline"
         >
           Gerenciar tarefas e percentuais →
         </a>
@@ -156,4 +156,4 @@
       </div>
     </form>
   </Card>
-</div>
+</main>

@@ -4,6 +4,8 @@
   import CommunityJoinRequests from '#lib/components/community/CommunityJoinRequests.svelte';
   import ParticipationBadge from '#lib/components/ParticipationBadge.svelte';
   import CommunitySeal from '#lib/components/community/CommunitySeal.svelte';
+  import RulesSummary from '#lib/components/community/RulesSummary.svelte';
+  import type { Ruleset } from '#lib/governance/ruleset.ts';
   import Button from '#lib/components/ui/Button.svelte';
   import IconButton from '#lib/components/ui/IconButton.svelte';
   import type { CommunityDetails } from '#lib/types/community.ts';
@@ -13,10 +15,13 @@
     canConfigure: boolean;
     canManageJoinRequests: boolean;
     requests: ComponentProps<typeof CommunityJoinRequests>['initialRequests'];
+    // null for who cannot see the chat; the panel only opens inside it.
+    rules: Ruleset | null;
     onClose: () => void;
   }
 
-  let { community, canConfigure, canManageJoinRequests, requests, onClose }: Props = $props();
+  let { community, canConfigure, canManageJoinRequests, requests, rules, onClose }: Props =
+    $props();
 
   const createdAt = $derived(
     new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long' }).format(community.createdAt)
@@ -89,6 +94,10 @@
       <dd class="text-label font-bold text-ink">{createdAt}</dd>
     </div>
   </dl>
+
+  {#if rules}
+    <RulesSummary communityId={community.id} {rules} />
+  {/if}
 
   {#if canManageJoinRequests}
     <div class="px-4 py-4">
