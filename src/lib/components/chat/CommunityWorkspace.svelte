@@ -24,6 +24,7 @@
     myDrafts: CommunityDraft[];
     proposals: ProposalView[];
     rules: Ruleset | null;
+    members: ComponentProps<typeof CommunityInfoPanel>['members'];
   }
 
   let {
@@ -36,7 +37,8 @@
     requests,
     myDrafts,
     proposals,
-    rules
+    rules,
+    members
   }: Props = $props();
 
   // The page remounts this component per community ({#key}), so reading the props once is fine.
@@ -152,6 +154,7 @@
       {canManageJoinRequests}
       {requests}
       {rules}
+      {members}
       onClose={closeInfo}
     />
   </div>

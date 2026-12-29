@@ -1,225 +1,119 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
+  import { invalidate } from '$app/navigation';
+  import { LIVE_DATA } from '#lib/live-data.ts';
+  import Avatar from '#lib/components/ui/Avatar.svelte';
+  import Badge, { type BadgeTone } from '#lib/components/ui/Badge.svelte';
+  import Button from '#lib/components/ui/Button.svelte';
+  import Modal from '#lib/components/ui/Modal.svelte';
 
-  type CommunityMember = {
+  export type CommunityMember = {
     id: string;
     name: string | null;
     avatarUrl: string | null;
     role: 'OWNER' | 'ADMIN' | 'MEMBER';
-    joinedAt: Date | null;
+    removable: boolean;
   };
 
-  let { members }: { members: CommunityMember[] } = $props();
-
-  const roleLabels = {
-    OWNER: 'Proprietário',
-    ADMIN: 'Administrador',
-    MEMBER: 'Membro'
-  };
-
-  function getInitial(name: string | null): string {
-    return (name || '?').charAt(0).toUpperCase();
+  interface Props {
+    communityId: string;
+    members: CommunityMember[];
   }
 
-  function formatJoinedAt(date: Date | null): string {
-    if (!date) return 'Data não disponível';
+  let { communityId, members }: Props = $props();
 
-    return new Intl.DateTimeFormat('pt-BR', {
-      day: '2-digit',
-      month: 'long',
-      year: 'numeric'
-    }).format(new Date(date));
+  const roles: Record<CommunityMember['role'], { label: string; tone: BadgeTone }> = {
+    OWNER: { label: 'Proprietário', tone: 'warning' },
+    ADMIN: { label: 'Administrador', tone: 'info' },
+    MEMBER: { label: 'Membro', tone: 'neutral' }
+  };
+
+  let target = $state<CommunityMember | null>(null);
+  let confirmOpen = $state(false);
+  let removing = $state(false);
+  let errorMessage = $state('');
+
+  function askToRemove(member: CommunityMember) {
+    target = member;
+    errorMessage = '';
+    confirmOpen = true;
+  }
+
+  async function removeMember() {
+    if (!target || removing) return;
+
+    removing = true;
+    errorMessage = '';
+
+    try {
+      const response = await fetch(`/communities/${communityId}/members/${target.id}`, {
+        method: 'DELETE'
+      });
+
+      if (!response.ok) {
+        errorMessage =
+          response.status === 403
+            ? 'Você não tem permissão para remover esta pessoa.'
+            : response.status === 404
+              ? 'Esta pessoa já não é membro da comunidade.'
+              : 'Não foi possível remover. Tente novamente.';
+        return;
+      }
+
+      confirmOpen = false;
+      await invalidate(LIVE_DATA);
+    } catch {
+      errorMessage = 'Erro de conexão. Tente novamente.';
+    } finally {
+      removing = false;
+    }
   }
 </script>
 
-<section class="members-section" aria-labelledby="members-title">
-  <header class="section-header">
-    <h2 id="members-title">Participantes</h2>
-    <span class="member-count">{members.length}</span>
-  </header>
+<section aria-labelledby="members-title" class="border-b border-line px-5 py-4">
+  <h3 id="members-title" class="text-meta font-bold text-gray-500 uppercase">
+    Membros ({members.length})
+  </h3>
 
-  {#if members.length > 0}
-    <div class="members-list">
-      {#each members as member (member.id)}
-        {@const displayName = member.name || 'Usuário'}
-        <article class="member-card">
-          <a
-            class="member-link"
-            href={resolve('/perfil/[id]', { id: member.id })}
-            aria-label="Ver perfil de {displayName}"
+  <ul class="mt-2 flex flex-col">
+    {#each members as member (member.id)}
+      {@const displayName = member.name || 'Usuário'}
+      <li class="flex items-center gap-3 py-2">
+        <a
+          href={resolve('/perfil/[id]', { id: member.id })}
+          class="flex min-w-0 flex-1 items-center gap-3 rounded-item focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
+        >
+          <Avatar name={displayName} src={member.avatarUrl} size="2xs" />
+          <span class="flex min-w-0 flex-col items-start gap-1">
+            <span class="max-w-full truncate text-label font-bold text-ink">{displayName}</span>
+            <Badge tone={roles[member.role].tone}>{roles[member.role].label}</Badge>
+          </span>
+        </a>
+        {#if member.removable}
+          <Button
+            variant="ghost"
+            size="xs"
+            aria-label="Remover {displayName}"
+            onclick={() => askToRemove(member)}
           >
-            {#if member.avatarUrl}
-              <img class="avatar" src={member.avatarUrl} alt="" />
-            {:else}
-              <span class="avatar avatar-fallback" aria-hidden="true">
-                {getInitial(member.name)}
-              </span>
-            {/if}
-
-            <span class="member-info">
-              <span class="member-name">{displayName}</span>
-              <span class="member-date">
-                Entrou em {formatJoinedAt(member.joinedAt)}
-              </span>
-            </span>
-
-            <span class="role-badge role-{member.role.toLowerCase()}">
-              {roleLabels[member.role]}
-            </span>
-          </a>
-        </article>
-      {/each}
-    </div>
-  {:else}
-    <p class="empty-state">Nenhum participante encontrado.</p>
-  {/if}
+            Remover
+          </Button>
+        {/if}
+      </li>
+    {/each}
+  </ul>
 </section>
 
-<style>
-  .members-section {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  .section-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .section-header h2 {
-    margin: 0;
-    color: #001a32;
-    font-size: 18px;
-    font-weight: 800;
-  }
-
-  .member-count {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 28px;
-    height: 28px;
-    padding: 0 8px;
-    border-radius: 14px;
-    background: #001a32;
-    color: #f9edd7;
-    font-size: 13px;
-    font-weight: 800;
-  }
-
-  .members-list {
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    border-radius: 16px;
-    background: #fffbfc;
-  }
-
-  .member-card {
-    border-bottom: 1px solid rgb(0 26 50 / 8%);
-  }
-
-  .member-card:last-child {
-    border-bottom: none;
-  }
-
-  .member-link {
-    display: flex;
-    width: 100%;
-    align-items: center;
-    gap: 12px;
-    padding: 14px 16px;
-    border: 0;
-    background: transparent;
-    color: inherit;
-    text-align: left;
-    text-decoration: none;
-    cursor: pointer;
-    transition: background-color 0.2s ease;
-  }
-
-  .member-link:hover {
-    background: #fff8e8;
-  }
-
-  .member-link:focus-visible {
-    outline: 2px solid #3d78d9;
-    outline-offset: -2px;
-  }
-
-  .avatar {
-    width: 44px;
-    height: 44px;
-    flex-shrink: 0;
-    border: 2px solid #cf9612;
-    border-radius: 50%;
-    object-fit: cover;
-  }
-
-  .avatar-fallback {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: #001a32;
-    color: #cf9612;
-    font-size: 18px;
-    font-weight: 800;
-  }
-
-  .member-info {
-    display: flex;
-    flex: 1;
-    min-width: 0;
-    flex-direction: column;
-    gap: 3px;
-  }
-
-  .member-name {
-    overflow: hidden;
-    color: #001a32;
-    font-size: 14px;
-    font-weight: 800;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .member-date {
-    color: #4a5c6e;
-    font-size: 12px;
-  }
-
-  .role-badge {
-    flex-shrink: 0;
-    padding: 4px 8px;
-    border-radius: 6px;
-    font-size: 10px;
-    font-weight: 800;
-  }
-
-  .role-owner {
-    background: #fff0c2;
-    color: #8e6207;
-  }
-
-  .role-admin {
-    background: #e8f1fd;
-    color: #224484;
-  }
-
-  .role-member {
-    background: #edf1f7;
-    color: #515151;
-  }
-
-  .empty-state {
-    margin: 0;
-    padding: 20px 16px;
-    border-radius: 16px;
-    background: #fffbfc;
-    color: #4a5c6e;
-    font-size: 14px;
-    text-align: center;
-  }
-</style>
+<Modal title="Remover {target?.name || 'esta pessoa'}?" bind:open={confirmOpen}>
+  <p class="text-body text-ink">
+    A pessoa deixa de ver o chat e as votações desta comunidade e recebe uma notificação. Ela pode
+    pedir para entrar de novo depois.
+  </p>
+  {#if errorMessage}
+    <p class="text-label font-bold text-red-700" role="alert">{errorMessage}</p>
+  {/if}
+  {#snippet footer()}
+    <Button variant="secondary" onclick={() => (confirmOpen = false)}>Cancelar</Button>
+    <Button variant="danger" loading={removing} onclick={removeMember}>Remover</Button>
+  {/snippet}
+</Modal>

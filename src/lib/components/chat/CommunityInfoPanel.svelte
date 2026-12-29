@@ -2,6 +2,10 @@
   import type { ComponentProps } from 'svelte';
   import { resolve } from '$app/paths';
   import CommunityJoinRequests from '#lib/components/community/CommunityJoinRequests.svelte';
+  import CommunityMembers, {
+    type CommunityMember
+  } from '#lib/components/community/CommunityMembers.svelte';
+  import CommunityLeave from '#lib/components/community/CommunityLeave.svelte';
   import ParticipationBadge from '#lib/components/ParticipationBadge.svelte';
   import CommunitySeal from '#lib/components/community/CommunitySeal.svelte';
   import RulesSummary from '#lib/components/community/RulesSummary.svelte';
@@ -17,10 +21,11 @@
     requests: ComponentProps<typeof CommunityJoinRequests>['initialRequests'];
     // null for who cannot see the chat; the panel only opens inside it.
     rules: Ruleset | null;
+    members: CommunityMember[];
     onClose: () => void;
   }
 
-  let { community, canConfigure, canManageJoinRequests, requests, rules, onClose }: Props =
+  let { community, canConfigure, canManageJoinRequests, requests, rules, members, onClose }: Props =
     $props();
 
   const createdAt = $derived(
@@ -100,8 +105,12 @@
   {/if}
 
   {#if canManageJoinRequests}
-    <div class="px-4 py-4">
+    <div class="border-b border-line px-4 py-4">
       <CommunityJoinRequests communityId={community.id} initialRequests={requests} />
     </div>
   {/if}
+
+  <CommunityMembers communityId={community.id} {members} />
+
+  <CommunityLeave communityId={community.id} communityName={community.name} />
 </aside>

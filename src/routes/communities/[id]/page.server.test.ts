@@ -123,17 +123,27 @@ beforeEach(() => {
   getCommunityMembers.mockResolvedValue({
     success: true,
     members: [
-      { id: 'owner-1', name: 'Owner' },
-      { id: 'member-1', name: null }
+      { id: 'member-1', name: null, avatarUrl: null, role: 'MEMBER', joinedAt: null },
+      { id: 'owner-1', name: 'Owner', avatarUrl: '/avatars/owner-1', role: 'OWNER', joinedAt: null }
     ]
   });
   getMyCommunityDrafts.mockResolvedValue([]);
 });
 
-function chatFor(userId: string) {
+function chatFor(userId: string, removable: { owner: boolean; member: boolean }) {
   return {
     userId,
     memberNames: { 'owner-1': 'Owner', 'member-1': 'Membro' },
+    members: [
+      {
+        id: 'owner-1',
+        name: 'Owner',
+        avatarUrl: '/avatars/owner-1',
+        role: 'OWNER',
+        removable: removable.owner
+      },
+      { id: 'member-1', name: null, avatarUrl: null, role: 'MEMBER', removable: removable.member }
+    ],
     conversations
   };
 }
@@ -153,7 +163,7 @@ describe('community details load', () => {
 
     expect(result).toEqual({
       community,
-      chat: chatFor(currentUser.id),
+      chat: chatFor(currentUser.id, { owner: false, member: true }),
       myDrafts: [],
       proposals: [],
       openVote: null,
@@ -175,7 +185,7 @@ describe('community details load', () => {
 
     expect(result).toEqual({
       community,
-      chat: chatFor(member.id),
+      chat: chatFor(member.id, { owner: false, member: false }),
       myDrafts: [],
       proposals: [],
       openVote: null,

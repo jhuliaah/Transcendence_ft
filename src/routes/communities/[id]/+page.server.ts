@@ -27,7 +27,27 @@ import { idSchema } from '../../../lib/schemas/id';
 import { getPrisma } from '../../../lib/server/db';
 import { getCurrentRuleset } from '../../../lib/server/services/current-ruleset';
 import { getOpenVotePreview } from '../../../lib/server/services/vote-previews';
+import {
+  canManageMember,
+  type CommunityRole
+} from '../../../lib/server/permissions/community-permissions';
 import type { Ruleset } from '../../../lib/governance/ruleset';
+
+type CommunityMemberView = {
+  id: string;
+  name: string | null;
+  avatarUrl: string | null;
+  role: CommunityRole;
+  removable: boolean;
+};
+
+const ROLE_ORDER: Record<CommunityRole, number> = { OWNER: 0, ADMIN: 1, MEMBER: 2 };
+
+function byRoleThenName(a: CommunityMemberView, b: CommunityMemberView): number {
+  return (
+    ROLE_ORDER[a.role] - ROLE_ORDER[b.role] || (a.name ?? '').localeCompare(b.name ?? '', 'pt-BR')
+  );
+}
 
 type PendingJoinRequests = Extract<
   Awaited<ReturnType<typeof getPendingCommunityJoinRequests>>,
@@ -77,6 +97,7 @@ export const load: PageServerLoad = async ({ params, locals, depends }) => {
   let chat: {
     userId: string;
     memberNames: Record<string, string>;
+    members: CommunityMemberView[];
     conversations: Awaited<ReturnType<typeof listChatConversations>>;
   } | null = null;
 
@@ -106,11 +127,23 @@ export const load: PageServerLoad = async ({ params, locals, depends }) => {
     rules = ruleset;
 
     if (members.success) {
+      const viewerId = locals.user.id;
+      const viewerRole = participation.role;
+
       chat = {
-        userId: locals.user.id,
+        userId: viewerId,
         memberNames: Object.fromEntries(
           members.members.map((member) => [member.id, member.name ?? 'Membro'])
         ),
+        members: members.members
+          .map((member) => ({
+            id: member.id,
+            name: member.name,
+            avatarUrl: member.avatarUrl,
+            role: member.role,
+            removable: member.id !== viewerId && canManageMember(viewerRole, member.role)
+          }))
+          .sort(byRoleThenName),
         conversations
       };
     }
