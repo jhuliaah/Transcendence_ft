@@ -21,8 +21,9 @@ TEST_DATABASE_URL := postgresql://test:test@localhost:5434/transcendence_test?sc
 help: ## List available commands
 	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z0-9_-]+:.*##/ {printf "  make %-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
-install: ## Install dependencies from package-lock.json
+install: ## Install dependencies from package-lock.json and generate Prisma Client
 	$(NPM) ci
+	npx prisma generate
 
 dev: dev-db ## Prepare test database and start Vite development server
 	DATABASE_URL='$(TEST_DATABASE_URL)' $(NPM) run dev

@@ -120,6 +120,26 @@ test.describe('UI audit E2E', () => {
         select: { id: true }
       });
 
+      const running = await prisma.project.create({
+        data: {
+          communityId: community.id,
+          authorId: memberId,
+          title: 'Projeto em execução da auditoria',
+          description: 'Projeto usado para abrir a tela de participação.',
+          status: 'EXECUTION',
+          tasks: {
+            create: {
+              title: 'Tarefa',
+              description: 'Trabalho',
+              stack: 'Node',
+              capacity: 2,
+              percent: 100
+            }
+          }
+        },
+        select: { id: true }
+      });
+
       const [userAId, userBId] = [memberId, friend.id].sort();
       await prisma.friendship.create({
         data: { userAId, userBId, requesterId: friend.id }
@@ -133,6 +153,9 @@ test.describe('UI audit E2E', () => {
         '/communities/new',
         `/communities/${community.id}`,
         `/communities/${community.id}/settings`,
+        `/communities/${community.id}/regras`,
+        `/communities/${community.id}/eventos`,
+        `/communities/${community.id}/projects/${running.id}`,
         `/communities/${community.id}/projects/new`,
         `/communities/${community.id}/projects/${project.id}/edit`,
         `/communities/${community.id}/projects/${project.id}/tasks`,
