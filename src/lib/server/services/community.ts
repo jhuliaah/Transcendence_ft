@@ -3,6 +3,7 @@ import { createCommunitySchema } from '../../schemas/community';
 import { RULES_KIND } from '../../governance/events';
 import { DEFAULT_RULESET, rulesetSchema } from '../../governance/ruleset';
 import { ARENIUM_USER_ID } from '../system-user';
+import { isPublicNameTaken } from './community-name';
 
 export type CreateCommunityResult =
   | {
@@ -14,7 +15,7 @@ export type CreateCommunityResult =
     }
   | {
       success: false;
-      reason: 'INVALID_INPUT';
+      reason: 'INVALID_INPUT' | 'NAME_TAKEN';
     };
 
 // Creates the community and its first rules (event 4100, version 1) in one transaction, so a
@@ -32,6 +33,10 @@ export async function createCommunity(
   }
 
   const community = await getPrisma().$transaction(async (tx) => {
+    if (parsed.data.visibility === 'PUBLIC' && (await isPublicNameTaken(tx, parsed.data.name))) {
+      return null;
+    }
+
     const created = await tx.community.create({
       data: {
         name: parsed.data.name,
@@ -65,6 +70,10 @@ export async function createCommunity(
 
     return created;
   });
+
+  if (!community) {
+    return { success: false, reason: 'NAME_TAKEN' };
+  }
 
   return {
     success: true,

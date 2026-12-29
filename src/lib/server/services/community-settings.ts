@@ -2,6 +2,7 @@ import { Prisma } from '../generated/prisma/client';
 import { getPrisma } from '../db';
 import { updateCommunitySettingsSchema } from '../../schemas/community';
 import { lockCommunity } from './community-lifecycle';
+import { isPublicNameTaken } from './community-name';
 import { createNotifications } from './notification';
 
 export type CommunitySettings = {
@@ -22,7 +23,7 @@ const settingsSelect = {
 
 export type UpdateCommunitySettingsResult =
   | { success: true; community: CommunitySettings }
-  | { success: false; reason: 'INVALID_INPUT' | 'COMMUNITY_NOT_FOUND' };
+  | { success: false; reason: 'INVALID_INPUT' | 'COMMUNITY_NOT_FOUND' | 'NAME_TAKEN' };
 
 export async function getCommunitySettings(communityId: string): Promise<CommunitySettings | null> {
   return getPrisma().community.findFirst({
@@ -77,6 +78,10 @@ export async function updateCommunitySettings(
 
       if (!hasChanges) {
         return { success: true, community: current };
+      }
+
+      if (data.visibility === 'PUBLIC' && (await isPublicNameTaken(tx, data.name, communityId))) {
+        return { success: false, reason: 'NAME_TAKEN' };
       }
 
       const updatedCommunity = await tx.community.update({

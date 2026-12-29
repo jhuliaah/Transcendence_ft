@@ -6,6 +6,7 @@ import {
   getCommunitySettings,
   updateCommunitySettings
 } from '../../../../lib/server/services/community-settings';
+import { PUBLIC_NAME_TAKEN_MESSAGE } from '../../../../lib/server/services/community-name';
 
 export const load: PageServerLoad = async ({ params, locals }) => {
   if (!locals.user) {
@@ -81,6 +82,14 @@ export const actions: Actions = {
     if (!result.success) {
       if (result.reason === 'COMMUNITY_NOT_FOUND') {
         error(404, 'Comunidade não encontrada');
+      }
+
+      if (result.reason === 'NAME_TAKEN') {
+        return fail(400, {
+          success: false,
+          errors: { name: [PUBLIC_NAME_TAKEN_MESSAGE] } as Record<string, string[] | undefined>,
+          values
+        });
       }
 
       return fail(400, {
