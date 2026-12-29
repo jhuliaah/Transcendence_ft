@@ -38,15 +38,15 @@ Status reflects the current repository and documentation. “Not verified” mea
 
 ### Mandatory technical requirements
 
-| Requirement                                                         | Status                | Assessment                                                                                                                                                   |
-| ------------------------------------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Clear, responsive, accessible frontend across devices               | Implemented           | Checked with axe-core (WCAG 2.1 AA) and keyboard at 360, 768 and 1280 px: no violations or overflow; see [Frontend audit](#frontend-audit).                  |
-| Use a CSS framework or styling solution                             | Implemented           | The application uses Tailwind CSS.                                                                                                                           |
-| Keep credentials in a Git-ignored `.env` and provide `.env.example` | Implemented           | `.env` is ignored, `.env.example` is tracked, and Compose reads credentials from environment variables.                                                      |
-| Clear database schema with well-defined relations                   | Implemented           | The Prisma schema defines users, sessions, OAuth accounts, communities, memberships, and community invitations with relations and constraints.               |
-| Secure basic sign-up and login with salted, hashed passwords        | Implemented           | Email/password authentication uses Argon2id password hashes and server-side sessions.                                                                        |
-| Validate all forms and user input in both frontend and backend      | Implemented           | Every form action and endpoint validates on the server; the pages repeat the limits in HTML. See [Input validation](#input-validation).                      |
-| Use HTTPS for connections to the backend                            | Partially implemented | The Compose deployment routes browser traffic through HTTPS in Nginx; local development uses HTTP, so HTTPS is not enforced in every documented environment. |
+| Requirement                                                         | Status      | Assessment                                                                                                                                     |
+| ------------------------------------------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Clear, responsive, accessible frontend across devices               | Implemented | Checked with axe-core (WCAG 2.1 AA) and keyboard at 360, 768 and 1280 px: no violations or overflow; see [Frontend audit](#frontend-audit).    |
+| Use a CSS framework or styling solution                             | Implemented | The application uses Tailwind CSS.                                                                                                             |
+| Keep credentials in a Git-ignored `.env` and provide `.env.example` | Implemented | `.env` is ignored, `.env.example` is tracked, and Compose reads credentials from environment variables.                                        |
+| Clear database schema with well-defined relations                   | Implemented | The Prisma schema defines users, sessions, OAuth accounts, communities, memberships, and community invitations with relations and constraints. |
+| Secure basic sign-up and login with salted, hashed passwords        | Implemented | Email/password authentication uses Argon2id password hashes and server-side sessions.                                                          |
+| Validate all forms and user input in both frontend and backend      | Implemented | Every form action and endpoint validates on the server; the pages repeat the limits in HTML. See [Input validation](#input-validation).        |
+| Use HTTPS for connections to the backend                            | Implemented | The deployment serves the application only over HTTPS through Nginx, chat included. See [HTTPS](#https).                                       |
 
 ### Minimum module points
 
@@ -109,11 +109,43 @@ cp .env.example .env
 make compose-up
 ```
 
-The application will be available at `https://localhost:4443` (set `HTTPS_PORT` to use another port; port 443 needs root on the 42 machines). Nginx generates a self-signed certificate for development, so the browser may show a security warning. Stop the services without removing database data with:
+The application will be available at `https://localhost:4443` (set `HTTPS_PORT` to use another port; port 443 needs root on the 42 machines). Nginx uses a self-signed certificate, so the browser shows a security warning (see [HTTPS](#https)). Stop the services without removing database data with:
 
 ```sh
 make compose-down
 ```
+
+### HTTPS
+
+The project runs in two ways, and only the deployment is meant to be used over a network:
+
+| Environment                    | Address                  | Protocol between browser and backend |
+| ------------------------------ | ------------------------ | ------------------------------------ |
+| Deployment (`make compose-up`) | `https://localhost:4443` | HTTPS, and `wss` for the chat        |
+| Development (`make dev`)       | `http://localhost:5173`  | HTTP, on purpose, on your machine    |
+
+In the deployment the traffic goes this way:
+
+```
+browser --HTTPS / wss--> Nginx (only published port) --HTTP / ws--> app:3000 --> PostgreSQL
+```
+
+- **Entry point:** Nginx is the only service that publishes a port (`HTTPS_PORT`, 4443 by default).
+  The application and the database are reachable only inside the Compose network, where the
+  connections are not encrypted.
+- **Certificate:** self-signed, `CN=localhost`, RSA 2048, valid for 365 days. It is generated by
+  `nginx/Dockerfile` when the image is built, so no key is stored in the repository. No certificate
+  authority signed it, which is why the browser asks you to accept it. To create a new one, rebuild
+  the image with `docker compose build --no-cache nginx`.
+- **TLS versions:** 1.2 and 1.3. TLS 1.0 and 1.1 are refused.
+- **Plain HTTP:** port 80 is not published, and an `http://` request sent to the HTTPS port gets a
+  `400 Bad Request` from Nginx. There is no redirect.
+- **Proxy headers:** Nginx forwards `Host`, `X-Real-IP`, `X-Forwarded-For` and
+  `X-Forwarded-Proto: https`, and upgrades the connection for `/ws`. It does not send
+  `Strict-Transport-Security`, which would also affect the HTTP development server on `localhost`.
+- **Cookies:** the session cookie and the temporary Google sign-in cookies are `HttpOnly`,
+  `Secure` in production and `SameSite=Lax`.
+- **Origin check:** form submissions and the chat connection from another origin are refused.
 
 ### Useful commands
 
