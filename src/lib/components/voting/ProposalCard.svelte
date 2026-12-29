@@ -74,27 +74,32 @@
     {proposal?.title ?? 'Projeto em votação'}
   </h2>
   <p class="text-label text-gray-600">Proposto por {authorName}</p>
-  {#if proposal?.type === 'project' && view?.status === 'APPROVED'}
-    <!-- Approved: the tasks, the execution and who takes part live on the project page. -->
-    <a
-      href={resolve('/communities/[id]/projects/[projectId]', {
-        id: communityId,
-        projectId: proposal.projectId
-      })}
-      class="mt-1 inline-flex min-h-11 items-center text-[15px] font-bold text-blue-800 underline underline-offset-[3px]"
-    >
-      Abrir projeto
-    </a>
-  {/if}
-  {#if onReply}
-    <button
-      type="button"
-      data-testid="reply-to-proposal"
-      class="min-h-11 text-[15px] font-bold text-blue-800 underline underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
-      onclick={() => onReply(eventId, proposal?.title ?? 'Projeto em votação')}
-    >
-      Responder
-    </button>
+  {#if (proposal?.type === 'project' && view?.status === 'APPROVED') || onReply}
+    <div class="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2">
+      {#if proposal?.type === 'project' && view?.status === 'APPROVED'}
+        <!-- Approved: the tasks, the execution and who takes part live on the project page. -->
+        <Button
+          variant="secondary"
+          size="sm"
+          href={resolve('/communities/[id]/projects/[projectId]', {
+            id: communityId,
+            projectId: proposal.projectId
+          })}
+        >
+          Abrir projeto
+        </Button>
+      {/if}
+      {#if onReply}
+        <button
+          type="button"
+          data-testid="reply-to-proposal"
+          class="min-h-11 text-[15px] font-bold text-blue-800 underline underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
+          onclick={() => onReply(eventId, proposal?.title ?? 'Projeto em votação')}
+        >
+          Responder
+        </button>
+      {/if}
+    </div>
   {/if}
 
   {#if proposal}
