@@ -121,12 +121,15 @@ export function requestTaskParticipation(taskId: string, userId: string, communi
       update: { status: 'PENDING' }
     });
 
-    await notifyUsers(tx, [task.project.authorId], {
-      communityId: task.project.communityId,
-      type: 'TASK_PARTICIPATION_REQUESTED',
-      title: 'Pedido para participar de uma tarefa',
-      message: `Há um novo pedido para a tarefa "${task.title}".`
-    });
+    // The author may work on the project too, and needs no notice about what they just did.
+    if (task.project.authorId !== userId) {
+      await notifyUsers(tx, [task.project.authorId], {
+        communityId: task.project.communityId,
+        type: 'TASK_PARTICIPATION_REQUESTED',
+        title: 'Pedido para participar de uma tarefa',
+        message: `Há um novo pedido para a tarefa "${task.title}".`
+      });
+    }
 
     return { success: true, status: 'PENDING' };
   });
@@ -170,12 +173,14 @@ export function decideTaskParticipation(
       data: { status }
     });
 
-    await notifyUsers(tx, [participantId], {
-      communityId: task.project.communityId,
-      type: accept ? 'TASK_PARTICIPATION_ACCEPTED' : 'TASK_PARTICIPATION_REFUSED',
-      title: accept ? 'Participação aceita' : 'Participação recusada',
-      message: `Seu pedido para a tarefa "${task.title}" foi ${accept ? 'aceito' : 'recusado'}.`
-    });
+    if (participantId !== authorId) {
+      await notifyUsers(tx, [participantId], {
+        communityId: task.project.communityId,
+        type: accept ? 'TASK_PARTICIPATION_ACCEPTED' : 'TASK_PARTICIPATION_REFUSED',
+        title: accept ? 'Participação aceita' : 'Participação recusada',
+        message: `Seu pedido para a tarefa "${task.title}" foi ${accept ? 'aceito' : 'recusado'}.`
+      });
+    }
 
     return { success: true, status };
   });
