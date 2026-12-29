@@ -1,4 +1,9 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+async function openShowcase(page: Page) {
+  await page.goto('/design');
+  await expect(page.getByRole('main')).toHaveAttribute('data-hydrated', 'true');
+}
 
 test.describe('Design system E2E', () => {
   test('renders the showcase without console errors', async ({ page }) => {
@@ -16,7 +21,7 @@ test.describe('Design system E2E', () => {
   });
 
   test('opens the modal and closes it with Escape', async ({ page }) => {
-    await page.goto('/design');
+    await openShowcase(page);
 
     await page.getByRole('button', { name: 'Abrir modal' }).click();
     const dialog = page.getByRole('dialog', { name: 'Crie sua comunidade' });
@@ -30,7 +35,7 @@ test.describe('Design system E2E', () => {
   });
 
   test('changes the segmented control with the keyboard', async ({ page }) => {
-    await page.goto('/design');
+    await openShowcase(page);
 
     await page.getByRole('radio', { name: 'Minhas' }).focus();
     await page.keyboard.press('ArrowRight');

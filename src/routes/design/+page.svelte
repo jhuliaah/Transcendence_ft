@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { resolve } from '$app/paths';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Avatar from '#lib/components/ui/Avatar.svelte';
@@ -22,6 +23,7 @@
   import { iconNames } from '#lib/design/icons.ts';
   import { colorGroups, radii, typeScale } from '#lib/design/tokens.ts';
 
+  let hydrated = $state(false);
   let modalOpen = $state(false);
   let tab = $state('mine');
   let notifications = $state(true);
@@ -41,6 +43,10 @@
     { id: 'feedback', label: 'Feedback' },
     { id: 'estrutura', label: 'Estrutura' }
   ];
+
+  onMount(() => {
+    hydrated = true;
+  });
 </script>
 
 <svelte:head>
@@ -48,7 +54,7 @@
   <meta name="description" content="Cores, tipografia, ícones e componentes do Arenium." />
 </svelte:head>
 
-<main class="pb-16 text-navy-900">
+<main class="pb-16 text-navy-900" data-hydrated={hydrated ? 'true' : 'false'}>
   <div class="mx-auto flex max-w-page flex-col gap-10 px-5 py-10 md:px-6">
     <header class="flex flex-col gap-3">
       <p class="text-label font-extrabold tracking-wide text-gold-800 uppercase">Arenium</p>
