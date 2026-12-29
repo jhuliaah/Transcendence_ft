@@ -6,6 +6,7 @@
   import Badge, { type BadgeTone } from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import Modal from '#lib/components/ui/Modal.svelte';
+  import CommunityInvite from './CommunityInvite.svelte';
 
   export type CommunityMember = {
     id: string;
@@ -17,10 +18,12 @@
 
   interface Props {
     communityId: string;
+    communityName: string;
+    canInvite: boolean;
     members: CommunityMember[];
   }
 
-  let { communityId, members }: Props = $props();
+  let { communityId, communityName, canInvite, members }: Props = $props();
 
   const roles: Record<CommunityMember['role'], { label: string; tone: BadgeTone }> = {
     OWNER: { label: 'Proprietário', tone: 'warning' },
@@ -71,9 +74,14 @@
 </script>
 
 <section aria-labelledby="members-title" class="border-b border-line px-5 py-4">
-  <h3 id="members-title" class="text-meta font-bold text-gray-500 uppercase">
-    Membros ({members.length})
-  </h3>
+  <div class="flex items-center justify-between gap-3">
+    <h3 id="members-title" class="text-meta font-bold text-gray-500 uppercase">
+      Membros ({members.length})
+    </h3>
+    {#if canInvite}
+      <CommunityInvite {communityId} {communityName} />
+    {/if}
+  </div>
 
   <ul class="mt-2 flex flex-col">
     {#each members as member (member.id)}
