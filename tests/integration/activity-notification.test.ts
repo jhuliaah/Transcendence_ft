@@ -3,6 +3,8 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { getPrisma } from '../../src/lib/server/db';
 import { createCommunity } from '../../src/lib/server/services/community';
+import { leaveCommunity } from '../../src/lib/server/services/community-leave';
+import { removeCommunityMember } from '../../src/lib/server/services/community-member-removal';
 import {
   createProject,
   startProjectExecution,
@@ -165,5 +167,51 @@ describe('activity notifications', () => {
     await updateProject(projectId, aId, { title: 'Outro', description: 'Descrição' });
 
     expect(await received()).toEqual({ author: [], a: [], b: [] });
+  });
+
+  // One task, with the project already running: the voting that leads here is tested above.
+  async function taskInExecution() {
+    const projectId = await createDraft();
+    const added = await addProjectTask(projectId, authorId, { ...TASK, percent: '100' });
+    if (!added.success) throw new Error(added.reason);
+    await prisma.project.update({ where: { id: projectId }, data: { status: 'EXECUTION' } });
+    await received();
+    return added.task.id;
+  }
+
+  it('stops telling an author who was removed from the community', async () => {
+    const created = await createProject({ title: 'Da Ana', description: 'D' }, communityId, aId);
+    if (!created.success) throw new Error(created.reason);
+    const projectId = created.project.id;
+    await addProjectTask(projectId, aId, { ...TASK, percent: '100' });
+    await submitProject(projectId, aId);
+    const { id: proposalId } = await prisma.proposal.findUniqueOrThrow({ where: { projectId } });
+    await removeCommunityMember({ communityId, actorId: authorId, targetUserId: aId });
+    await received();
+
+    expect((await castVote(proposalId, bId, { choice: 'yes' })).success).toBe(true);
+    expect((await received()).a).toEqual([]);
+  });
+
+  it('does not tell the author about their own participation', async () => {
+    const taskId = await taskInExecution();
+
+    await requestTaskParticipation(taskId, authorId);
+    await decideTaskParticipation(taskId, authorId, authorId, true);
+
+    expect(await received()).toEqual({ author: [], a: [], b: [] });
+  });
+
+  it.each(['leaves', 'is removed'])('tells the author when who %s frees a place', async (how) => {
+    const taskId = await taskInExecution();
+    await requestTaskParticipation(taskId, aId);
+    await decideTaskParticipation(taskId, aId, authorId, true);
+    await received();
+
+    if (how === 'leaves') await leaveCommunity(communityId, aId);
+    else await removeCommunityMember({ communityId, actorId: authorId, targetUserId: aId });
+
+    const { author } = await received();
+    expect(author.filter((type) => type === 'TASK_PARTICIPATION_LEFT')).toHaveLength(1);
   });
 });
