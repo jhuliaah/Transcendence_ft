@@ -6,16 +6,18 @@
   import Button from '#lib/components/ui/Button.svelte';
   import OpenVoteCard from '#lib/components/voting/OpenVoteCard.svelte';
   import { returnQuery } from '#lib/return-path.ts';
+  import type { VotePreview } from '#lib/voting/preview.ts';
   import type { CommunityDetails } from '#lib/types/community.ts';
   import CommunitySeal from './CommunitySeal.svelte';
 
   interface Props {
     community: CommunityDetails;
+    openVote: VotePreview | null;
     isAuthenticated: boolean;
     message?: string;
   }
 
-  let { community, isAuthenticated, message }: Props = $props();
+  let { community, openVote, isAuthenticated, message }: Props = $props();
 
   let sending = $state(false);
 
@@ -122,7 +124,11 @@
           {/if}
         </p>
       </div>
-      <div class="min-w-0 flex-[1_1_360px] max-sm:basis-full"><OpenVoteCard /></div>
+      {#if openVote}
+        <div class="min-w-0 flex-[1_1_360px] max-sm:basis-full">
+          <OpenVoteCard vote={openVote} />
+        </div>
+      {/if}
     </div>
   </div>
 </main>

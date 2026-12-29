@@ -1,21 +1,31 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { communityCreate, communityFindUnique } = vi.hoisted(() => ({
+const { communityCreate, communityFindUnique, eventCreate } = vi.hoisted(() => ({
   communityCreate: vi.fn(),
-  communityFindUnique: vi.fn()
+  communityFindUnique: vi.fn(),
+  eventCreate: vi.fn()
 }));
 
-vi.mock('../db', () => ({
-  getPrisma: () => ({
-    community: {
-      create: communityCreate,
-      findUnique: communityFindUnique,
-      findFirst: communityFindUnique
-    }
-  })
-}));
+vi.mock('../db', () => {
+  // The transaction client: the same fake tables, so the test sees what was written inside.
+  const tx = { community: { create: communityCreate }, event: { create: eventCreate } };
+
+  return {
+    getPrisma: () => ({
+      $transaction: (run: (client: typeof tx) => unknown) => run(tx),
+      community: {
+        create: communityCreate,
+        findUnique: communityFindUnique,
+        findFirst: communityFindUnique
+      }
+    })
+  };
+});
 
 import { createCommunity, getCommunityMembers } from './community';
+import { RULES_KIND } from '../../governance/events';
+import { DEFAULT_RULESET } from '../../governance/ruleset';
+import { ARENIUM_USER_ID } from '../system-user';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -66,6 +76,38 @@ describe('createCommunity', () => {
         name: true
       }
     });
+  });
+
+  it('writes the first rules, signed by the system, in the same transaction', async () => {
+    communityCreate.mockResolvedValue({ id: 'community-1', name: 'My Community' });
+
+    await createCommunity(
+      { name: 'My Community', visibility: 'PUBLIC', joinPolicy: 'OPEN' },
+      'user-1',
+      { ...DEFAULT_RULESET, quorumPercent: 70 }
+    );
+
+    expect(eventCreate).toHaveBeenCalledWith({
+      data: {
+        communityId: 'community-1',
+        authorId: ARENIUM_USER_ID,
+        kind: RULES_KIND,
+        tags: [['h', 'community-1']],
+        content: JSON.stringify({ ...DEFAULT_RULESET, quorumPercent: 70 })
+      }
+    });
+  });
+
+  it('refuses invalid rules without writing anything', async () => {
+    const result = await createCommunity(
+      { name: 'My Community', visibility: 'PUBLIC', joinPolicy: 'OPEN' },
+      'user-1',
+      { ...DEFAULT_RULESET, quorumPercent: 0 }
+    );
+
+    expect(result).toEqual({ success: false, reason: 'INVALID_INPUT' });
+    expect(communityCreate).not.toHaveBeenCalled();
+    expect(eventCreate).not.toHaveBeenCalled();
   });
 
   it('stores an empty description as null', async () => {

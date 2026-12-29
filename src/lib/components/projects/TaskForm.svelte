@@ -28,12 +28,20 @@
   let capacity = $state('');
   let percent = $state('');
 
+  // Page data is replaced every few seconds (see live-data.ts) and `initial` comes in as a new
+  // object each time. Strings keep the fields from being reset while the values stay the same.
+  const initialTitle = $derived(initial?.title ?? '');
+  const initialDescription = $derived(initial?.description ?? '');
+  const initialStack = $derived(initial?.stack ?? '');
+  const initialCapacity = $derived(initial?.capacity ?? '');
+  const initialPercent = $derived(initial?.percent ?? '');
+
   $effect(() => {
-    title = initial?.title ?? '';
-    description = initial?.description ?? '';
-    stack = initial?.stack ?? '';
-    capacity = initial?.capacity ?? '';
-    percent = initial?.percent ?? '';
+    title = initialTitle;
+    description = initialDescription;
+    stack = initialStack;
+    capacity = initialCapacity;
+    percent = initialPercent;
   });
 </script>
 

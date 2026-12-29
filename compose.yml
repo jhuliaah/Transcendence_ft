@@ -2,7 +2,7 @@ services:
   nginx:
     build: ./nginx
     ports:
-      - '443:443'
+      - '${HTTPS_PORT:-4443}:443'
     depends_on:
       app:
         condition: service_healthy
@@ -17,8 +17,9 @@ services:
       DATABASE_URL: ${DATABASE_URL}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
-      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-https://localhost/login/google/callback}
-      CHAT_ALLOWED_ORIGINS: ${CHAT_ALLOWED_ORIGINS:-https://localhost}
+      # Empty: Google login and the chat use ORIGIN (<ORIGIN>/login/google/callback).
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-}
+      ORIGIN: ${ORIGIN:-https://localhost:${HTTPS_PORT:-4443}}
     depends_on:
       db-migrate:
         condition: service_completed_successfully
