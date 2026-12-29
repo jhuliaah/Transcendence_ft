@@ -32,6 +32,8 @@ vi.mock('../db', () => ({
   getPrisma: () => ({ $transaction: transaction })
 }));
 vi.mock('./community-lifecycle', () => ({ lockCommunity, lockMembership: vi.fn() }));
+// The notices have their own integration tests.
+vi.mock('./activity-notification', () => ({ notifyMembers: vi.fn(), notifyUsers: vi.fn() }));
 vi.mock('./community-event', () => ({ recordCommunityEvent }));
 vi.mock('./current-ruleset', () => ({ getCurrentRuleset }));
 vi.mock('./proposal', async (importOriginal) => ({

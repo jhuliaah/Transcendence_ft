@@ -2,6 +2,7 @@ import { getPrisma } from '../db';
 import type { Prisma } from '../generated/prisma/client';
 import { lockCommunity, lockMembership } from './community-lifecycle';
 import { lockProject } from './project';
+import { notifyUsers } from './activity-notification';
 
 export type ParticipationFailureReason =
   | 'TASK_NOT_FOUND'
@@ -20,6 +21,7 @@ export type ParticipationResult =
 
 type LockedTask = {
   id: string;
+  title: string;
   capacity: number;
   project: { id: string; communityId: string; authorId: string };
 };
@@ -47,6 +49,7 @@ async function withTaskInExecution(
         where: { id: taskId },
         select: {
           id: true,
+          title: true,
           capacity: true,
           project: { select: { id: true, communityId: true, authorId: true } }
         }
@@ -118,6 +121,13 @@ export function requestTaskParticipation(taskId: string, userId: string, communi
       update: { status: 'PENDING' }
     });
 
+    await notifyUsers(tx, [task.project.authorId], {
+      communityId: task.project.communityId,
+      type: 'TASK_PARTICIPATION_REQUESTED',
+      title: 'Pedido para participar de uma tarefa',
+      message: `Há um novo pedido para a tarefa "${task.title}".`
+    });
+
     return { success: true, status: 'PENDING' };
   });
 }
@@ -160,6 +170,13 @@ export function decideTaskParticipation(
       data: { status }
     });
 
+    await notifyUsers(tx, [participantId], {
+      communityId: task.project.communityId,
+      type: accept ? 'TASK_PARTICIPATION_ACCEPTED' : 'TASK_PARTICIPATION_REFUSED',
+      title: accept ? 'Participação aceita' : 'Participação recusada',
+      message: `Seu pedido para a tarefa "${task.title}" foi ${accept ? 'aceito' : 'recusado'}.`
+    });
+
     return { success: true, status };
   });
 }
@@ -167,13 +184,22 @@ export function decideTaskParticipation(
 // Who participates, or still waits for an answer, leaves without asking anyone. Nobody can
 // take another person out of a task.
 export function leaveTask(taskId: string, userId: string, communityId?: string) {
-  return withTaskInExecution(taskId, userId, communityId, async (tx) => {
+  return withTaskInExecution(taskId, userId, communityId, async (tx, task) => {
     const updated = await tx.taskParticipation.updateMany({
       where: { taskId, userId, status: { in: ['PENDING', 'ACCEPTED'] } },
       data: { status: 'LEFT' }
     });
 
     if (updated.count === 0) return { success: false, reason: 'NOT_PARTICIPATING' };
+
+    if (task.project.authorId !== userId) {
+      await notifyUsers(tx, [task.project.authorId], {
+        communityId: task.project.communityId,
+        type: 'TASK_PARTICIPATION_LEFT',
+        title: 'Saída de uma tarefa',
+        message: `Uma pessoa saiu da tarefa "${task.title}".`
+      });
+    }
 
     return { success: true, status: 'LEFT' };
   });
