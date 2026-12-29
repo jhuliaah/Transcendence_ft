@@ -121,9 +121,15 @@
   <CommunityMembers
     communityId={community.id}
     communityName={community.name}
+    visibility={community.visibility}
     canInvite={canManageJoinRequests}
     {members}
   />
 
-  <CommunityLeave communityId={community.id} communityName={community.name} />
+  <CommunityLeave
+    communityId={community.id}
+    communityName={community.name}
+    visibility={community.visibility}
+    joinPolicy={community.joinPolicy}
+  />
 </aside>

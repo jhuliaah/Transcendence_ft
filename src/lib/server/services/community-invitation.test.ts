@@ -491,7 +491,8 @@ describe('acceptCommunityInvitation', () => {
       data: {
         role: 'MEMBER',
         status: 'ACTIVE',
-        joinedAt: expect.any(Date)
+        joinedAt: expect.any(Date),
+        removedAt: null
       }
     });
 

@@ -19,11 +19,12 @@
   interface Props {
     communityId: string;
     communityName: string;
+    visibility: 'PUBLIC' | 'PRIVATE';
     canInvite: boolean;
     members: CommunityMember[];
   }
 
-  let { communityId, communityName, canInvite, members }: Props = $props();
+  let { communityId, communityName, visibility, canInvite, members }: Props = $props();
 
   const roles: Record<CommunityMember['role'], { label: string; tone: BadgeTone }> = {
     OWNER: { label: 'Proprietário', tone: 'warning' },
@@ -114,8 +115,11 @@
 
 <Modal title="Remover {target?.name || 'esta pessoa'}?" bind:open={confirmOpen}>
   <p class="text-body text-ink">
-    A pessoa deixa de ver o chat e as votações desta comunidade e recebe uma notificação. Ela pode
-    pedir para entrar de novo depois.
+    A pessoa deixa de ver o chat e as votações desta comunidade, sai das tarefas em que participa e
+    recebe uma notificação.
+    {visibility === 'PRIVATE'
+      ? 'Ela só volta com um novo convite.'
+      : 'Ela pode pedir para voltar, mas só entra se alguém que administra a comunidade aceitar.'}
   </p>
   {#if errorMessage}
     <p class="text-label font-bold text-red-700" role="alert">{errorMessage}</p>

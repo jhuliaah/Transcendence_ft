@@ -53,7 +53,7 @@ describe('public community page', () => {
     ['NONE', 'OPEN', ['Participar da comunidade']],
     ['NONE', 'APPROVAL', ['Pedir para participar']],
     ['REJECTED', 'APPROVAL', ['Pedir para participar']],
-    ['REMOVED', 'OPEN', ['Participar da comunidade']],
+    ['REMOVED', 'OPEN', ['Pedir para participar']],
     ['PENDING_REQUEST', 'APPROVAL', ['Cancelar pedido']],
     ['INVITED', 'APPROVAL', ['Aceitar convite', 'Recusar convite']]
   ] as const)('offers to a %s person in an %s community: %j', (status, joinPolicy, labels) => {

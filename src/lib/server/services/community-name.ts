@@ -11,15 +11,17 @@ export async function isPublicNameTaken(
     SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${`public-community-name:${name.toLowerCase()}`}, 0))
   `;
 
-  const existing = await tx.community.findFirst({
-    where: {
-      visibility: 'PUBLIC',
-      deletedAt: null,
-      name: { equals: name, mode: 'insensitive' },
-      ...(exceptCommunityId && { id: { not: exceptCommunityId } })
-    },
-    select: { id: true }
-  });
+  // Compared with lower() and not with Prisma's insensitive `equals`: that one becomes an ILIKE,
+  // where `_`, `%` and `\` in a name work as wildcards.
+  const existing = await tx.$queryRaw<Array<{ id: string }>>`
+    SELECT id
+    FROM "Community"
+    WHERE visibility = 'PUBLIC'
+      AND "deletedAt" IS NULL
+      AND lower(name) = lower(${name})
+      AND id <> ${exceptCommunityId ?? ''}
+    LIMIT 1
+  `;
 
-  return existing !== null;
+  return existing.length > 0;
 }

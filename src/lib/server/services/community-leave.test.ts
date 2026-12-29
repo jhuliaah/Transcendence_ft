@@ -47,6 +47,8 @@ vi.mock('./notification', () => ({
   createNotifications
 }));
 
+vi.mock('./task-release', () => ({ releaseCommunityTasks: vi.fn() }));
+
 import { leaveCommunity } from './community-leave';
 
 const membership = {

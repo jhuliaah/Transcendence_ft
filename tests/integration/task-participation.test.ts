@@ -3,6 +3,8 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { getPrisma } from '../../src/lib/server/db';
 import { createCommunity } from '../../src/lib/server/services/community';
+import { leaveCommunity } from '../../src/lib/server/services/community-leave';
+import { removeCommunityMember } from '../../src/lib/server/services/community-member-removal';
 import { startProjectExecution } from '../../src/lib/server/services/project';
 import {
   decideTaskParticipation,
@@ -268,6 +270,27 @@ describe('the project page', () => {
     });
     expect(await startProjectExecution(projectId, authorId, communityId)).toMatchObject({
       success: true
+    });
+  });
+});
+
+describe('leaving the community', () => {
+  it.each(['leaves', 'is removed'])('frees the place of who %s', async (how) => {
+    await requestTaskParticipation(soloTaskId, aId, communityId);
+    await decideTaskParticipation(soloTaskId, aId, authorId, true, communityId);
+    await requestTaskParticipation(pairTaskId, aId, communityId);
+
+    const gone =
+      how === 'leaves'
+        ? await leaveCommunity(communityId, aId)
+        : await removeCommunityMember({ communityId, actorId: authorId, targetUserId: aId });
+    expect(gone).toEqual({ success: true });
+
+    const page = await getProjectPage(projectId, communityId, authorId);
+    expect(page?.tasks.flatMap((task) => [...task.participants, ...task.pending])).toEqual([]);
+    expect(await requestTaskParticipation(soloTaskId, bId, communityId)).toEqual({
+      success: true,
+      status: 'PENDING'
     });
   });
 });

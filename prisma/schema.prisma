@@ -159,6 +159,8 @@ model CommunityMembership {
   role        CommunityRole    @default(MEMBER)
   status      MembershipStatus @default(PENDING)
   joinedAt    DateTime?
+  // Set when a manager removes the person, cleared when a manager lets them back in.
+  removedAt   DateTime?
   lastReadSeq Int              @default(0)
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt

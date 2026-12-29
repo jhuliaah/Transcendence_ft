@@ -23,6 +23,8 @@
 
   const status = $derived(community.participation.status);
   const isOpen = $derived(community.joinPolicy === 'OPEN');
+  // Who was removed needs an approval to come back, even when the entry is open.
+  const joinsAtOnce = $derived(isOpen && status !== 'REMOVED');
   const next = $derived(returnQuery(`/communities/${community.id}`));
   const createdAt = $derived(
     new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long' }).format(community.createdAt)
@@ -105,11 +107,11 @@
           {/if}
           {@render action(
             'join',
-            isOpen ? 'Participar da comunidade' : 'Pedir para participar',
+            joinsAtOnce ? 'Participar da comunidade' : 'Pedir para participar',
             'accent'
           )}
           <p class="text-slate-body">
-            {isOpen
+            {joinsAtOnce
               ? 'A entrada é aberta: você participa na hora.'
               : 'Alguém que administra a comunidade aceita cada pedido.'}
           </p>

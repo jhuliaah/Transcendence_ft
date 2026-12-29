@@ -2,6 +2,7 @@ import type { Prisma } from '../generated/prisma/client';
 import { getPrisma } from '../db';
 import { lockCommunity } from './community-lifecycle';
 import { createNotifications } from './notification';
+import { releaseCommunityTasks } from './task-release';
 
 export type LeaveCommunityResult =
   | {
@@ -98,6 +99,8 @@ export async function leaveCommunity(
         reason: 'CONFLICT'
       };
     }
+
+    await releaseCommunityTasks(tx, communityId, userId);
 
     const administrators = await tx.communityMembership.findMany({
       where: {

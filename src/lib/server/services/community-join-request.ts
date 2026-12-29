@@ -170,11 +170,10 @@ export async function requestCommunityJoin(
         select: {
           id: true,
           name: true,
+          visibility: true,
           joinPolicy: true
         }
       });
-
-      const targetStatus = community.joinPolicy === 'OPEN' ? 'ACTIVE' : 'PENDING';
 
       const existing = await tx.communityMembership.findUnique({
         where: {
@@ -182,15 +181,26 @@ export async function requestCommunityJoin(
         },
         select: {
           id: true,
-          status: true
+          status: true,
+          removedAt: true
         }
       });
 
-      if (existing) {
-        if (existing.status === 'PENDING' || existing.status === 'ACTIVE') {
-          return getExistingRequestResult(existing.status);
-        }
+      if (existing?.status === 'PENDING' || existing?.status === 'ACTIVE') {
+        return getExistingRequestResult(existing.status);
+      }
 
+      // A private community is entered by invitation only, whatever its join policy says. The
+      // answer is the same as for a community that does not exist, as on its page.
+      if (community.visibility === 'PRIVATE') {
+        return { success: false, reason: 'COMMUNITY_NOT_FOUND' };
+      }
+
+      // Who was removed comes back only if a manager agrees, even when the entry is open.
+      const wasRemoved = existing?.status === 'REMOVED' || Boolean(existing?.removedAt);
+      const targetStatus = community.joinPolicy === 'OPEN' && !wasRemoved ? 'ACTIVE' : 'PENDING';
+
+      if (existing) {
         const updated = await tx.communityMembership.updateMany({
           where: {
             id: existing.id,
@@ -329,11 +339,23 @@ export async function cancelCommunityJoinRequest(
       return { success: false, reason: 'COMMUNITY_NOT_FOUND' } as const;
     }
 
+    // The request of someone who was removed goes back to REMOVED instead of being deleted.
+    // Deleting it would erase the removal, and an open community would let them straight in.
+    const restored = await tx.communityMembership.updateMany({
+      where: { userId, communityId, status: 'PENDING', removedAt: { not: null } },
+      data: { status: 'REMOVED' }
+    });
+
+    if (restored.count === 1) {
+      return { success: true } as const;
+    }
+
     const deleted = await tx.communityMembership.deleteMany({
       where: {
         userId,
         communityId,
-        status: 'PENDING'
+        status: 'PENDING',
+        removedAt: null
       }
     });
 
@@ -466,7 +488,8 @@ async function manageCommunityJoinRequest(
         action === 'APPROVE'
           ? {
               status: 'ACTIVE',
-              joinedAt: new Date()
+              joinedAt: new Date(),
+              removedAt: null
             }
           : {
               status: 'REJECTED'
