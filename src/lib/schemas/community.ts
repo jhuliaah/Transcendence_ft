@@ -31,3 +31,5 @@ export const createCommunityInvitationSchema = z.object({
 });
 
 export type CreateCommunityInvitationInput = z.infer<typeof createCommunityInvitationSchema>;
+
+export const invitationCandidatesQuerySchema = z.string().trim().max(100);

@@ -110,7 +110,12 @@
     </div>
   {/if}
 
-  <CommunityMembers communityId={community.id} {members} />
+  <CommunityMembers
+    communityId={community.id}
+    communityName={community.name}
+    canInvite={canManageJoinRequests}
+    {members}
+  />
 
   <CommunityLeave communityId={community.id} communityName={community.name} />
 </aside>
